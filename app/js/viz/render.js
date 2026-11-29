@@ -6,6 +6,7 @@ import { TYPES } from './catalog.js';
 import { DBS } from '../data/schema.js';
 import { stage, drawAnnotations, emptyMessage } from './frame.js';
 import { fmt } from '../core/util.js';
+import { refreshSelfCitations, SELF_MEASURES } from '../data/selfcite.js';
 import * as trend from './charts-trend.js';
 import * as compare from './charts-compare.js';
 import * as dist from './charts-dist.js';
@@ -24,6 +25,8 @@ const RENDERERS = {
 
 /** Everything a renderer needs: filtered records, cached unit tables and interaction hooks. */
 export function makeContext(ws, view, lang, hooks = {}) {
+  // self-citations are counted on the data as they were: bring them up to date before drawing with them
+  if (ws.selfInfo?.stale && [...Object.values(view.enc || {}), ...(view.opts?.columns || [])].some((m) => SELF_MEASURES.includes(m))) refreshSelfCitations(ws);
   const records = applyFilters(ws.records, view.filters);
   const cache = new Map(); const citeOrder = ws.settings.priority;
   return {

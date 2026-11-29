@@ -1,17 +1,21 @@
 // Guided analysis: start from what you want to know. Four steps — purpose, data, review,
-// visualisation — each with the decisions and warnings that matter at that point.
+// visualisation — each asked one question at a time and closed with a summary of what was
+// decided. The steps themselves show in the top bar.
 // The advice follows the reading list of the project (rigorous vs "pop" bibliometrics,
 // selection of sources, how not to do a bibliometric analysis).
 import { html, useState, useMemo } from '../core/ui.js';
+import { fmt } from '../core/util.js';
 import { state, setState } from '../core/store.js';
 import { L, tx } from '../core/i18n.js';
 import { Icon } from '../core/icons.js';
-import { touchMeta } from '../data/workspace.js';
+import { touchMeta, yearRange, dbsPresent } from '../data/workspace.js';
+import { DBS } from '../data/schema.js';
 import { TYPES, profile, availability, coverageOf, newView } from '../viz/catalog.js';
-import { Choice, Note, Acc } from './components.js';
+import { Choice, Note } from './components.js';
+import { Stage, Trail, Recap, StageNav } from './flow.js';
 import { Art } from './art.js';
 import { openImport } from './importflow.js';
-import { DataStep, ReviewStep, saveAsProject } from './quick.js';
+import { DataStep, ReviewStep } from './quick.js';
 import { NewVizTab, VizTab } from './viztab.js';
 import { createView } from './refsmodal.js';
 import { GenderCard } from './enrichpanel.js';
@@ -84,80 +88,110 @@ const GOALS = {
     ] },
 };
 
-function PurposeStep({ ws, goal, setGoal, onNext }) {
-  const [q, setQ] = useState(ws.question || '');
+const cut = (t, n = 90) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+
+function PurposeStep({ ws, onNext }) {
+  const [stage, setStage] = useState(ws.goal ? 3 : 0);
+  const [q, setQ] = useState(ws.question || ''); const [doubt, setDoubt] = useState(false);
+  const g = ws.goal ? GOALS[ws.goal] : null;
+  const setGoal = (id) => { ws.goal = id; touchMeta(ws); setState({}); setStage(1); };
   const setUse = (id) => { ws.use = ws.use === id ? '' : id; touchMeta(ws); setState({}); };
-  const g = goal ? GOALS[goal] : null;
-  return html`<div class="page grow"><div class="page-inner" style="padding-top:34px">
-    <div class="eyebrow">${L('Paso 1 · Propósito', 'Step 1 · Purpose')}</div><div class="sp-8"></div>
-    <h2>${L('¿Qué quieres saber?', 'What do you want to know?')}</h2>
-    <p class="muted" style="margin:6px 0 22px;max-width:760px">${L('Todo análisis empieza por tener claro el objetivo, porque de él dependen los datos que necesitas, lo que conviene revisar y la visualización adecuada. La herramienta no decide por ti.', 'Every analysis starts with a clear purpose, because the data you need, what to check and the right visualisation all depend on it. The tool does not decide for you.')}</p>
-    <div class="grid c4">${Object.entries(GOALS).map(([id, x], i) => html`<${Choice} key=${id} idx=${i + 1} sel=${goal === id} title=${tx(x.label)} text=${tx(x.desc)} tint=${x.tint} artHeight=${82}
-      art=${html`<${Art} name=${x.art} w=${126} />`} onClick=${() => setGoal(id)} />`)}</div>
-    <div class="sp-24"></div>
-    <div class="card pad">
-      <h3>${L('Tu pregunta de investigación', 'Your research question')}</h3>
-      <p class="small muted" style="margin:4px 0 12px">${L('Una buena pregunta bibliométrica no pregunta «cuánto», sino «cómo», «por qué» o «en qué medida». Escribirla te ayudará a no perderte entre gráficos, y se guardará con el proyecto.', 'A good bibliometric question does not ask "how much" but "how", "why" or "to what extent". Writing it down keeps you from getting lost among charts, and it is saved with the project.')}</p>
-      <textarea class="input" rows="2" style="width:100%" placeholder=${g ? L('P. ej.: ', 'E.g.: ') + tx(g.ask) : L('P. ej.: ¿Cómo ha evolucionado la estructura temática del campo?', 'E.g.: How has the thematic structure of the field evolved?')}
-        value=${q} onInput=${(e) => { setQ(e.target.value); ws.question = e.target.value; touchMeta(ws); }}></textarea>
-      <div class="sp-16"></div>
-      <div class="grid c2" style="gap:12px">
-        <${Note} kind="plain" icon="x"><b>${L('Preguntas que se quedan cortas', 'Questions that fall short')}</b><br />${L('¿Cuánto se ha publicado sobre X? · ¿Quiénes son los autores más prolíficos? · ¿Cuáles son las revistas más frecuentes?', 'How much has been published on X? · Who are the most prolific authors? · Which are the most frequent journals?')}<//>
-        <${Note} icon="check"><b>${L('Preguntas que llevan a un análisis', 'Questions that lead to an analysis')}</b><br />${L('¿Cómo ha cambiado la estructura del campo? · ¿Qué actores explican su crecimiento? · ¿En qué medida depende de la colaboración internacional?', 'How has the structure of the field changed? · Which actors explain its growth? · To what extent does it rely on international collaboration?')}<//>
-      </div>
-    </div>
-    <div class="sp-16"></div>
-    <div class="card pad">
-      <h3>${L('¿Para qué se va a usar el resultado?', 'What will the result be used for?')}</h3>
-      <p class="small muted" style="margin:4px 0 12px">${L('La misma figura no significa lo mismo en un estado de la cuestión que en una evaluación. Dilo ahora y quedará anotado en el proyecto y en la ficha de método de cada figura.', 'The same figure does not mean the same in a literature overview as in an assessment. Say it now and it will be recorded in the project and in the method note of every figure.')}</p>
-      <div class="grid c3" style="gap:10px">${Object.entries(USES).map(([id, u]) => html`<${Choice} key=${id} sel=${ws.use === id} title=${tx(u.label)} text=${tx(u.desc)} onClick=${() => setUse(id)} />`)}</div>
-      ${USES[ws.use]?.note && html`<div class="sp-16"></div><${Note} kind=${ws.use === 'assess' ? 'warn' : ''}>${tx(USES[ws.use].note)} <a onClick=${openResponsible}>${L('Uso responsable', 'Responsible use')}</a><//>`}
-    </div>
-    <div class="sp-16"></div>
-    <div class="card" style="overflow:hidden"><${Acc} title=${L('¿Es la bibliometría el método adecuado?', 'Is bibliometrics the right method?')} icon="help">
-      <div class="prose small"><ul>
+  const trail = html`<${Trail} items=${[
+    stage > 0 && g && { label: L('Quieres saber', 'You want to know'), value: tx(g.label).toLowerCase(), onEdit: () => setStage(0) },
+    stage > 1 && { label: L('Tu pregunta', 'Your question'), value: ws.question ? cut(ws.question) : L('sin escribir', 'not written'), onEdit: () => setStage(1) },
+  ]} />`;
+  if (stage === 0) {
+    return html`<${Stage} wide title=${L('¿Qué quieres saber?', 'What do you want to know?')}
+        text=${L('De ello dependen los datos que necesitas, lo que conviene revisar y la visualización adecuada.', 'The data you need, what to check and the right visualisation all depend on it.')}>
+      <div class="grid c4">${Object.entries(GOALS).map(([id, x]) => html`<${Choice} key=${id} center sel=${ws.goal === id} title=${tx(x.label)} text=${tx(x.desc)} artHeight=${82}
+        art=${html`<${Art} name=${x.art} w=${126} />`} onClick=${() => setGoal(id)} />`)}</div>
+      <a class="aside-link" onClick=${() => setDoubt(!doubt)}>${L('¿Es la bibliometría el método adecuado?', 'Is bibliometrics the right method?')}</a>
+      ${doubt && html`<div class="prose small left" style="max-width:640px;margin:12px auto 0"><ul>
         <li>${L('Que algo no se haya hecho antes no justifica por sí solo un análisis, que debe responder a una necesidad.', 'That something has not been done before does not by itself justify an analysis, which must answer a need.')}</li>
         <li>${L('Con muy pocos documentos (menos de unas decenas) suele ser más informativa una revisión cualitativa.', 'With very few documents (fewer than a few dozen) a qualitative review is usually more informative.')}</li>
         <li>${L('Describir lo que ya muestra la interfaz de la base de datos (quién publica más, qué revistas) no es un resultado, sino el punto de partida.', 'Describing what the database interface already shows (who publishes most, which journals) is not a result but the starting point.')}</li>
         <li>${L('Menos es más. Unas pocas figuras bien elegidas e interpretadas valen más que todos los gráficos posibles.', 'Less is more. A few well-chosen, well-interpreted figures are worth more than every possible chart.')}</li>
-      </ul></div><//></div>
-    <div class="row" style="margin-top:24px"><div class="grow"></div><button class="btn primary lg" disabled=${!goal} onClick=${onNext}>${L('Continuar', 'Continue')} <${Icon} name="arrowR" size=${15} /></button></div>
-  </div></div>`;
+      </ul></div>`}
+    <//>`;
+  }
+  if (stage === 1) {
+    return html`<${Stage} trail=${trail} title=${L('¿Cuál es tu pregunta?', 'What is your question?')}
+        text=${L('Una buena pregunta bibliométrica no pregunta «cuánto», sino «cómo», «por qué» o «en qué medida». Escribirla te ayudará a no perderte entre gráficos.', 'A good bibliometric question does not ask "how much" but "how", "why" or "to what extent". Writing it down keeps you from getting lost among charts.')}>
+      <textarea class="input ask-input" rows="3" placeholder=${L('P. ej. ', 'E.g. ') + tx(g.ask)}
+        value=${q} onInput=${(e) => { setQ(e.target.value); ws.question = e.target.value; touchMeta(ws); }}></textarea>
+      <div class="grid c2 left small muted" style="gap:10px 28px;margin-top:18px">
+        <div><b style="color:var(--ink)">${L('Se quedan cortas', 'They fall short')}</b><br />${L('¿Cuánto se ha publicado sobre X? ¿Quiénes son los autores más prolíficos? ¿Cuáles son las revistas más frecuentes?', 'How much has been published on X? Who are the most prolific authors? Which are the most frequent journals?')}</div>
+        <div><b style="color:var(--ink)">${L('Llevan a un análisis', 'They lead to an analysis')}</b><br />${L('¿Cómo ha cambiado la estructura del campo? ¿Qué actores explican su crecimiento? ¿En qué medida depende de la colaboración internacional?', 'How has the structure of the field changed? Which actors explain its growth? To what extent does it rely on international collaboration?')}</div>
+      </div>
+      <${StageNav} onBack=${() => setStage(0)} onNext=${() => setStage(2)} nextLabel=${q.trim() ? null : L('Seguir sin escribirla', 'Go on without writing it')} />
+    <//>`;
+  }
+  if (stage === 2) {
+    return html`<${Stage} wide trail=${trail} title=${L('¿Para qué se va a usar el resultado?', 'What will the result be used for?')}
+        text=${L('La misma figura no significa lo mismo en un estado de la cuestión que en una evaluación. Quedará anotado en la ficha de método de cada figura.', 'The same figure does not mean the same in a literature overview as in an assessment. It will be recorded in the method note of every figure.')}>
+      <div class="grid c3">${Object.entries(USES).map(([id, u]) => html`<${Choice} key=${id} center sel=${ws.use === id} title=${tx(u.label)} text=${tx(u.desc)} onClick=${() => setUse(id)} />`)}</div>
+      ${USES[ws.use]?.note && html`<div class="left" style="max-width:640px;margin:18px auto 0"><${Note} kind=${ws.use === 'assess' ? 'warn' : ''}>${tx(USES[ws.use].note)} <a onClick=${openResponsible}>${L('Uso responsable', 'Responsible use')}</a><//></div>`}
+      <${StageNav} onBack=${() => setStage(1)} onNext=${() => setStage(3)} nextLabel=${ws.use ? null : L('Prefiero no decirlo', 'I would rather not say')} />
+    <//>`;
+  }
+  return html`<${Stage} title=${L('Tu propósito, en resumen', 'Your purpose, in short')} text=${L('Con esto queda claro qué buscas. Lo siguiente es reunir los datos que lo responden.', 'This makes clear what you are after. Next comes gathering the data that answer it.')}>
+    <${Recap} rows=${[
+      [L('Quieres saber', 'You want to know'), tx(g.label), () => setStage(0)],
+      [L('Tu pregunta', 'Your question'), ws.question || html`<span class="faint">${L('Sin escribir', 'Not written')}</span>`, () => setStage(1)],
+      [L('Uso del resultado', 'Use of the result'), ws.use ? tx(USES[ws.use].label) : html`<span class="faint">${L('Sin indicar', 'Not stated')}</span>`, () => setStage(2)],
+    ]} />
+    <${StageNav} onNext=${onNext} nextLabel=${L('Seguir con los datos', 'Go on to the data')} />
+  <//>`;
 }
 
-function SourceGuide({ ws, onHave }) {
-  const [need, setNeed] = useState(null);
-  const REC = {
-    curated: { es: ['Web of Science o Scopus', 'Colecciones selectivas, con metadatos más cuidados, afiliaciones normalizadas e indicadores consolidados. Requieren suscripción institucional. Cubren peor las humanidades, las ciencias sociales y la producción que no está en inglés.'], en: ['Web of Science or Scopus', 'Selective collections with better curated metadata, normalised affiliations and established indicators. They require an institutional subscription. Weaker coverage of the humanities, the social sciences and non-English output.'] },
-    broad: { es: ['OpenAlex', 'Abierta y gratuita, con la mayor cobertura lingüística, disciplinar y geográfica. A cambio, agrega sin filtro editorial, así que revisa tipologías, duplicados (preprints, conjuntos de datos) y afiliaciones antes de analizar. Puedes buscar desde aquí mismo.'], en: ['OpenAlex', 'Open and free, with the widest linguistic, disciplinary and geographic coverage. In exchange it aggregates with no editorial filter, so review document types, duplicates (preprints, datasets) and affiliations before analysing. You can search from right here.'] },
-    both: { es: ['Combinar varias bases', 'Para un análisis exhaustivo, una sola base suele ser insuficiente. Bib-a-Viz fusiona los archivos, detecta duplicados y conserva las citas de cada base por separado. Declara siempre qué aporta cada una.'], en: ['Combine several databases', 'For an exhaustive analysis a single database is usually not enough. Bib-a-Viz merges the files, detects duplicates and keeps the citations of each database separately. Always state what each one contributes.'] },
-  };
-  return html`<div class="page grow"><div class="page-inner narrow" style="padding-top:34px">
-    <div class="eyebrow">${L('Paso 2 · Datos', 'Step 2 · Data')}</div><div class="sp-8"></div>
-    <h2>${L('Cómo conseguir los datos', 'How to get the data')}</h2>
-    <p class="muted" style="margin:6px 0 20px">${L('El conjunto de datos no se descarga, se construye. La elección de la fuente determina el universo de tu análisis y debe poder justificarse.', 'A dataset is not downloaded, it is built. The choice of source defines the universe of your analysis and must be justifiable.')}</p>
-    <h3>${L('1. ¿Qué necesitas sobre todo?', '1. What do you need most?')}</h3><div class="sp-8"></div>
-    <div class="col" style="gap:10px">
-      <${Choice} row sel=${need === 'curated'} onClick=${() => setNeed('curated')} title=${L('Datos curados e indicadores consolidados', 'Curated data and established indicators')} text=${L('El núcleo de la investigación internacional, sobre todo en ciencias, tecnología y biomedicina.', 'The core of international research, especially in science, technology and biomedicine.')} art=${html`<${Icon} name="check" size=${26} style="color:var(--teal-ink)" />`} tint="tint-teal" />
-      <${Choice} row sel=${need === 'broad'} onClick=${() => setNeed('broad')} title=${L('La máxima cobertura, o no tengo suscripción', 'The widest coverage, or I have no subscription')} text=${L('Humanidades y ciencias sociales, producción local o en otros idiomas, libros y otros tipos documentales.', 'Humanities and social sciences, local or non-English output, books and other document types.')} art=${html`<${Icon} name="globe" size=${26} style="color:var(--ochre-ink)" />`} tint="tint-ochre" />
-      <${Choice} row sel=${need === 'both'} onClick=${() => setNeed('both')} title=${L('Exhaustividad', 'Exhaustiveness')} text=${L('Quiero recuperar todo lo relevante y poder contrastar la cobertura de las fuentes.', 'I want to retrieve everything relevant and be able to compare the coverage of the sources.')} art=${html`<${Icon} name="layers" size=${26} style="color:var(--coral-ink)" />`} tint="tint-coral" />
-    </div>
-    ${need && html`<div class="sp-16"></div><${Note}><b>${L(REC[need].es[0], REC[need].en[0])}.</b> ${L(REC[need].es[1], REC[need].en[1])}<//>`}
-    <div class="sp-24"></div>
-    <h3>${L('2. Diseña la búsqueda', '2. Design the search')}</h3>
-    <div class="prose small" style="margin-top:8px"><ul>
-      <li><b>${L('Términos.', 'Terms.')}</b> ${L('Cubre las variantes del concepto, como sinónimos, siglas, singular y plural, y otros idiomas si procede. Usa comillas para expresiones exactas y operadores (AND, OR, NOT).', 'Cover the variants of the concept, such as synonyms, acronyms, singular and plural, and other languages where relevant. Use quotes for exact phrases and operators (AND, OR, NOT).')}</li>
-      <li><b>${L('Campos.', 'Fields.')}</b> ${L('Buscar en título, resumen y palabras clave suele equilibrar precisión y exhaustividad; el texto completo trae mucho ruido.', 'Searching title, abstract and keywords usually balances precision and recall; full text brings a lot of noise.')}</li>
-      <li><b>${L('Filtros.', 'Filters.')}</b> ${L('Decide de forma explícita el periodo (sin el año en curso, que está incompleto) y las tipologías documentales.', 'Decide explicitly on the period (without the current year, which is incomplete) and the document types.')}</li>
-      <li><b>${L('Prueba y revisa.', 'Test and review.')}</b> ${L('Mira los resultados y, si aparecen trabajos ajenos al tema o faltan los que conoces, ajusta. Ni muy pocos ni demasiado exhaustivos.', 'Look at the results and, if unrelated works appear or the ones you know are missing, adjust. Neither too few nor too exhaustive.')}</li>
-      <li><b>${L('Documenta.', 'Document.')}</b> ${L('Anota la consulta exacta, la fecha y el número de registros, porque cualquiera debe poder replicarla.', 'Note the exact query, the date and the number of records, because anyone should be able to replicate it.')}</li>
-    </ul></div>
-    <div class="row" style="margin-top:22px">
-      <button class="btn lg" onClick=${() => openImport(ws)}><${Icon} name="search" size=${16} /> ${L('Buscar en OpenAlex / cómo exportar', 'Search OpenAlex / how to export')}</button>
-      <div class="grow"></div>
-      <button class="btn primary lg" onClick=${onHave}>${L('Ya tengo los archivos', 'I have the files')} <${Icon} name="arrowR" size=${15} /></button>
-    </div>
-  </div></div>`;
+const REC = {
+  curated: { es: ['Web of Science o Scopus', 'Colecciones selectivas, con metadatos más cuidados, afiliaciones normalizadas e indicadores consolidados. Requieren suscripción institucional. Cubren peor las humanidades, las ciencias sociales y la producción que no está en inglés.'], en: ['Web of Science or Scopus', 'Selective collections with better curated metadata, normalised affiliations and established indicators. They require an institutional subscription. Weaker coverage of the humanities, the social sciences and non-English output.'] },
+  broad: { es: ['OpenAlex', 'Abierta y gratuita, con la mayor cobertura lingüística, disciplinar y geográfica. A cambio, agrega sin filtro editorial, así que revisa tipologías, duplicados (preprints, conjuntos de datos) y afiliaciones antes de analizar. Puedes buscar desde aquí mismo.'], en: ['OpenAlex', 'Open and free, with the widest linguistic, disciplinary and geographic coverage. In exchange it aggregates with no editorial filter, so review document types, duplicates (preprints, datasets) and affiliations before analysing. You can search from right here.'] },
+  both: { es: ['Varias bases combinadas', 'Para un análisis exhaustivo, una sola base suele ser insuficiente. Bib-a-Viz fusiona los archivos, detecta duplicados y conserva las citas de cada base por separado. Declara siempre qué aporta cada una.'], en: ['Several databases combined', 'For an exhaustive analysis a single database is usually not enough. Bib-a-Viz merges the files, detects duplicates and keeps the citations of each database separately. Always state what each one contributes.'] },
+};
+
+function DataGuide({ ws, onNext }) {
+  const [stage, setStage] = useState(ws.records.length ? 3 : 0);
+  const need = ws.flags.need || null;
+  const setNeed = (id) => { ws.flags.need = id; touchMeta(ws); setState({}); setStage(1); };
+  const rec = need ? L(REC[need].es[0], REC[need].en[0]) : null;
+  if (stage === 0) {
+    return html`<${Stage} title=${L('¿Qué necesitas sobre todo?', 'What do you need most?')}
+        text=${L('El conjunto de datos no se descarga, se construye. La fuente determina el universo de tu análisis y debe poder justificarse.', 'A dataset is not downloaded, it is built. The source defines the universe of your analysis and must be justifiable.')}>
+      <div class="col" style="gap:10px">
+        <${Choice} row sel=${need === 'curated'} onClick=${() => setNeed('curated')} title=${L('Datos curados e indicadores consolidados', 'Curated data and established indicators')} text=${L('El núcleo de la investigación internacional, sobre todo en ciencias, tecnología y biomedicina.', 'The core of international research, especially in science, technology and biomedicine.')} art=${html`<${Icon} name="check" size=${26} />`} />
+        <${Choice} row sel=${need === 'broad'} onClick=${() => setNeed('broad')} title=${L('La máxima cobertura, o no tengo suscripción', 'The widest coverage, or I have no subscription')} text=${L('Humanidades y ciencias sociales, producción local o en otros idiomas, libros y otros tipos documentales.', 'Humanities and social sciences, local or non-English output, books and other document types.')} art=${html`<${Icon} name="globe" size=${26} />`} />
+        <${Choice} row sel=${need === 'both'} onClick=${() => setNeed('both')} title=${L('Exhaustividad', 'Exhaustiveness')} text=${L('Quiero recuperar todo lo relevante y poder contrastar la cobertura de las fuentes.', 'I want to retrieve everything relevant and be able to compare the coverage of the sources.')} art=${html`<${Icon} name="layers" size=${26} />`} />
+      </div>
+      <a class="aside-link" onClick=${() => setStage(2)}>${L('Ya tengo los archivos', 'I already have the files')}</a>
+    <//>`;
+  }
+  if (stage === 1) {
+    return html`<${Stage} trail=${html`<${Trail} items=${[{ label: L('Te conviene', 'Your best fit'), value: rec, onEdit: () => setStage(0) }]} />`}
+        title=${L('¿Cómo vas a buscar?', 'How will you search?')} text=${L(REC[need].es[1], REC[need].en[1])}>
+      <div class="prose left" style="max-width:640px;margin-left:auto;margin-right:auto"><ul>
+        <li><b>${L('Términos.', 'Terms.')}</b> ${L('Cubre las variantes del concepto, como sinónimos, siglas, singular y plural, y otros idiomas si procede. Usa comillas para expresiones exactas y operadores (AND, OR, NOT).', 'Cover the variants of the concept, such as synonyms, acronyms, singular and plural, and other languages where relevant. Use quotes for exact phrases and operators (AND, OR, NOT).')}</li>
+        <li><b>${L('Campos.', 'Fields.')}</b> ${L('Buscar en título, resumen y palabras clave suele equilibrar precisión y exhaustividad; el texto completo trae mucho ruido.', 'Searching title, abstract and keywords usually balances precision and recall; full text brings a lot of noise.')}</li>
+        <li><b>${L('Filtros.', 'Filters.')}</b> ${L('Decide de forma explícita el periodo (sin el año en curso, que está incompleto) y las tipologías documentales.', 'Decide explicitly on the period (without the current year, which is incomplete) and the document types.')}</li>
+        <li><b>${L('Prueba y revisa.', 'Test and review.')}</b> ${L('Mira los resultados y, si aparecen trabajos ajenos al tema o faltan los que conoces, ajusta. Ni muy pocos ni demasiado exhaustivos.', 'Look at the results and, if unrelated works appear or the ones you know are missing, adjust. Neither too few nor too exhaustive.')}</li>
+        <li><b>${L('Documenta.', 'Document.')}</b> ${L('Anota la consulta exacta, la fecha y el número de registros, porque cualquiera debe poder replicarla.', 'Note the exact query, the date and the number of records, because anyone should be able to replicate it.')}</li>
+      </ul></div>
+      <${StageNav} onBack=${() => setStage(0)} onNext=${() => setStage(2)} nextLabel=${L('Ya tengo los archivos', 'I have the files')}
+        alt=${html`<button class="btn lg" onClick=${() => openImport(ws)}><${Icon} name="search" size=${16} /> ${L('Buscar en OpenAlex o ver cómo exportar', 'Search OpenAlex or see how to export')}</button>`} />
+    <//>`;
+  }
+  if (stage === 2 || !ws.records.length) return html`<${DataStep} ws=${ws} onBack=${() => setStage(need ? 1 : 0)} onNext=${() => setStage(3)} />`;
+  const yr = yearRange(ws.records);
+  return html`<${Stage} title=${L('Tus datos, en resumen', 'Your data, in short')} text=${L('Este es el conjunto sobre el que se va a trabajar. Antes de dibujar nada conviene revisarlo.', 'This is the dataset you will work on. It is worth reviewing before drawing anything.')}>
+    <${Recap} rows=${[
+      rec && [L('Fuente aconsejada', 'Advised source'), rec, () => setStage(0)],
+      [L('Archivos', 'Files'), ws.sources.map((s) => s.name).join(', '), () => setStage(2)],
+      [L('Bases de datos', 'Databases'), dbsPresent(ws).map((d) => DBS[d].name).join(', ')],
+      [L('Registros únicos', 'Unique records'), html`<span class="num">${fmt(ws.records.length)}</span>`],
+      [L('Periodo', 'Period'), yr ? (yr[0] === yr[1] ? String(yr[0]) : `${yr[0]}–${yr[1]}`) : null],
+    ]} />
+    <${StageNav} onNext=${onNext} nextLabel=${L('Seguir con la revisión', 'Go on to the review')} />
+  <//>`;
 }
 
 function RecommendStep({ ws, goal, onCreate }) {
@@ -165,36 +199,32 @@ function RecommendStep({ ws, goal, onCreate }) {
   const [all, setAll] = useState(false);
   const g = GOALS[goal]; const needGender = g.needs === 'gender' && !(p.gender > 0);
   if (all) return html`<${NewVizTab} ws=${ws} onCreate=${onCreate} />`;
-  return html`<div class="page grow"><div class="page-inner narrow" style="padding-top:34px">
-    <div class="eyebrow">${L('Paso 4 · Visualización', 'Step 4 · Visualisation')}</div><div class="sp-8"></div>
-    <h2>${L('Estas visualizaciones responden a tu objetivo', 'These visualisations answer your purpose')}</h2>
-    <p class="muted" style="margin:6px 0 20px">${tx(g.label)}${ws.question ? html` · <i>«${ws.question}»</i>` : ''}</p>
-    ${needGender && html`<${Note} kind="warn"><b>${L('Antes, infiere el género.', 'First, infer gender.')}</b> ${L('Estas visualizaciones necesitan una estimación del género de los autores a partir de su nombre. Hazlo aquí mismo; lee antes qué es y qué no es.', 'These visualisations need an estimate of the authors\' gender from their names. Do it right here; read first what it is and what it is not.')}<//><div class="sp-16"></div><div class="grid c2"><${GenderCard} ws=${ws} /></div><div class="sp-24"></div>`}
-    <div class="col" style="gap:12px">${g.views.map(([type, why, preset], i) => { const t = TYPES[type]; const a = needGender ? { ok: false, why: { es: 'Infiere antes el género de los autores.', en: 'Infer the gender of the authors first.' } } : availability(type, p); return html`<${Choice} key=${type} row title=${tx(t.label)} text=${tx(why)} tint=${g.tint} off=${!a.ok} why=${tx(a.why)}
+  return html`<${Stage} title=${L('¿Con qué figura lo cuentas?', 'Which figure tells it?')}
+      text=${html`${L('Estas responden a tu objetivo', 'These answer your purpose')}, ${tx(g.label).toLowerCase()}.${ws.question ? html` <i>«${ws.question}»</i>` : ''}`}>
+    ${needGender && html`<div class="left"><${Note} kind="warn"><b>${L('Antes, infiere el género.', 'First, infer gender.')}</b> ${L('Estas visualizaciones necesitan una estimación del género de los autores a partir de su nombre. Hazlo aquí mismo; lee antes qué es y qué no es.', 'These visualisations need an estimate of the authors\' gender from their names. Do it right here; read first what it is and what it is not.')}<//><div class="sp-16"></div><div class="grid c2"><${GenderCard} ws=${ws} /></div><div class="sp-24"></div></div>`}
+    <div class="col" style="gap:12px">${g.views.map(([type, why, preset], i) => { const t = TYPES[type]; const a = needGender ? { ok: false, why: { es: 'Infiere antes el género de los autores.', en: 'Infer the gender of the authors first.' } } : availability(type, p); return html`<${Choice} key=${type} row title=${tx(t.label)} text=${tx(why)} off=${!a.ok} why=${tx(a.why)}
       art=${html`<${Art} name=${t.art} w=${104} />`} kicker=${i === 0 && a.ok ? L('Recomendada', 'Recommended') : null} cov=${coverageOf(type, p)}
       onClick=${() => { const v = newView(type, p); if (preset) preset(v, p); createView(ws, v, onCreate); }} />`; })}</div>
-    <div class="row" style="margin-top:20px"><a onClick=${() => setAll(true)}>${L('Ver todas las visualizaciones', 'See every visualisation')}</a></div>
-    <div class="sp-24"></div>
-    <${Note} kind="plain"><b>${L('Recuerda.', 'Remember.')}</b> ${L('Una visualización ayuda a entender algo que tú argumentas; no sustituye al argumento. Elige la que necesites, no todas.', 'A visualisation helps to understand something you argue; it does not replace the argument. Choose the one you need, not all of them.')}<//>
-  </div></div>`;
+    <a class="aside-link" onClick=${() => setAll(true)}>${L('Ver todas las visualizaciones', 'See every visualisation')}</a>
+    <p class="small muted" style="max-width:560px;margin:18px auto 0">${L('Una visualización ayuda a entender algo que tú argumentas y no sustituye al argumento. Elige la que necesites, no todas.', 'A visualisation helps to understand something you argue and does not replace the argument. Choose the one you need, not all of them.')}</p>
+  <//>`;
+}
+
+const goStep = (s) => setState({ guidedStep: s, cleanTool: null, sheetFilter: null });
+/** The steps of the guided analysis, for the top bar. */
+export function guidedFlow() {
+  const ws = state.ws; if (!ws) return null;
+  const canGo = (i) => i === 0 || (i === 1 && !!ws.goal) || (i >= 2 && !!ws.goal && ws.records.length > 0);
+  return { names: [L('Propósito', 'Purpose'), L('Datos', 'Data'), L('Revisión', 'Review'), L('Visualización', 'Visualisation')], current: state.guidedStep || 0, canGo, go: goStep };
 }
 
 export function Guided() {
   const ws = state.ws; const step = state.guidedStep || 0; const goal = ws.goal || null;
-  const [have, setHave] = useState(false);
-  const go = (s) => setState({ guidedStep: s, cleanTool: null, sheetFilter: null });
   const view = ws.views[0];
-  const names = [L('Propósito', 'Purpose'), L('Datos', 'Data'), L('Revisión', 'Review'), L('Visualización', 'Visualisation')];
-  const canGo = (i) => i === 0 || (i === 1 && goal) || (i >= 2 && goal && ws.records.length);
   return html`<div class="col grow" style="gap:0;min-height:0">
-    <div class="row" style="padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)">
-      <div class="steps">${names.map((s, i) => html`${i > 0 && html`<span class="bar"></span>`}<a class=${'st' + (i === step ? ' on' : i < step ? ' done' : '')} style=${`color:inherit;cursor:${canGo(i) ? 'pointer' : 'default'}`} onClick=${() => canGo(i) && go(i)}><i>${String(i + 1).padStart(2, '0')}</i>${s}</a>`)}</div>
-      <div class="grow"></div>
-      ${ws.records.length > 0 && html`<button class="btn sm" onClick=${saveAsProject}><${Icon} name="save" size=${15} /> ${L('Guardar como proyecto', 'Save as project')}</button>`}
-    </div>
-    ${step === 0 && html`<${PurposeStep} ws=${ws} goal=${goal} setGoal=${(id) => { ws.goal = id; touchMeta(ws); setState({}); }} onNext=${() => go(1)} />`}
-    ${step === 1 && (have || ws.records.length ? html`<${DataStep} ws=${ws} onNext=${() => go(2)} title=${L('Importa tus datos', 'Import your data')} />` : html`<${SourceGuide} ws=${ws} onHave=${() => setHave(true)} />`)}
-    ${step === 2 && html`<${ReviewStep} ws=${ws} families=${GOALS[goal]?.families} onNext=${() => go(3)} nextLabel=${L('Ver visualizaciones recomendadas', 'See recommended visualisations')} />`}
+    ${step === 0 && html`<${PurposeStep} ws=${ws} onNext=${() => goStep(1)} />`}
+    ${step === 1 && html`<${DataGuide} ws=${ws} onNext=${() => goStep(2)} />`}
+    ${step === 2 && html`<${ReviewStep} ws=${ws} families=${GOALS[goal]?.families} onNext=${() => goStep(3)} nextLabel=${L('Ver las figuras aconsejadas', 'See the advised figures')} />`}
     ${step === 3 && (view ? html`<${VizTab} key=${view.id} ws=${ws} view=${view} tipsOpen=${true} onBack=${() => { ws.views = []; touchMeta(ws); setState({}); }} />`
       : html`<${RecommendStep} ws=${ws} goal=${goal} onCreate=${(v) => { ws.views = [v]; touchMeta(ws); setState({}); }} />`)}
   </div>`;

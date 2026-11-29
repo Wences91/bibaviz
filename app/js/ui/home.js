@@ -62,23 +62,20 @@ function ProjectStart() {
 }
 
 export function Home() {
-  return html`<main class="page"><div class="page-inner">
+  return html`<main class="page home"><div class="page-inner">
     <div class="hero">
-      <${Logo} size=${46} />
-      <div class="grow">
-        <h1><${Wordmark} /> <span class="badge box" style="vertical-align:middle;margin-left:6px">beta</span></h1>
-        <p>${L('Análisis bibliométricos con cabeza, de los datos a una figura clara, tomando tú cada decisión.', 'Thoughtful bibliometric analysis, from data to a clear figure, with you making every decision.')}</p>
-      </div>
+      <${Logo} size=${96} />
+      <h1><${Wordmark} /> <span class="badge box" style="vertical-align:middle;margin-left:6px">beta</span></h1>
+      <div class="ask-big">${L('¿Qué quieres hacer?', 'What do you want to do?')}</div>
     </div>
-    <div class="eyebrow" style="margin-bottom:12px">${L('Elige cómo quieres trabajar', 'Choose how you want to work')}</div>
     <div class="grid c3">
-      <${Choice} idx=${1} kicker=${L('Para empezar', 'To get started')} title=${L('Análisis guiado', 'Guided analysis')} art=${html`<${Art} name="guided" w=${150} />`}
+      <${Choice} center help="home-guided" kicker=${L('Para empezar', 'To get started')} title=${L('Análisis guiado', 'Guided analysis')} art=${html`<${Art} name="guided" w=${150} />`}
         text=${L('Parte de lo que quieres saber. Te acompaña paso a paso para saber qué datos necesitas y dónde conseguirlos, qué revisar y qué visualización responde a tu pregunta.', 'Start from what you want to know. It walks you through each step to work out which data you need and where to get it, what to check and which visualisation answers your question.')}
         onClick=${startGuided} />
-      <${Choice} idx=${2} kicker=${L('El más completo', 'The most complete')} title=${L('Proyecto', 'Project')} art=${html`<${Art} name="project" w=${150} />`}
+      <${Choice} center help="home-project" kicker=${L('El más completo', 'The most complete')} title=${L('Proyecto', 'Project')} art=${html`<${Art} name="project" w=${150} />`}
         text=${L('Combina y depura datos de varias bases en una hoja de datos y construye sobre ella todas las visualizaciones que necesites, en pestañas.', 'Combine and clean data from several databases in one data sheet and build as many visualisations as you need on top of it, in tabs.')}
         onClick=${() => openModal(() => html`<${ProjectStart} />`)} />
-      <${Choice} idx=${3} kicker=${L('Una sola figura', 'A single figure')} title=${L('Visualización rápida', 'Quick viz')} art=${html`<${Art} name="quick" w=${150} />`}
+      <${Choice} center help="home-quick" kicker=${L('Una sola figura', 'A single figure')} title=${L('Visualización rápida', 'Quick viz')} art=${html`<${Art} name="quick" w=${150} />`}
         text=${L('A tiro hecho. Importa los datos, haz una limpieza mínima, elige una visualización y expórtala. Sin crear un proyecto.', 'Straight to the point. Import data, do a minimal clean-up, pick one visualisation and export it. No project needed.')}
         onClick=${startQuick} />
     </div>
@@ -86,7 +83,6 @@ export function Home() {
       <span>Web of Science · Scopus · OpenAlex · RIS · BibTeX</span>
       <span>${L('Tus datos no salen de tu ordenador', 'Your data never leaves your computer')}</span>
       <a onClick=${openResponsible} style="color:inherit">${L('Conforme a DORA y CoARA', 'In line with DORA and CoARA')}</a>
-      <span class="grow"></span>
       <span>${L('Ideada por Wenceslao Arroyo-Machado, elaborada guiando a Claude (Fable 5.2). Código abierto.', 'Conceived by Wenceslao Arroyo-Machado, built by guiding Claude (Fable 5.2). Open source.')}</span>
     </div>
   </div></main>`;

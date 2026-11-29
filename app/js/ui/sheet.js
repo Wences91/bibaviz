@@ -11,9 +11,11 @@ import { hasValue } from '../data/issues.js';
 import { countryName } from '../data/countries.js';
 import { Modal, Empty, openMenu, focusNow } from './components.js';
 import { DbPill, afterDataChange } from './importflow.js';
+import { KINDS, kindOf, kindsFor, setKind, checkColumn, fixColumn } from '../data/coltypes.js';
+import { activeCleaning } from '../data/workspace.js';
 
 const ROW_H = 30; const IDX_W = 52;
-const colWidth = (ws, f) => ws.settings.widths?.[f] || FIELD[f].w;
+const colWidth = (ws, f) => ws.settings.widths?.[f] || Math.max(FIELD[f].w, 88); // room for the type icon in the header
 
 function cellText(r, f, lang) {
   const v = r[f];
@@ -82,6 +84,24 @@ export function SheetPanel({ ws }) {
   if (!ws.records.length) return html`<div class="pane"><${Empty} icon="table" title=${L('La hoja de datos está vacía', 'The data sheet is empty')} text=${L('Importa datos desde «Fuentes» para verlos y editarlos aquí.', 'Import data from "Sources" to see and edit them here.')}>
     <button class="btn primary" onClick=${() => setState({ section: 'sources' })}>${L('Ir a Fuentes', 'Go to Sources')}</button><//></div>`;
 
+  // what each visible column holds and which of its values do not fit
+  const checks = useMemo(() => Object.fromEntries(cols.map((c) => [c, checkColumn(ws.records, c)])), [ws.dataVersion, cols.join()]);
+  const typeMenu = (c, e) => {
+    e.stopPropagation(); const ck = checks[c]; const kind = kindOf(ws, c); const options = kindsFor(c);
+    const fix = () => { const n = fixColumn(ws, c); if (n) { afterDataChange(ws); toast(n === 1 ? L('Un valor corregido. Puedes deshacerlo.', 'One value mended. You can undo it.') : L(`${fmt(n)} valores corregidos. Puedes deshacerlo.`, `${fmt(n)} values mended. You can undo it.`)); } };
+    openMenu(e.currentTarget, [
+      { head: L('Tipo de dato', 'Data type') },
+      ...options.map((k) => ({ label: tx(KINDS[k].label), hint: tx(KINDS[k].desc), on: k === kind, onClick: () => { setKind(ws, c, k); touchMeta(ws); bump((x) => x + 1); } })),
+      ...(options.length === 1 ? [{ label: L('Este tipo no se puede cambiar', 'This type cannot be changed'), hint: L('Lo fija el dato que guarda la columna', 'It is set by the data the column holds'), off: true }] : []),
+      { sep: true }, { head: L('Contenido', 'Content') },
+      { label: `${fmt(ck.filled)} ${L('con dato', 'filled')} · ${fmt(ck.empty)} ${L('vacías', 'empty')}`, hint: ck.distinct != null ? `${fmt(ck.distinct)} ${L('valores distintos', 'distinct values')}` : null, off: true },
+      ...(ck.empty ? [{ label: L('Ver los registros sin dato', 'See the records without a value'), icon: 'eye', onClick: () => setState({ sheetFilter: { missing: c, label: L('Sin dato en ', 'No value in ') + tx(FIELD[c].label) } }) }] : []),
+      ...(ck.bad.length ? [{ sep: true }, { head: L('No encajan con el tipo', 'They do not fit the type') },
+        { label: L('Valores que ', 'Values that ') + tx(ck.why), icon: 'alert', hint: L('Ver esos registros', 'See those records'), right: html`<span class="num small">${fmt(ck.bad.length)}</span>`, onClick: () => setState({ sheetFilter: { ids: new Set(ck.bad), label: `${tx(FIELD[c].label)}, ${tx(ck.why)}` } }) },
+        ...(ck.fix ? [{ label: tx(ck.fix), icon: 'sparkle', hint: L('Se aplica a esos registros y se puede deshacer', 'Applied to those records, and it can be undone'), onClick: fix }] : [])] : []),
+    ], { width: 310 });
+  };
+  const cleaned = activeCleaning(ws).filter((x) => x.kind === 'filter'); const cleanedN = cleaned.reduce((a, x) => a + x.n, 0);
   const totalW = IDX_W + cols.reduce((s, c) => s + colWidth(ws, c), 0);
   const first = Math.max(0, Math.floor(view.top / ROW_H) - 6);
   const last = Math.min(rows.length, Math.ceil((view.top + view.h) / ROW_H) + 6);
@@ -122,6 +142,7 @@ export function SheetPanel({ ws }) {
     <div class="row" style="margin-bottom:12px">
       <h2>${L('Hoja de datos', 'Data sheet')}</h2>
       <span class="badge num">${rows.length === ws.records.length ? fmt(rows.length) : `${fmt(rows.length)} / ${fmt(ws.records.length)}`} ${L('registros', 'records')}</span>
+      ${cleaned.length > 0 && html`<a class="badge box" style="text-decoration:none" title=${L('Registros que la limpieza ha dejado fuera del conjunto', 'Records the cleaning has left out of the dataset')} onClick=${() => state.screen === 'project' && setState({ section: 'clean', cleanTool: null })}><${Icon} name="filter" size=${12} /> ${cleaned.length === 1 ? L('1 filtro de limpieza', '1 cleaning filter') : L(`${cleaned.length} filtros de limpieza`, `${cleaned.length} cleaning filters`)}, −${fmt(cleanedN)}</a>`}
       ${filter && html`<span class="badge box" style="max-width:380px;color:var(--danger);border-color:var(--danger)"><span class="ellipsis">${filter.label}</span> <a onClick=${() => setState({ sheetFilter: null })} style="color:inherit;display:inline-flex"><${Icon} name="x" size=${12} /></a></span>`}
       <div class="grow"></div>
       <div style="position:relative"><${Icon} name="search" size=${15} style="position:absolute;left:10px;top:9.5px;color:var(--ink-3)" />
@@ -134,7 +155,7 @@ export function SheetPanel({ ws }) {
       <div class="sheet-head" style=${`width:${totalW}px`}>
         <div class="sheet-cell idx">#</div>
         ${cols.map((c) => html`<div key=${c} class=${'sheet-cell' + (FIELD[c].type === 'num' ? ' num' : '')} style=${`width:${colWidth(ws, c)}px`} onClick=${() => toggleSort(c)} title=${tx(FIELD[c].label)}>
-          ${tx(FIELD[c].label)}${sort?.field === c ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}<span class="resize" onMouseDown=${(e) => startResize(c, e)} onClick=${(e) => e.stopPropagation()}></span></div>`)}
+          ${(() => { const k = KINDS[kindOf(ws, c)]; const bad = checks[c]?.bad.length > 0; return html`<span class=${'ty' + (bad ? ' bad' : '')} onClick=${(e) => typeMenu(c, e)} title=${tx(k.label) + (bad ? L(`, con ${fmt(checks[c].bad.length)} valores que no encajan`, `, with ${fmt(checks[c].bad.length)} values that do not fit`) : '') + L('. Clic para ver el tipo y el contenido.', '. Click to see the type and content.')}>${k.icon ? html`<${Icon} name=${k.icon} size=${13} />` : k.glyph}</span>`; })()}${tx(FIELD[c].label)}${sort?.field === c ? (sort.dir === 1 ? ' ↑' : ' ↓') : ''}<span class="resize" onMouseDown=${(e) => startResize(c, e)} onClick=${(e) => e.stopPropagation()}></span></div>`)}
       </div>
       <div style=${`position:relative;height:${rows.length * ROW_H}px;width:${totalW}px`}>
         ${rows.slice(first, last).map((r, i) => html`<div class="sheet-row" key=${r.id} style=${`top:${(first + i) * ROW_H}px;width:${totalW}px`}>
@@ -155,6 +176,6 @@ export function SheetPanel({ ws }) {
         </div>`)}
       </div>
     </div>
-    <div class="tiny faint" style="margin-top:8px">${L('Doble clic para editar una celda · los valores múltiples se separan con punto y coma · las celdas rayadas están vacías · ≠ indica que otra base de datos da un valor distinto.', 'Double-click to edit a cell · multiple values are separated by semicolons · striped cells are empty · ≠ means another database gives a different value.')}</div>
+    <div class="tiny faint" style="margin-top:8px">${L('Doble clic para editar una celda · el icono de cada columna dice su tipo de dato y se pone en ámbar si hay valores que no encajan · los valores múltiples se separan con punto y coma · las celdas rayadas están vacías · ≠ indica que otra base de datos da un valor distinto.', 'Double-click to edit a cell · the icon of each column tells its data type and turns amber when values do not fit · multiple values are separated by semicolons · striped cells are empty · ≠ means another database gives a different value.')}</div>
   </div>`;
 }

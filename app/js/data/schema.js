@@ -53,6 +53,8 @@ export const FIELDS = [
   { id: 'pages', type: 'text', w: 80, group: 'pub', label: { es: 'Páginas', en: 'Pages' } },
   { id: 'date', type: 'text', w: 96, group: 'pub', label: { es: 'Fecha', en: 'Date' } },
   { id: 'nRefs', type: 'num', w: 72, group: 'impact', readonly: true, label: { es: 'Referencias', en: 'References' } },
+  { id: 'citesIn', type: 'num', w: 120, group: 'impact', readonly: true, label: { es: 'Citas en el conjunto', en: 'Citations in the dataset' } },
+  { id: 'selfIn', type: 'num', w: 84, group: 'impact', readonly: true, label: { es: 'Autocitas', en: 'Self-citations' } },
   { id: 'orcids', type: 'list', w: 180, group: 'ids', label: { es: 'ORCID', en: 'ORCID' } },
   { id: 'idWos', type: 'text', w: 160, group: 'ids', readonly: true, label: { es: 'ID WoS', en: 'WoS ID' } },
   { id: 'idScopus', type: 'text', w: 150, group: 'ids', readonly: true, label: { es: 'ID Scopus', en: 'Scopus ID' } },

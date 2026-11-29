@@ -9,7 +9,12 @@ import { DBS, DB_ORDER, FIELD, DOC_TYPES, OA } from '../data/schema.js';
 import { overlap } from '../data/merge.js';
 import { setPriority, yearRange, dbsPresent, undoLast } from '../data/workspace.js';
 import { canReset, resetProject } from './session.js';
-import { buildEntities, timeSeries } from '../data/entities.js';
+import { buildEntities, LEVELS, MEASURES } from '../data/entities.js';
+import { DETECTORS } from '../data/clean.js';
+import { FIELDS } from '../data/schema.js';
+import { kindOf } from '../data/coltypes.js';
+import { touchMeta } from '../data/workspace.js';
+import { openMenu } from './components.js';
 import { completeness } from '../data/issues.js';
 import { Modal, Note, DropZone, Empty, Acc } from './components.js';
 import { openImport, DbPill, DB_NOTES, afterDataChange } from './importflow.js';
@@ -118,66 +123,136 @@ export function SourcesPanel({ ws }) {
 }
 
 /* ---------- summary ---------- */
-function BarList({ rows, max, color = 'var(--ink-2)', fmtVal = fmt }) {
-  const m = max ?? Math.max(1, ...rows.map((r) => r[1]));
-  return html`<div class="col" style="gap:6px">${rows.map(([name, v, sub]) => html`<div key=${name} class="row" style="gap:10px">
-    <div class="ellipsis small" style="width:44%;flex:none" title=${name}>${name}</div>
-    <div class="meter grow" style="height:8px"><i style=${`width:${Math.max(1.5, v / m * 100)}%;background:${color}`}></i></div>
-    <span class="num small" style="width:52px;text-align:right">${fmtVal(v)}</span>${sub != null && html`<span class="num tiny faint" style="width:40px;text-align:right">${sub}</span>`}</div>`)}</div>`;
-}
-function YearBars({ years, values }) {
-  const max = Math.max(1, ...values); const w = 100 / years.length;
-  return html`<div><div style="display:flex;align-items:flex-end;height:120px;gap:2px">${values.map((v, i) => html`<div key=${years[i]} title=${`${years[i]}: ${fmt(v)}`}
-      style=${`flex:1;height:${Math.max(1, v / max * 100)}%;background:var(--ink-2);min-width:2px`}></div>`)}</div>
-    <div class="row tiny faint num" style="justify-content:space-between;margin-top:5px"><span>${years[0]}</span>${years.length > 6 && html`<span>${years[Math.floor(years.length / 2)]}</span>`}<span>${years[years.length - 1]}</span></div></div>`;
-}
-const SUMMARY_FIELDS = ['title', 'authors', 'year', 'source', 'type', 'doi', 'abstract', 'institutions', 'countries', 'kwAuthor', 'kwIndex', 'categories', 'topic', 'oa', 'funders', 'lang'];
+// Key figures worth keeping in mind, and facets in the manner of OpenAlex: one block per
+// variable with its most frequent values. The user decides which facets and which aggregates
+// of the numeric columns are shown; the choice is saved with the project.
+const DEFAULT_FACETS = ['years', 'types', 'oa', 'sources', 'institutions', 'countries', 'kwAuthor', 'fields', 'dbs'];
+const FACET_MEASURES = ['docs', 'share', 'cites', 'cpd', 'fwci', 'intl', 'oaShare', 'avgAuthors', 'selfShare'];
+const FACET_GROUPS = [
+  [{ es: 'Quién', en: 'Who' }, ['authors', 'institutions', 'countries', 'funders']],
+  [{ es: 'Dónde y cuándo', en: 'Where and when' }, ['sources', 'years', 'types', 'langs', 'oa', 'dbs']],
+  [{ es: 'Sobre qué', en: 'About what' }, ['kwAuthor', 'kwIndex', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields']],
+  [{ es: 'Género inferido', en: 'Inferred gender' }, ['gender', 'firstGender', 'lastGender', 'teamGender']],
+];
+const AGG = {
+  sum: { label: { es: 'Suma', en: 'Sum' }, run: (v) => v.reduce((x, y) => x + y, 0) },
+  mean: { label: { es: 'Media', en: 'Mean' }, run: (v) => v.reduce((x, y) => x + y, 0) / v.length },
+  median: { label: { es: 'Mediana', en: 'Median' }, run: (v) => { const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; } },
+  max: { label: { es: 'Máximo', en: 'Maximum' }, run: (v) => v[v.length - 1] },
+  min: { label: { es: 'Mínimo', en: 'Minimum' }, run: (v) => v[0] },
+};
+// numeric variables that can be aggregated: the numeric columns and two counts per document
+const NUMS = [...FIELDS.filter((x) => x.type === 'num').map((x) => ({ id: x.id, label: x.label, get: (r) => r[x.id] })),
+  { id: 'nAuthors', label: { es: 'Autores por documento', en: 'Authors per document' }, get: (r) => r.authors.length || null },
+  { id: 'nCountries', label: { es: 'Países por documento', en: 'Countries per document' }, get: (r) => r.countries.length || null }];
+const NUM = Object.fromEntries(NUMS.map((x) => [x.id, x]));
+const levelFields = new Set(Object.values(LEVELS).flatMap((l) => (l.fields || [l.field]).filter(Boolean)));
+const fmtMeasure = (m, v) => (v == null ? '—' : MEASURES[m]?.kind === 'share' ? pct(v) : MEASURES[m]?.kind === 'avg' ? fmt(v, 2) : fmt(v));
+const facetKey = (x) => (x.level || 'f:' + x.field) + '|' + (x.measure || 'docs');
+const facetTitle = (x, lang) => (x.level ? LEVELS[x.level].label[lang] : FIELD[x.field].label[lang]);
 
-export function SummaryPanel({ ws }) {
-  const lang = state.lang;
-  const s = useMemo(() => {
-    const recs = ws.records; if (!recs.length) return null;
-    const ts = timeSeries(recs, { measure: 'docs' });
-    const top = (level, n = 8) => buildEntities(recs, level, { lang, citeOrder: ws.settings.priority }).slice(0, n);
-    const count = (level) => buildEntities(recs, level, { lang }).length;
-    const types = buildEntities(recs, 'types', { lang }); const oa = buildEntities(recs, 'oa', { lang });
-    const cites = [['wos', 'citesWos'], ['scopus', 'citesScopus'], ['openalex', 'citesOpenalex']].map(([db, f]) => { const have = recs.filter((r) => r[f] != null); return { db, n: have.length, sum: have.reduce((a, r) => a + r[f], 0) }; }).filter((c) => c.n);
-    return { ts, yr: yearRange(recs), authors: count('authors'), sources: count('sources'), countries: count('countries'), institutions: count('institutions'),
-      topAuthors: top('authors'), topSources: top('sources'), topCountries: top('countries'), topKw: top('keywords', 10), topInst: top('institutions'), types, oa, cites,
-      comp: completeness(recs, SUMMARY_FIELDS), intl: recs.filter((r) => r.countries.length > 1).length, withCountry: recs.filter((r) => r.countries.length).length,
-      perDoc: recs.reduce((a, r) => a + r.authors.length, 0) / recs.length };
-  }, [ws.dataVersion, lang]);
-  if (!s) return html`<div class="pane"><${Empty} icon="summary" title=${L('Aún no hay datos que resumir', 'No data to summarise yet')} text=${L('Importa datos desde «Fuentes».', 'Import data from "Sources".')} /></div>`;
-  const n = ws.records.length;
-  return html`<div class="pane">
-    <${PaneHead} title=${L('Resumen', 'Summary')} text=${L('Una descripción básica del conjunto para saber qué tienes entre manos. Describir no es analizar. Úsalo para conocer tus datos, no como resultado.', 'A basic description of the dataset so you know what you are working with. Describing is not analysing. Use it to know your data, not as a result.')} />
-    <div class="tiles">
-      <div class="tile"><div class="k">${L('Documentos', 'Documents')}</div><div class="v num">${fmt(n)}</div></div>
-      <div class="tile"><div class="k">${L('Periodo', 'Period')}</div><div class="v num">${s.yr ? (s.yr[0] === s.yr[1] ? s.yr[0] : `${s.yr[0]}–${s.yr[1]}`) : '—'}</div></div>
-      <div class="tile"><div class="k">${L('Autores', 'Authors')}</div><div class="v num">${fmt(s.authors)}</div><div class="s">${fmt(s.perDoc, 1)} ${L('por documento', 'per document')}</div></div>
-      <div class="tile"><div class="k">${L('Fuentes', 'Sources')}</div><div class="v num">${fmt(s.sources)}</div></div>
-      <div class="tile"><div class="k">${L('Instituciones', 'Institutions')}</div><div class="v num">${fmt(s.institutions)}</div></div>
-      <div class="tile"><div class="k">${L('Países', 'Countries')}</div><div class="v num">${fmt(s.countries)}</div><div class="s">${s.withCountry ? pct(s.intl / s.withCountry) : '—'} ${L('colab. internacional', 'intl. collaboration')}</div></div>
-      ${s.cites.map((c) => html`<div class="tile" key=${c.db}><div class="k">${L('Citas', 'Citations')} ${DBS[c.db].short}</div><div class="v num">${fmt(c.sum)}</div><div class="s">${fmt(c.sum / c.n, 1)} ${L('por doc.', 'per doc')} · ${fmt(c.n)} docs</div></div>`)}
-    </div>
-    <div class="sp-24"></div>
-    <div class="grid c2" style="align-items:start">
-      <div class="card pad"><h3>${L('Documentos por año', 'Documents per year')}</h3><div class="sp-16"></div><${YearBars} years=${s.ts.years} values=${s.ts.series[0]?.values || []} /></div>
-      <div class="card pad"><h3>${L('Tipos documentales', 'Document types')}</h3><div class="sp-16"></div><${BarList} rows=${s.types.map((e) => [e.name, e.docs, pct(e.docs / n)])} /></div>
-      <div class="card pad"><h3>${L('Autores con más documentos', 'Authors with most documents')}</h3><div class="sp-16"></div><${BarList} rows=${s.topAuthors.map((e) => [e.name, e.docs])} /></div>
-      <div class="card pad"><h3>${L('Fuentes más frecuentes', 'Most frequent sources')}</h3><div class="sp-16"></div><${BarList} rows=${s.topSources.map((e) => [e.name, e.docs])} /></div>
-      <div class="card pad"><h3>${L('Instituciones', 'Institutions')}</h3><div class="sp-16"></div>${s.topInst.length ? html`<${BarList} rows=${s.topInst.map((e) => [e.name, e.docs])} />` : html`<span class="muted small">${L('Sin datos de afiliación.', 'No affiliation data.')}</span>`}</div>
-      <div class="card pad"><h3>${L('Países', 'Countries')}</h3><div class="sp-16"></div>${s.topCountries.length ? html`<${BarList} rows=${s.topCountries.map((e) => [e.name, e.docs])} />` : html`<span class="muted small">${L('Sin datos de país.', 'No country data.')}</span>`}</div>
-      <div class="card pad"><h3>${L('Palabras clave más frecuentes', 'Most frequent keywords')}</h3><div class="sp-16"></div>${s.topKw.length ? html`<${BarList} rows=${s.topKw.map((e) => [e.name, e.docs])} />` : html`<span class="muted small">${L('Sin palabras clave.', 'No keywords.')}</span>`}</div>
-      <div class="card pad"><h3>${L('Acceso abierto', 'Open access')}</h3><div class="sp-16"></div><${BarList} rows=${s.oa.map((e) => [e.name, e.docs, pct(e.docs / n)])} /></div>
-    </div>
-    <div class="sp-24"></div>
-    <div class="card pad"><h3>${L('Cobertura de los campos', 'Field coverage')}</h3>
-      <p class="small muted" style="margin:4px 0 14px">${L('Porcentaje de registros con dato en cada campo. Un campo poco cubierto limita los análisis que dependen de él.', 'Share of records holding a value in each field. A poorly covered field limits the analyses that depend on it.')}</p>
-      <div class="grid c2" style="gap:8px 32px">${s.comp.map((c) => html`<div class="row" key=${c.field}><div class="small" style="width:44%;flex:none">${tx(FIELD[c.field].label)}</div>
-        <div class=${'meter grow' + (c.pct < 0.5 ? ' low' : c.pct < 0.8 ? ' mid' : '')}><i style=${`width:${c.pct * 100}%`}></i></div><span class="num small" style="width:44px;text-align:right">${pct(c.pct)}</span></div>`)}</div></div>
+/** Rows of a facet: [{ name, value, ids() }], already sorted. */
+function facetRows(ws, x, lang, ents) {
+  if (x.level) {
+    const m = x.measure || 'docs'; let list = ents(x.level).filter((e) => e[m] != null);
+    if (x.level === 'years') list = [...list].sort((p, q) => q.key - p.key); else if (m !== 'docs') list = [...list].sort((p, q) => q[m] - p[m] || q.docs - p.docs);
+    return list.map((e) => ({ name: e.name, value: e[m], docs: e.docs, recs: e.recs }));
+  }
+  const map = new Map();
+  ws.records.forEach((r, i) => { const v = r[x.field]; for (const k of Array.isArray(v) ? v : v == null || v === '' ? [] : [v]) { let e = map.get(k); if (!e) map.set(k, e = { name: String(k), value: 0, recs: [] }); e.value++; e.recs.push(i); } });
+  return [...map.values()].sort((p, q) => q.value - p.value).map((e) => ({ ...e, docs: e.value }));
+}
+
+function Facet({ ws, x, rows, onMeasure, onRemove }) {
+  const lang = state.lang; const [more, setMore] = useState(false);
+  const m = x.measure || 'docs'; const share = MEASURES[m]?.kind === 'share';
+  const top = rows.slice(0, more ? 25 : 6); let max = 0; for (const r of top) if (r.value > max) max = r.value;
+  const see = (r) => setState({ section: 'sheet', sheetFilter: { ids: new Set(r.recs.map((i) => ws.records[i].id)), label: facetTitle(x, lang) + ', ' + r.name } });
+  const menu = (e) => openMenu(e.currentTarget, [
+    ...(x.level ? [{ head: L('Qué se cuenta o se agrega', 'What is counted or aggregated') },
+      ...FACET_MEASURES.map((id) => ({ label: MEASURES[id].label[lang], hint: tx(MEASURES[id].tip), on: id === m, onClick: () => onMeasure(id) })), { sep: true }] : []),
+    { label: L('Quitar esta faceta', 'Remove this facet'), icon: 'x', onClick: onRemove },
+  ], { right: true, width: 300 });
+  return html`<div class="facet">
+    <div class="facet-head"><${Icon} name=${x.level ? LEVELS[x.level].icon : 'tag'} size=${15} /><h3 class="grow ellipsis">${facetTitle(x, lang)}</h3>
+      <span class="tiny faint">${fmt(rows.length)}</span><button class="btn ghost sm icon" onClick=${menu} title=${L('Opciones de la faceta', 'Facet options')}><${Icon} name="sliders" size=${14} /></button></div>
+    ${m !== 'docs' && html`<div class="tiny faint" style="margin:-4px 0 8px">${MEASURES[m].label[lang]}</div>`}
+    ${rows.length === 0 ? html`<div class="small muted">${L('Sin datos en este conjunto.', 'No data in this dataset.')}</div>`
+      : html`<div class="facet-rows">${top.map((r) => html`<button key=${r.name} class="facet-row" onClick=${() => see(r)} title=${r.name + ' · ' + L('ver sus registros', 'see its records')}>
+        <i style=${`width:${max ? Math.max(1, (share ? r.value : r.value / max) * 100) : 0}%`}></i><span class="ellipsis grow">${r.name || '—'}</span><b class="num">${fmtMeasure(m, r.value)}</b></button>`)}</div>`}
+    ${rows.length > 6 && html`<a class="tiny" style="display:inline-block;margin-top:8px" onClick=${() => setMore(!more)}>${more ? L('Ver menos', 'Show fewer') : L(`Ver hasta 25 de ${fmt(rows.length)}`, `Show up to 25 of ${fmt(rows.length)}`)}</a>`}
   </div>`;
 }
+
+export function SummaryPanel({ ws }) {
+  const lang = state.lang; const [, bump] = useState(0);
+  const conf = ws.settings.summary || {}; const facets = conf.facets || DEFAULT_FACETS.map((level) => ({ level })); const aggs = conf.aggs || [];
+  const save = (patch) => { ws.settings.summary = { facets, aggs, ...patch }; touchMeta(ws); bump((x) => x + 1); };
+  const fkey = facets.map(facetKey).join(';');
+  const s = useMemo(() => {
+    const recs = ws.records; if (!recs.length) return null;
+    const cache = new Map(); const ents = (level) => { let e = cache.get(level); if (!e) cache.set(level, e = buildEntities(recs, level, { lang, citeOrder: ws.settings.priority, genderMap: ws.gender })); return e; };
+    const per = recs.map((r) => r.authors.length).filter(Boolean).sort((x, y) => x - y);
+    const variants = (tool) => { const g = DETECTORS[tool](recs); return { groups: g.length, names: g.reduce((t, x) => t + x.variants.length, 0) }; };
+    let intl = 0; let withCountry = 0; let withInst = 0; let oa = 0; let oaKnown = 0;
+    for (const r of recs) { if (r.countries.length) { withCountry++; if (r.countries.length > 1) intl++; } if (r.institutions.length) withInst++; if (r.oa) { oaKnown++; if (r.oa !== 'closed') oa++; } }
+    const sources = ents('sources'); let top3 = 0; for (const e of sources.slice(0, 3)) top3 += e.docs;
+    return { yr: yearRange(recs), authors: ents('authors').length, institutions: ents('institutions').length, countries: ents('countries').length, sources: sources.length, top3,
+      medAuthors: per.length ? AGG.median.run(per) : null, intl, withCountry, withInst, oa, oaKnown, auVar: variants('authors'), inVar: variants('institutions'),
+      rows: facets.map((x) => (x.level && !LEVELS[x.level]) || (x.field && !FIELD[x.field]) ? [] : facetRows(ws, x, lang, ents)), comp: completeness(recs, SUMMARY_FIELDS) };
+  }, [ws.dataVersion, lang, fkey]);
+  const aggVals = useMemo(() => aggs.map((g) => { const v = ws.records.map(NUM[g.field]?.get || (() => null)).filter((x) => typeof x === 'number' && Number.isFinite(x)).sort((x, y) => x - y); return v.length ? { v: AGG[g.fn].run(v), n: v.length } : null; }), [ws.dataVersion, JSON.stringify(aggs)]);
+  if (!s) return html`<div class="pane"><${Empty} icon="summary" title=${L('Aún no hay datos que resumir', 'No data to summarise yet')} text=${L('Importa datos desde «Fuentes».', 'Import data from "Sources".')} /></div>`;
+  const n = ws.records.length; const toClean = (tool) => () => setState({ section: 'clean', cleanTool: tool });
+  const addFacet = (e) => {
+    const has = new Set(facets.map((x) => x.level || 'f:' + x.field)); const anchor = e.currentTarget;
+    const extra = FIELDS.filter((x) => !levelFields.has(x.id) && (kindOf(ws, x.id) === 'cat' || (x.type === 'list' && x.id !== 'db' && x.id !== 'gAuthors' && x.id !== 'affiliations' && x.id !== 'orcids' && x.id !== 'issn')));
+    openMenu(anchor, [
+      ...FACET_GROUPS.flatMap(([label, ids]) => [{ head: tx(label) }, ...ids.map((id) => ({ label: LEVELS[id].label[lang], hint: tx(LEVELS[id].desc), on: has.has(id), icon: LEVELS[id].icon, onClick: () => !has.has(id) && save({ facets: [...facets, { level: id }] }) }))]),
+      ...(extra.length ? [{ head: L('Otras columnas', 'Other columns') }, ...extra.map((x) => ({ label: x.label[lang], icon: 'tag', on: has.has('f:' + x.id), onClick: () => !has.has('f:' + x.id) && save({ facets: [...facets, { field: x.id }] }) })),
+        { label: L('Para contar otra columna, márcala como categoría con su icono en la hoja de datos', 'To count another column, mark it as a category with its icon in the data sheet'), off: true }] : []),
+    ], { right: true, width: 320 });
+  };
+  const addAgg = (e) => {
+    const anchor = e.currentTarget;
+    openMenu(anchor, [{ head: L('Columna numérica', 'Numeric column') }, ...NUMS.map((x) => ({ label: x.label[lang], icon: 'hash', keep: true,
+      onClick: () => openMenu(anchor, [{ head: x.label[lang] }, ...Object.entries(AGG).map(([fn, A]) => ({ label: tx(A.label), onClick: () => save({ aggs: [...aggs, { field: x.id, fn }] }) }))], { right: true, width: 240 }) }))], { right: true, width: 280 });
+  };
+  const Fig = ({ icon, value, label, sub, onClick, warn }) => html`<${onClick ? 'button' : 'div'} class=${'fig' + (onClick ? ' click' : '') + (warn ? ' warn' : '')} onClick=${onClick}>
+    <${Icon} name=${icon} size=${19} /><div class="grow" style="min-width:0"><div class="v num">${value}</div><div class="k">${label}</div>${sub && html`<div class="s">${sub}</div>`}</div>
+    ${onClick && html`<${Icon} name="chevR" size=${14} />`}<//>`;
+  return html`<div class="pane">
+    <${PaneHead} title=${L('Resumen', 'Summary')} text=${L('Las cifras que conviene tener presentes y las facetas del conjunto, que puedes cambiar a tu gusto. Describir no es analizar. Úsalo para conocer tus datos, no como resultado.', 'The figures worth keeping in mind and the facets of the dataset, which you can change at will. Describing is not analysing. Use it to know your data, not as a result.')}>
+      <button class="btn" onClick=${addAgg}><${Icon} name="hash" size=${15} /> ${L('Añadir agregado', 'Add aggregate')}</button>
+      <button class="btn primary" onClick=${addFacet}><${Icon} name="plus" size=${16} /> ${L('Añadir faceta', 'Add facet')}</button>
+    <//>
+    <div class="figs">
+      <${Fig} icon="book" value=${fmt(n)} label=${L('Documentos', 'Documents')} sub=${s.yr ? (s.yr[0] === s.yr[1] ? String(s.yr[0]) : `${s.yr[0]}–${s.yr[1]}`) : L('sin año', 'no year')} />
+      <${Fig} icon="user" value=${fmt(s.authors)} label=${L('Autores', 'Authors')} sub=${s.medAuthors != null ? L(`mediana de ${fmt(s.medAuthors, 1)} por documento`, `median of ${fmt(s.medAuthors, 1)} per document`) : null} />
+      <${Fig} icon="building" value=${fmt(s.institutions)} label=${L('Afiliaciones', 'Affiliations')} sub=${L(`${pct(s.withInst / n)} de los documentos las indica`, `${pct(s.withInst / n)} of documents state them`)} />
+      <${Fig} icon="flag" value=${fmt(s.countries)} label=${L('Países', 'Countries')} sub=${s.withCountry ? L(`${pct(s.intl / s.withCountry)} en colaboración internacional`, `${pct(s.intl / s.withCountry)} in international collaboration`) : L('sin datos de país', 'no country data')} />
+      <${Fig} icon="layers" value=${fmt(s.sources)} label=${L('Fuentes', 'Sources')} sub=${s.sources > 3 ? L(`las tres primeras reúnen el ${pct(s.top3 / n)}`, `the top three hold ${pct(s.top3 / n)}`) : null} />
+      <${Fig} icon="link" value=${s.oaKnown ? pct(s.oa / s.oaKnown) : '—'} label=${L('En acceso abierto', 'Open access')} sub=${s.oaKnown ? L(`sobre ${fmt(s.oaKnown)} documentos con ese dato`, `out of ${fmt(s.oaKnown)} documents with that data`) : L('sin datos de acceso', 'no access data')} />
+      <${Fig} icon="alert" warn=${s.auVar.groups > 0} value=${fmt(s.auVar.groups)} label=${L('Autores con posibles variantes de nombre', 'Authors with possible name variants')}
+        sub=${s.auVar.groups ? L(`${fmt(s.auVar.names)} formas de escribir que quizá sean ${fmt(s.auVar.groups)} personas`, `${fmt(s.auVar.names)} spellings that may be ${fmt(s.auVar.groups)} people`) : L('no se han detectado', 'none detected')} onClick=${s.auVar.groups && state.screen === 'project' ? toClean('authors') : null} />
+      <${Fig} icon="alert" warn=${s.inVar.groups > 0} value=${fmt(s.inVar.groups)} label=${L('Afiliaciones con posibles variantes', 'Affiliations with possible variants')}
+        sub=${s.inVar.groups ? L(`${fmt(s.inVar.names)} formas de escribir por unificar`, `${fmt(s.inVar.names)} spellings to unify`) : L('no se han detectado', 'none detected')} onClick=${s.inVar.groups && state.screen === 'project' ? toClean('institutions') : null} />
+      ${aggs.map((g, i) => html`<div class="fig own" key=${i + g.field + g.fn}><${Icon} name="hash" size=${19} /><div class="grow" style="min-width:0"><div class="v num">${aggVals[i] ? fmt(aggVals[i].v, g.fn === 'mean' || g.fn === 'median' ? 2 : undefined) : '—'}</div>
+        <div class="k">${NUM[g.field]?.label[lang] || g.field}</div><div class="s">${tx(AGG[g.fn].label).toLowerCase()}${aggVals[i] ? L(` de ${fmt(aggVals[i].n)} documentos con dato`, ` over ${fmt(aggVals[i].n)} documents with a value`) : ''}</div></div>
+        <button class="btn ghost sm icon" title=${L('Quitar', 'Remove')} onClick=${() => save({ aggs: aggs.filter((_, j) => j !== i) })}><${Icon} name="x" size=${13} /></button></div>`)}
+    </div>
+    <div class="sp-24"></div>
+    <div class="facets">${facets.map((x, i) => html`<${Facet} key=${facetKey(x)} ws=${ws} x=${x} rows=${s.rows[i] || []}
+      onMeasure=${(m) => save({ facets: facets.map((y, j) => (j === i ? { ...y, measure: m } : y)) })} onRemove=${() => save({ facets: facets.filter((_, j) => j !== i) })} />`)}</div>
+    ${conf.facets && html`<a class="tiny" style="display:inline-block;margin-top:12px" onClick=${() => save({ facets: DEFAULT_FACETS.map((level) => ({ level })) })}>${L('Volver a las facetas de partida', 'Back to the starting facets')}</a>`}
+    <div class="sp-24"></div>
+    <div class="card" style="overflow:hidden"><${Acc} title=${L('Cobertura de los campos', 'Field coverage')} icon="table">
+      <p class="small muted">${L('Porcentaje de registros con dato en cada campo. Un campo poco cubierto limita los análisis que dependen de él.', 'Share of records holding a value in each field. A poorly covered field limits the analyses that depend on it.')}</p>
+      <div class="grid c2" style="gap:8px 32px">${s.comp.map((c) => html`<div class="row" key=${c.field}><div class="small" style="width:44%;flex:none">${tx(FIELD[c.field].label)}</div>
+        <div class=${'meter grow' + (c.pct < 0.5 ? ' low' : c.pct < 0.8 ? ' mid' : '')}><i style=${`width:${c.pct * 100}%`}></i></div><span class="num small" style="width:44px;text-align:right">${pct(c.pct)}</span></div>`)}</div><//></div>
+  </div>`;
+}
+const SUMMARY_FIELDS = ['title', 'authors', 'year', 'source', 'type', 'doi', 'abstract', 'institutions', 'countries', 'kwAuthor', 'kwIndex', 'categories', 'topic', 'oa', 'funders', 'lang'];
 
 /* ---------- problems ---------- */
 // How much each kind of problem limits the analysis: the corner of the box carries the colour,

@@ -8,9 +8,9 @@ import { Icon } from '../core/icons.js';
 import { fmt, slug } from '../core/util.js';
 import { saveFile, joinPath, appVersion, prefs } from '../core/platform.js';
 import { touchView, yearRange, filterCount } from '../data/workspace.js';
-import { LEVELS, MAIN_LEVELS, SPLIT_LEVELS, MEASURES, DOC_MEASURES, DIMS, levelCoverage } from '../data/entities.js';
+import { LEVELS, MAIN_LEVELS, SPLIT_LEVELS, MEASURES, DOC_MEASURES, DIMS, DIMENSIONS, levelCoverage } from '../data/entities.js';
 import { DOC_TYPES, DBS } from '../data/schema.js';
-import { FAMILIES, TYPES, typesOf, profile, availability, familyAvailability, coverageOf, familyCoverage, newView, missingSlot } from '../viz/catalog.js';
+import { FAMILIES, TYPES, typesOf, profile, availability, familyAvailability, coverageOf, familyCoverage, newView, blankView, missingSlot } from '../viz/catalog.js';
 import { PALETTES, RAMPS, paletteColors, rampFn, palette as viewPalette, setChartMode, isGenderKey } from '../viz/theme.js';
 import { makeContext, renderView } from '../viz/render.js';
 import { svgString, svgToPng, hideTip } from '../viz/frame.js';
@@ -40,14 +40,14 @@ export function NewVizTab({ ws, onCreate, onCancel, embedded }) {
       <div class="eyebrow">${L('Nueva visualización', 'New visualisation')}</div><div class="sp-8"></div>
       <h2>${L('¿Qué quieres mostrar?', 'What do you want to show?')}</h2>
       <p class="muted" style="margin:6px 0 22px;max-width:760px">${L('Elige primero el tipo de pregunta; después concretarás el gráfico. En la esquina de cada opción verás qué parte de tus registros tiene los datos que necesita; las atenuadas no se pueden construir con este conjunto.', 'First choose the kind of question; you will pick the exact chart next. The corner of each option shows what share of your records hold the data it needs; dimmed ones cannot be built with this dataset.')}</p>
-      <div class="grid c3">${Object.entries(FAMILIES).map(([id, f], i) => { const a = familyAvailability(id, p); return html`<${Choice} key=${id} idx=${i + 1} cov=${familyCoverage(id, p)} title=${tx(f.label)} text=${tx(f.desc)}
+      <div class="grid c3">${Object.entries(FAMILIES).map(([id, f], i) => { const a = familyAvailability(id, p); return html`<${Choice} key=${id} cov=${familyCoverage(id, p)} title=${tx(f.label)} text=${tx(f.desc)}
         kicker=${a.ok && a.partial ? L('parcial', 'partial') : null} art=${html`<${Art} name=${f.art} w=${150} />`} off=${!a.ok} why=${tx(a.why)} onClick=${() => setFamily(id)} />`; })}</div>`
     : html`
       <a class="row small" style="gap:6px;margin-bottom:12px;display:inline-flex" onClick=${() => setFamily(null)}><${Icon} name="arrowL" size=${14} /> ${L('Todas las familias', 'All families')}</a>
       <h2>${tx(FAMILIES[family].label)}</h2>
       <p class="muted" style="margin:6px 0 22px;max-width:760px">${L('Elige el gráfico que mejor responde a lo que quieres contar. Podrás cambiarlo después sin perder la configuración.', 'Pick the chart that best answers what you want to tell. You can change it later without losing the configuration.')}</p>
       <div class="grid c2">${typesOf(family).map((t) => { const a = availability(t.id, p); return html`<${Choice} key=${t.id} row cov=${coverageOf(t.id, p)} title=${tx(t.label)} text=${tx(t.desc)}
-        art=${html`<${Art} name=${t.art} w=${104} />`} off=${!a.ok} why=${tx(a.why)} onClick=${() => createView(ws, newView(t.id, p), onCreate)} />`; })}</div>`;
+        art=${html`<${Art} name=${t.art} w=${104} />`} off=${!a.ok} why=${tx(a.why)} onClick=${() => createView(ws, blankView(newView(t.id, p)), onCreate)} />`; })}</div>`;
   if (embedded) return body;
   return html`<div class="page grow"><div class="page-inner wide" style="padding-top:36px">${body}</div></div>`;
 }
@@ -76,7 +76,8 @@ const NEED_GENDER = { es: 'Infiere antes el género de los autores en Datos → 
 /** Does a view use the inferred gender anywhere? */
 export const usesGender = (view) => [view.level, ...Object.values(view.enc || {}), ...(view.opts.columns || [])].some((v) => isGenderKey(v) || v === 'wShare' || v === 'gUnknown') || (view.family === 'network' && view.opts.view === 'overlay' && view.opts.overlay === 'gender');
 // FWCI and percentile also reach WoS or Scopus records through enrichment, so they are judged by the data, not by the database
-function measureOk(id, p) { const m = MEASURES[id] || DOC_MEASURES[id]; if (m?.gender) return p.gender > 0; if (['fwci', 'top10', 'pctile'].includes(id)) return p.norm > 0; return !m?.db || p.dbs.includes(m.db); }
+const NEED_SELF = { es: 'Calcula antes las autocitas en Datos → Enriquecer.', en: 'Count the self-citations first, under Data → Enrich.' };
+function measureOk(id, p) { const m = MEASURES[id] || DOC_MEASURES[id]; if (m?.gender) return p.gender > 0; if (m?.self) return p.self > 0; if (['fwci', 'top10', 'pctile'].includes(id)) return p.norm > 0; return !m?.db || p.dbs.includes(m.db); }
 /** Options a slot accepts: [{ id, label, kind }]. */
 export function slotOptions(slot, view, ws, p, lang) {
   const out = [];
@@ -88,7 +89,8 @@ export function slotOptions(slot, view, ws, p, lang) {
   }
   const measures = () => {
     const src = slot.timeMeasures ? TIME_MEASURES : (slot.docMeasures || view.level === 'documents') ? Object.keys(DOC_MEASURES) : Object.keys(MEASURES);
-    return src.map((id) => { const m = MEASURES[id] || DOC_MEASURES[id]; const ok = measureOk(id, p); return { id, kind: 'measure', label: m.label[lang], tip: ok ? tx(m.tip) : m.gender ? NEED_GENDER[lang] : L(`Necesita datos de ${DBS[m.db]?.name}`, `Needs data from ${DBS[m.db]?.name}`), off: !ok, cov: ok ? (m.gender ? p.gender : null) : 0 }; });
+    return src.map((id) => { const m = MEASURES[id] || DOC_MEASURES[id]; const fits = !m.levels || !view.level || m.levels.includes(view.level); const ok = fits && measureOk(id, p);
+      return { id, kind: 'measure', dim: m.dim, label: m.label[lang], tip: ok ? tx(m.tip) : !fits ? L(`Solo se calcula para ${m.levels.map((l) => levelLabel(l, lang).toLowerCase()).join(', ')}`, `Only computed for ${m.levels.map((l) => levelLabel(l, lang).toLowerCase()).join(', ')}`) : m.gender ? NEED_GENDER[lang] : m.self ? NEED_SELF[lang] : L(`Necesita datos de ${DBS[m.db]?.name}`, `Needs data from ${DBS[m.db]?.name}`), off: !ok, cov: ok ? (m.gender ? p.gender : m.self ? p.self : null) : fits ? 0 : null }; });
   };
   const dims = () => Object.entries(DIMS).filter(([, d]) => view.level && d.levels.includes(view.level)).map(([id, d]) => { const need = !!d.gender && !(p.gender > 0); return { id, kind: 'dim', label: d.label[lang], off: need, cov: d.gender ? p.gender : null, tip: need ? NEED_GENDER[lang] : null }; });
   if (slot.kind === 'measure') return measures();
@@ -144,17 +146,19 @@ function Chip({ opt }) {
   return html`<div class=${'chip ' + (opt.kind === 'measure' ? 'mea' : 'dim') + (off ? ' off' : '')} draggable=${!off} title=${opt.tip || opt.label}
     onDragStart=${(e) => { if (off) { e.preventDefault(); return; } dragging = opt; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', opt.id); setState({ dragKind: opt.kind + ':' + opt.id }); }}
     onDragEnd=${() => { dragging = null; setState({ dragKind: null }); }}>
-    <span class="ty">${opt.kind === 'measure' ? '#' : 'Aa'}</span><span class="ellipsis">${opt.label}</span>
+    <span class="ty">${opt.kind === 'measure' ? '#' : opt.kind === 'dim' ? 'Aa' : html`<${Icon} name=${LEVELS[opt.id]?.icon || NET_LEVELS[opt.id]?.icon || 'layers'} size=${13} />`}</span><span class="ellipsis">${opt.label}</span>
     ${opt.cov != null && opt.cov < 0.995 && html`<${Cov} value=${opt.cov} />`}</div>`;
 }
 function Shelf({ slot, view, options, onAssign, compact }) {
   const [over, setOver] = useState(false);
   const value = slotValue(view, slot); const accepts = dragging && options.some((o) => o.id === dragging.id && !o.off);
+  const item = (o) => ({ label: o.label, hint: o.tip, on: o.id === value, off: o.off, right: o.cov != null && (o.kind === 'level' || o.off) ? html`<${Cov} value=${o.cov} />` : null, onClick: () => onAssign(slot, o.id) });
   const menu = (e) => openMenu(e.currentTarget, [
-    ...options.map((o) => ({ label: o.label, hint: o.tip, on: o.id === value, off: o.off, right: o.cov != null && (o.kind === 'level' || o.off) ? html`<${Cov} value=${o.cov} />` : null, onClick: () => onAssign(slot, o.id) })),
+    ...options.filter((o) => o.kind !== 'measure').map(item),
+    ...Object.entries(DIMENSIONS).flatMap(([d, D]) => { const list = options.filter((o) => o.kind === 'measure' && o.dim === d); return list.length ? [{ head: tx(D.label) }, ...list.map(item)] : []; }),
     ...(value && !slot.required ? [{ sep: true }, { label: L('Quitar', 'Remove'), icon: 'x', onClick: () => onAssign(slot, null) }] : []),
   ], { width: 330 });
-  return html`<div class=${'shelf' + (value ? ' full' : '') + (over && accepts ? ' over' : '') + (!value && slot.required ? ' need' : '') + (state.dragKind && accepts && !over ? ' hint' : '')}
+  return html`<div data-help=${slot.kind === 'level' ? 'b-shelves' : null} class=${'shelf' + (value ? ' full' : '') + (over && accepts ? ' over' : '') + (!value && slot.required ? ' need' : '') + (state.dragKind && accepts && !over ? ' hint' : '')}
       onClick=${menu} onDragOver=${(e) => { if (accepts) { e.preventDefault(); setOver(true); } }} onDragLeave=${() => setOver(false)}
       onDrop=${(e) => { e.preventDefault(); setOver(false); if (accepts) onAssign(slot, dragging.id); }}>
     <span class="lab">${tx(slot.label)}</span>
@@ -413,7 +417,7 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
       for (const s of TYPES[v.type].slots) {
         if (s.kind === 'level' || s.kind === 'split') continue;
         const opts = slotOptions(s, v, ws, p, lang).filter((o) => !o.off);
-        if (!opts.some((o) => o.id === v.enc[s.id])) v.enc[s.id] = s.required ? (opts[0]?.id || null) : null;
+        if (!opts.some((o) => o.id === v.enc[s.id])) v.enc[s.id] = null;
       }
       v.opts.manualLabels = []; if (v.opts.labels === 'manual') v.opts.labels = 'auto'; v.opts.positions = null;
     } else v.enc[slot.id] = id;
@@ -458,31 +462,58 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
   const missing = missingSlot(view); const needLevel = missing?.kind === 'level'; const unitClusters = isClusterUnit(view.opts);
   const levelSlot = t.slots.find((s) => s.kind === 'level');
   const place = (where) => t.slots.filter((s) => s.place === where && s.kind !== 'level');
-  const chips = useMemo(() => {
-    const seen = new Set(); const dims = []; const meas = []; const attrs = [];
-    for (const s of t.slots) for (const o of optsOf(s)) { if (seen.has(o.kind + o.id)) continue; seen.add(o.kind + o.id); (o.kind === 'measure' ? meas : o.kind === 'dim' ? attrs : dims).push(o); }
-    return { dims, meas, attrs };
+  const [dim, setDim] = useState(null); const [shut, setShut] = useState({});
+  const lists = useMemo(() => {
+    const pick = (test) => { const seen = new Set(); const out = []; for (const sl of t.slots) if (test(sl)) for (const o of optsOf(sl)) if (!seen.has(o.kind + o.id)) { seen.add(o.kind + o.id); out.push(o); } return out; };
+    const levels = pick((sl) => sl.kind === 'level'); const fields = pick((sl) => sl.kind !== 'level');
+    return { levels, splits: fields.filter((o) => o.kind === 'level'), meas: fields.filter((o) => o.kind === 'measure'), attrs: fields.filter((o) => o.kind === 'dim') };
   }, [options]);
-  const hasFields = chips.dims.length + chips.meas.length + chips.attrs.length > 0;
+  const hasFields = lists.levels.length + lists.splits.length + lists.meas.length + lists.attrs.length > 0;
+  // the dimensions of the indicators this chart takes, with how many of each can be used now
+  const dims = Object.entries(DIMENSIONS).map(([id, D]) => { const all = lists.meas.filter((o) => o.dim === id); return { id, D, n: all.filter((o) => !o.off).length, any: all.length > 0 }; });
+  const shown = dim ? lists.meas.filter((o) => o.dim === dim) : lists.meas;
+  const Sect = (id, title, n, body) => html`<div class="f-sect"><button class="f-head" onClick=${() => setShut({ ...shut, [id]: !shut[id] })}><${Icon} name=${shut[id] ? 'chevR' : 'chevD'} size=${12} /><span class="grow">${title}</span>${n != null && html`<span class="num">${n}</span>`}</button>${!shut[id] && body}</div>`;
+  const fill = () => update((v) => {
+    const pr = v.proposal || {}; const free = (sl) => slotOptions(sl, v, ws, p, lang).filter((o) => !o.off);
+    if (levelSlot && !v.level) { const ok = free(levelSlot); v.level = ok.some((o) => o.id === pr.level) ? pr.level : ok[0]?.id || null; }
+    for (const sl of TYPES[v.type].slots) { if (sl.kind === 'level' || v.enc[sl.id]) continue; const ok = free(sl); const want = pr.enc?.[sl.id]; if (ok.some((o) => o.id === want)) v.enc[sl.id] = want; else if (sl.required) v.enc[sl.id] = ok[0]?.id || null; }
+  });
+  // a field dropped on the figure goes to the first zone that still needs it, or replaces what a zone holds
+  const dropOn = (opt) => {
+    const fits = t.slots.filter((sl) => optsOf(sl).some((o) => o.id === opt.id && !o.off)); if (!fits.length) return;
+    assign(fits.find((sl) => sl.required && !slotValue(view, sl)) || fits.find((sl) => !slotValue(view, sl)) || fits[0], opt.id);
+  };
+  const [dropOver, setDropOver] = useState(false);
+  const lacking = t.slots.filter((sl) => sl.required && !slotValue(view, sl));
+  const untouched = !view.level && !Object.values(view.enc || {}).some(Boolean);
 
   return html`<div class="builder grow">
-    ${hasFields && html`<aside class="b-fields">
-      <div class="small muted hint" style="margin-bottom:14px">${L('Arrastra un campo a una zona del gráfico, o haz clic en la zona para elegir.', 'Drag a field onto a chart zone, or click the zone to choose.')}</div>
-      ${chips.dims.length > 0 && html`<h4 style="margin-bottom:8px">${L('Dimensiones', 'Dimensions')}</h4>${chips.dims.map((o) => html`<${Chip} key=${o.id} opt=${o} />`)}<div class="sp-16"></div>`}
-      ${chips.meas.length > 0 && html`<h4 style="margin-bottom:8px">${L('Indicadores', 'Indicators')}</h4>${chips.meas.map((o) => html`<${Chip} key=${o.id} opt=${o} />`)}<div class="sp-16"></div>`}
-      ${chips.attrs.length > 0 && html`<h4 style="margin-bottom:8px">${L('Atributos', 'Attributes')}</h4>${chips.attrs.map((o) => html`<${Chip} key=${o.id} opt=${o} />`)}`}
+    ${hasFields && html`<aside class="b-fields" data-help="b-fields">
+      <div class="small muted hint" style="margin-bottom:12px">${L('Arrastra un campo a una zona del gráfico o a la propia figura. Si la zona ya tiene uno, lo sustituye.', 'Drag a field onto a chart zone or onto the figure itself. If the zone already holds one, it replaces it.')}</div>
+      ${lists.meas.length > 0 && Sect('dim', L('Dimensión', 'Dimension'), null, html`<div class="dims">
+        <button class=${'dimrow' + (!dim ? ' on' : '')} onClick=${() => setDim(null)}><${Icon} name="layers" size=${14} /><span class="grow">${L('Todas', 'All')}</span><span class="num">${lists.meas.filter((o) => !o.off).length}</span></button>
+        ${dims.map(({ id, D, n, any }) => html`<button key=${id} class=${'dimrow' + (dim === id ? ' on' : '') + (n ? '' : ' off')} aria-disabled=${n ? null : 'true'} onClick=${() => n && setDim(dim === id ? null : id)}
+          title=${tx(D.desc) + (n ? '' : ' ' + (D.off ? tx(D.off) : any ? L('Faltan los datos que necesitan sus indicadores.', 'The data its indicators need are missing.') : L('Este gráfico no admite indicadores de esta dimensión.', 'This chart takes no indicators of this dimension.')))}>
+          <${Icon} name=${D.icon} size=${14} /><span class="grow ellipsis">${tx(D.label)}</span><span class="num">${n || '—'}</span></button>`)}
+      </div>`)}
+      ${lists.levels.length > 0 && Sect('lev', L('Nivel de análisis', 'Level of analysis'), lists.levels.filter((o) => !o.off).length, lists.levels.map((o) => html`<${Chip} key=${o.id} opt=${o} />`))}
+      ${lists.meas.length > 0 && Sect('mea', dim ? L('Indicadores de ', 'Indicators of ') + tx(DIMENSIONS[dim].label).toLowerCase() : L('Indicadores', 'Indicators'), shown.filter((o) => !o.off).length,
+        dim ? shown.map((o) => html`<${Chip} key=${o.id} opt=${o} />`)
+          : dims.filter((d) => d.any).map(({ id, D }) => html`<div class="f-sub" key=${id}>${tx(D.label)}</div>${lists.meas.filter((o) => o.dim === id).map((o) => html`<${Chip} key=${o.id} opt=${o} />`)}`))}
+      ${lists.splits.length > 0 && Sect('spl', L('Variables para desglosar', 'Variables to break down by'), lists.splits.filter((o) => !o.off).length, lists.splits.map((o) => html`<${Chip} key=${o.id} opt=${o} />`))}
+      ${lists.attrs.length > 0 && Sect('att', L('Atributos para el color', 'Attributes for colour'), lists.attrs.filter((o) => !o.off).length, lists.attrs.map((o) => html`<${Chip} key=${o.id} opt=${o} />`))}
     </aside>`}
     <div class="b-center">
       <div class="b-bar">
         ${onBack && html`<button class="btn ghost sm" onClick=${onBack}><${Icon} name="arrowL" size=${15} /></button>`}
         <span class="row muted small" style="gap:7px"><${Icon} name=${fam.icon} size=${15} />${tx(fam.label)}</span>
         <span class="faint">/</span>
-        <button class="btn sm" onClick=${changeType} title=${L('Cambiar de gráfico dentro de la familia', 'Switch chart within the family')}><b>${tx(t.label)}</b> <${Icon} name="chevD" size=${12} /></button>
+        <button class="btn sm" data-help="b-type" onClick=${changeType} title=${L('Cambiar de gráfico dentro de la familia', 'Switch chart within the family')}><b>${tx(t.label)}</b> <${Icon} name="chevD" size=${12} /></button>
         <${LazyInput} cls="input sm" style="width:210px" value=${view.name || ''} placeholder=${L('Nombre de la pestaña', 'Tab name')} onCommit=${(v) => update((x) => { x.name = v; })} />
         <div class="grow"></div>
-        <button class=${'btn sm' + (tips ? ' primary' : '')} onClick=${() => setTips(!tips)}><${Icon} name="bulb" size=${15} /> ${L('Consejos', 'Tips')}</button>
-        <button class="btn sm" onClick=${(e) => exportMenu(e.currentTarget)}><${Icon} name="download" size=${15} /> ${L('Exportar', 'Export')}</button>
-        <button class=${'btn sm icon' + (optsOpen ? ' primary' : '')} onClick=${() => setOptsOpen(!optsOpen)} title=${L('Opciones', 'Options')}><${Icon} name="sliders" size=${15} /></button>
+        <button data-help="b-tips" class=${'btn sm' + (tips ? ' primary' : '')} onClick=${() => setTips(!tips)}><${Icon} name="bulb" size=${15} /> ${L('Consejos', 'Tips')}</button>
+        <button class="btn sm" data-help="b-export" onClick=${(e) => exportMenu(e.currentTarget)}><${Icon} name="download" size=${15} /> ${L('Exportar', 'Export')}</button>
+        <button data-help="b-opts" class=${'btn sm icon' + (optsOpen ? ' primary' : '')} onClick=${() => setOptsOpen(!optsOpen)} title=${L('Opciones', 'Options')}><${Icon} name="sliders" size=${15} /></button>
       </div>
       <div class="b-stage">
         ${tips && html`<${Tips} ws=${ws} view=${view} onClose=${() => setTips(false)} />`}
@@ -496,7 +527,7 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
           </div><//></div>`}
         ${usesGender(view) && !(p.gender > 0) && html`<div style="margin-bottom:10px"><${Note} kind="warn">${L('Esta visualización usa el género inferido de los autores, que no está disponible en este conjunto.', 'This visualisation uses the inferred gender of the authors, which is not available in this dataset.')} ${state.screen === 'project' ? html`<a onClick=${() => setState({ tab: 'data', section: 'enrich' })}>${L('Inferirlo en Datos → Enriquecer', 'Infer it under Data → Enrich')}</a>` : tx(NEED_GENDER)}<//></div>`}
         <div class="row wrap" style="margin-bottom:10px;gap:8px;align-items:stretch">
-          ${levelSlot && view.level && html`<${Shelf} slot=${levelSlot} view=${view} options=${optsOf(levelSlot)} onAssign=${assign} compact />`}
+          ${levelSlot && html`<${Shelf} slot=${levelSlot} view=${view} options=${optsOf(levelSlot)} onAssign=${assign} compact />`}
           ${place('left').map((s) => html`<${Shelf} key=${s.id} slot=${s} view=${view} options=${optsOf(s)} onAssign=${assign} compact />`)}
           ${view.family === 'network' && !needLevel && html`<div class="shelf full fixed" title=${L('Con Elementos cada nodo es un autor, una palabra, un documento… Con Clústeres la unidad pasa a ser cada grupo detectado, con sus propios indicadores.', 'With Items each node is an author, a word, a document… With Clusters the unit becomes each group found, with indicators of its own.')}>
               <span class="lab">${L('Unidad', 'Unit')}</span><${Seg} value=${unitClusters ? 'clusters' : 'items'} onChange=${(v) => update((x) => { x.opts.unit = v; delete x.opts.aggregate; })} options=${[['items', L('Elementos', 'Items')], ['clusters', L('Clústeres', 'Clusters')]]} /></div>
@@ -506,16 +537,18 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
             onClick=${() => canvas.current?.center?.()}><${Icon} name="fit" size=${14} /> ${L('Centrar', 'Centre')}</button>`}
           ${place('legend').map((s) => html`<${Shelf} key=${s.id} slot=${s} view=${view} options=${optsOf(s)} onAssign=${assign} compact />`)}
         </div>
-        <div style="position:relative;flex:1 1 auto;display:flex;min-height:380px">
+        <div data-help="b-canvas" style="position:relative;flex:1 1 auto;display:flex;min-height:380px"
+            onDragOver=${(e) => { if (dragging) { e.preventDefault(); if (!dropOver) setDropOver(true); } }} onDragLeave=${(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropOver(false); }}
+            onDrop=${(e) => { e.preventDefault(); setDropOver(false); if (dragging) dropOn(dragging); }}>
           <${ChartCanvas} ws=${ws} view=${view} annotate=${annotate} onAnnotate=${addAnnotation} update=${update} canvasRef=${canvas} onDrawn=${() => setDrawn((d) => d + 1)} />
-          ${needLevel && html`<div class="ask"><div style="max-width:760px;width:100%">
-            <div class="eyebrow">${L('Nivel de análisis', 'Level of analysis')}</div><div class="sp-8"></div>
-            <h2>${tx(levelSlot.hint) || L('¿Qué unidades comparas?', 'Which units do you compare?')}</h2>
-            <p class="muted" style="margin:6px 0 16px;max-width:640px">${L('Es el «quién» o el «qué» del gráfico. Cada punto, barra o fila será una de estas unidades, y los indicadores (documentos, citas…) se calcularán para cada una. El porcentaje indica cuántos de tus registros tienen ese dato; los que no lo tienen quedan fuera de la figura.', 'It is the "who" or "what" of the chart. Each point, bar or row will be one of these units, and the indicators (documents, citations…) are computed for each. The percentage shows how many of your records hold that data; those without it are left out of the figure.')}</p>
-            <div class="grid c2" style="gap:8px">${optsOf(levelSlot).map((o) => html`<button key=${o.id} class=${'level' + (o.off ? ' off' : '')} onClick=${() => !o.off && assign(levelSlot, o.id)} aria-disabled=${o.off ? 'true' : null}>
-              <span class="level-head"><${Icon} name=${LEVELS[o.id]?.icon || NET_LEVELS[o.id]?.icon || 'link'} size=${16} /><b>${o.label}</b><span class="grow"></span><${Cov} value=${o.cov} /></span>
-              <span class="d">${o.off ? L('Sin datos en este conjunto. ', 'No data in this dataset. ') : ''}${o.tip}</span></button>`)}</div>
-          </div></div>`}
+          ${missing && html`<div class=${'blank' + (dropOver ? ' over' : '')}>
+            <div class="blank-art"><${Art} name=${t.art} w=${330} /></div>
+            <h2>${untouched ? L('Esta figura está vacía', 'This figure is empty') : L('A esta figura le falta algo', 'This figure is missing something')}</h2>
+            <p>${L('Arrastra un campo desde la izquierda y suéltalo aquí o en una de las zonas marcadas. También puedes hacer clic en una zona para elegir.', 'Drag a field from the left and drop it here or on one of the marked zones. You can also click a zone to choose.')}</p>
+            <div class="row wrap" style="justify-content:center;gap:6px"><span class="small muted">${L('Falta', 'Missing')}</span>${lacking.map((sl) => html`<span key=${sl.id + sl.kind} class="need-tag">${tx(sl.label)}</span>`)}</div>
+            <button class="btn sm" style="margin-top:16px" onClick=${fill} title=${L('Coloca en las zonas vacías lo que Bib-a-Viz propone para estos datos', 'Puts on the empty zones what Bib-a-Viz proposes for these data')}><${Icon} name="sparkle" size=${14} /> ${L('Rellenar con una propuesta', 'Fill with a proposal')}</button>
+          </div>`}
+          ${!missing && dropOver && html`<div class="drop-veil">${L('Suelta para colocar el campo. Sustituye al que haya en su zona.', 'Drop to place the field. It replaces the one in its zone.')}</div>`}
         </div>
         ${place('bottom').length > 0 && html`<div class="row" style="margin-top:10px;justify-content:center;gap:8px">${place('bottom').map((s) => html`<${Shelf} key=${s.id} slot=${s} view=${view} options=${optsOf(s)} onAssign=${assign} />`)}</div>`}
       </div>

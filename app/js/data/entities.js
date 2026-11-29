@@ -67,28 +67,48 @@ export function levelCoverage(records, level) {
   return n / records.length;
 }
 
+/* ---------- dimensions ---------- */
+// What an analysis looks at, whatever the entity it is about. The six dimensions and their
+// order follow Arroyo-Machado (2024), Fuentes bibliométricas, section on indicators; inferred
+// gender is added as one of its own. Each indicator belongs to one dimension (`dim`).
+export const DIMENSIONS = {
+  output: { icon: 'book', label: { es: 'Producción científica', en: 'Scientific output' }, desc: { es: 'El volumen de trabajos publicados, su reparto y su evolución.', en: 'The volume of published works, how it is shared out and how it evolves.' } },
+  impact: { icon: 'quote', label: { es: 'Impacto científico', en: 'Scientific impact' }, desc: { es: 'Las citas recibidas y los indicadores que derivan de ellas.', en: 'Citations received and the indicators derived from them.' } },
+  collab: { icon: 'network', label: { es: 'Colaboración', en: 'Collaboration' }, desc: { es: 'La coautoría entre personas, instituciones y países.', en: 'Co-authorship among people, institutions and countries.' } },
+  social: { icon: 'globe', label: { es: 'Impacto social', en: 'Societal impact' }, desc: { es: 'La atención fuera de la academia, medida con altmétricas.', en: 'Attention beyond academia, measured with altmetrics.' },
+    off: { es: 'Necesita altmétricas, que Bib-a-Viz todavía no recoge.', en: 'It needs altmetrics, which Bib-a-Viz does not gather yet.' } },
+  open: { icon: 'link', label: { es: 'Acceso abierto', en: 'Open access' }, desc: { es: 'La disponibilidad en abierto de los resultados.', en: 'How openly available the results are.' } },
+  lead: { icon: 'flag', label: { es: 'Liderazgo', en: 'Leadership' }, desc: { es: 'Las posiciones de relevancia en la firma, como la primera autoría.', en: 'Positions of relevance in the byline, such as first authorship.' } },
+  gender: { icon: 'user', label: { es: 'Género inferido', en: 'Inferred gender' }, desc: { es: 'La participación de mujeres y hombres en la autoría, estimada a partir de los nombres.', en: 'The participation of women and men in authorship, estimated from names.' } },
+};
+const SELF_TIP = { es: 'Solo cuenta las citas entre documentos de este conjunto. Es autocita cuando el documento que cita y el citado comparten algún autor (Aksnes, 2003). Citarse es habitual y legítimo, y por sí solo no indica una mala práctica.', en: 'Only citations between documents of this dataset count. It is a self-citation when the citing and the cited document share an author (Aksnes, 2003). Citing oneself is common and legitimate, and on its own it does not point to bad practice.' };
+
 /* ---------- indicators ---------- */
 // kind: count | sum | avg | share | year ; needs: field that must exist for it to make sense
 export const MEASURES = {
-  docs: { kind: 'count', label: { es: 'Documentos', en: 'Documents' }, tip: { es: 'Número de documentos (recuento completo, en el que cada documento cuenta 1 para cada unidad).', en: 'Number of documents (full counting, where each document counts 1 for every unit).' } },
-  frac: { kind: 'count', label: { es: 'Documentos (fraccionado)', en: 'Documents (fractional)' }, tip: { es: 'Cada documento reparte 1 entre sus unidades (p. ej. 1/n por autor). Evita inflar a quien colabora mucho.', en: 'Each document shares 1 among its units (e.g. 1/n per author). Avoids inflating frequent collaborators.' } },
-  share: { kind: 'share', label: { es: '% del conjunto', en: '% of dataset' }, tip: { es: 'Porcentaje de los documentos del conjunto en los que aparece.', en: 'Share of the documents in the dataset where it appears.' } },
-  cites: { kind: 'sum', label: { es: 'Citas', en: 'Citations' }, tip: { es: 'Suma de citas según la base de datos prioritaria (con respaldo de las demás si falta).', en: 'Total citations from the priority database (falling back to the others when missing).' } },
-  citesWos: { kind: 'sum', db: 'wos', label: { es: 'Citas WoS', en: 'WoS citations' } },
-  citesScopus: { kind: 'sum', db: 'scopus', label: { es: 'Citas Scopus', en: 'Scopus citations' } },
-  citesOpenalex: { kind: 'sum', db: 'openalex', label: { es: 'Citas OpenAlex', en: 'OpenAlex citations' } },
-  cpd: { kind: 'avg', label: { es: 'Citas por documento', en: 'Citations per document' }, tip: { es: 'Media de citas por documento. No está normalizada por campo ni por año, así que compara con cautela.', en: 'Mean citations per document. Not normalised by field or year, so compare with care.' } },
-  uncited: { kind: 'share', label: { es: '% sin citas', en: '% uncited' } },
-  fwci: { kind: 'avg', db: 'openalex', label: { es: 'FWCI medio', en: 'Mean FWCI' }, tip: { es: 'Impacto normalizado por campo, año y tipo (OpenAlex). 1 = media mundial.', en: 'Field-, year- and type-normalised impact (OpenAlex). 1 = world average.' } },
-  top10: { kind: 'share', db: 'openalex', label: { es: '% en el top 10 %', en: '% in top 10%' }, tip: { es: 'Documentos entre el 10 % más citado de su subcampo y año (OpenAlex).', en: 'Documents among the 10% most cited of their subfield and year (OpenAlex).' } },
-  oaShare: { kind: 'share', label: { es: '% en acceso abierto', en: '% open access' } },
-  intl: { kind: 'share', label: { es: '% colaboración internacional', en: '% international collaboration' }, tip: { es: 'Documentos firmados por instituciones de dos o más países.', en: 'Documents signed by institutions from two or more countries.' } },
-  avgAuthors: { kind: 'avg', label: { es: 'Autores por documento', en: 'Authors per document' } },
-  wShare: { kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Autorías con género inferido «mujer» sobre las autorías de género determinado en sus documentos (como PA(F|MF) del Leiden Ranking). Estimación a partir de los nombres.', en: 'Authorships inferred as women over the authorships of determined gender in its documents (like PA(F|MF) in the Leiden Ranking). An estimate based on names.' } },
-  gUnknown: { kind: 'share', gender: true, label: { es: '% de autorías sin género determinado', en: '% of authorships of undetermined gender' }, tip: { es: 'Cuanto mayor es, menos fiable resulta el porcentaje de mujeres.', en: 'The higher it is, the less reliable the share of women.' } },
-  firstYear: { kind: 'year', label: { es: 'Primer año', en: 'First year' } },
-  lastYear: { kind: 'year', label: { es: 'Último año', en: 'Last year' } },
-  meanYear: { kind: 'year', label: { es: 'Año medio', en: 'Mean year' }, tip: { es: 'Año medio de publicación. Los valores altos indican unidades más recientes.', en: 'Mean publication year. Higher values mean more recent units.' } },
+  docs: { dim: 'output', kind: 'count', label: { es: 'Documentos', en: 'Documents' }, tip: { es: 'Número de documentos (recuento completo, en el que cada documento cuenta 1 para cada unidad).', en: 'Number of documents (full counting, where each document counts 1 for every unit).' } },
+  frac: { dim: 'output', kind: 'count', label: { es: 'Documentos (fraccionado)', en: 'Documents (fractional)' }, tip: { es: 'Cada documento reparte 1 entre sus unidades (p. ej. 1/n por autor). Evita inflar a quien colabora mucho.', en: 'Each document shares 1 among its units (e.g. 1/n per author). Avoids inflating frequent collaborators.' } },
+  share: { dim: 'output', kind: 'share', label: { es: '% del conjunto', en: '% of dataset' }, tip: { es: 'Porcentaje de los documentos del conjunto en los que aparece.', en: 'Share of the documents in the dataset where it appears.' } },
+  cites: { dim: 'impact', kind: 'sum', label: { es: 'Citas', en: 'Citations' }, tip: { es: 'Suma de citas según la base de datos prioritaria (con respaldo de las demás si falta).', en: 'Total citations from the priority database (falling back to the others when missing).' } },
+  citesWos: { dim: 'impact', kind: 'sum', db: 'wos', label: { es: 'Citas WoS', en: 'WoS citations' } },
+  citesScopus: { dim: 'impact', kind: 'sum', db: 'scopus', label: { es: 'Citas Scopus', en: 'Scopus citations' } },
+  citesOpenalex: { dim: 'impact', kind: 'sum', db: 'openalex', label: { es: 'Citas OpenAlex', en: 'OpenAlex citations' } },
+  cpd: { dim: 'impact', kind: 'avg', label: { es: 'Citas por documento', en: 'Citations per document' }, tip: { es: 'Media de citas por documento. No está normalizada por campo ni por año, así que compara con cautela.', en: 'Mean citations per document. Not normalised by field or year, so compare with care.' } },
+  uncited: { dim: 'impact', kind: 'share', label: { es: '% sin citas', en: '% uncited' } },
+  fwci: { dim: 'impact', kind: 'avg', db: 'openalex', label: { es: 'FWCI medio', en: 'Mean FWCI' }, tip: { es: 'Impacto normalizado por campo, año y tipo (OpenAlex). 1 = media mundial.', en: 'Field-, year- and type-normalised impact (OpenAlex). 1 = world average.' } },
+  top10: { dim: 'impact', kind: 'share', db: 'openalex', label: { es: '% en el top 10 %', en: '% in top 10%' }, tip: { es: 'Documentos entre el 10 % más citado de su subcampo y año (OpenAlex).', en: 'Documents among the 10% most cited of their subfield and year (OpenAlex).' } },
+  oaShare: { dim: 'open', kind: 'share', label: { es: '% en acceso abierto', en: '% open access' } },
+  intl: { dim: 'collab', kind: 'share', label: { es: '% colaboración internacional', en: '% international collaboration' }, tip: { es: 'Documentos firmados por instituciones de dos o más países.', en: 'Documents signed by institutions from two or more countries.' } },
+  avgAuthors: { dim: 'collab', kind: 'avg', label: { es: 'Autores por documento', en: 'Authors per document' } },
+  wShare: { dim: 'gender', kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Autorías con género inferido «mujer» sobre las autorías de género determinado en sus documentos (como PA(F|MF) del Leiden Ranking). Estimación a partir de los nombres.', en: 'Authorships inferred as women over the authorships of determined gender in its documents (like PA(F|MF) in the Leiden Ranking). An estimate based on names.' } },
+  gUnknown: { dim: 'gender', kind: 'share', gender: true, label: { es: '% de autorías sin género determinado', en: '% of authorships of undetermined gender' }, tip: { es: 'Cuanto mayor es, menos fiable resulta el porcentaje de mujeres.', en: 'The higher it is, the less reliable the share of women.' } },
+  citesIn: { dim: 'impact', kind: 'sum', self: true, label: { es: 'Citas dentro del conjunto', en: 'Citations within the dataset' }, tip: { es: 'Citas recibidas desde otros documentos de este mismo conjunto. Describen cómo se cita el conjunto a sí mismo, no el impacto total.', en: 'Citations received from other documents of this same dataset. They describe how the dataset cites itself, not total impact.' } },
+  selfShare: { dim: 'impact', kind: 'share', self: true, label: { es: '% de autocitas', en: '% self-citations' }, tip: SELF_TIP },
+  firstDocs: { dim: 'lead', kind: 'count', levels: ['authors'], label: { es: 'Documentos como primer autor', en: 'Documents as first author' }, tip: { es: 'Documentos del conjunto que la persona firma en primer lugar. El orden de firma no significa lo mismo en todas las áreas, y en algunas es alfabético.', en: 'Documents of the dataset the person signs first. Author order does not mean the same in every field, and in some it is alphabetical.' } },
+  firstShare: { dim: 'lead', kind: 'share', levels: ['authors'], label: { es: '% como primer autor', en: '% as first author' }, tip: { es: 'Parte de sus documentos en el conjunto que firma en primer lugar. El orden de firma no significa lo mismo en todas las áreas.', en: 'Share of their documents in the dataset signed in first place. Author order does not mean the same in every field.' } },
+  firstYear: { dim: 'output', kind: 'year', label: { es: 'Primer año', en: 'First year' } },
+  lastYear: { dim: 'output', kind: 'year', label: { es: 'Último año', en: 'Last year' } },
+  meanYear: { dim: 'output', kind: 'year', label: { es: 'Año medio', en: 'Mean year' }, tip: { es: 'Año medio de publicación. Los valores altos indican unidades más recientes.', en: 'Mean publication year. Higher values mean more recent units.' } },
 };
 /**
  * Indicators that were offered once and are gone for good. A view saved with one of them gets
@@ -100,14 +120,17 @@ export const RETIRED = {
 /** Indicators of a single document (documents level). */
 export const DOC_MEASURES = {
   cites: MEASURES.cites, citesWos: MEASURES.citesWos, citesScopus: MEASURES.citesScopus, citesOpenalex: MEASURES.citesOpenalex,
-  year: { kind: 'year', label: { es: 'Año', en: 'Year' } },
-  nAuthors: { kind: 'count', label: { es: 'N.º de autores', en: 'No. of authors' } },
-  nCountries: { kind: 'count', label: { es: 'N.º de países', en: 'No. of countries' } },
-  nInst: { kind: 'count', label: { es: 'N.º de instituciones', en: 'No. of institutions' } },
-  nRefs: { kind: 'count', label: { es: 'N.º de referencias', en: 'No. of references' } },
-  fwci: { kind: 'avg', db: 'openalex', label: { es: 'FWCI', en: 'FWCI' }, tip: MEASURES.fwci.tip },
-  pctile: { kind: 'share', db: 'openalex', label: { es: 'Percentil de citas', en: 'Citation percentile' } },
-  wShare: { kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Sobre las autorías de género determinado del documento.', en: 'Over the document\'s authorships of determined gender.' } },
+  citesIn: MEASURES.citesIn,
+  selfIn: { dim: 'impact', kind: 'count', self: true, label: { es: 'Autocitas recibidas', en: 'Self-citations received' }, tip: SELF_TIP },
+  selfShare: MEASURES.selfShare,
+  year: { dim: 'output', kind: 'year', label: { es: 'Año', en: 'Year' } },
+  nAuthors: { dim: 'collab', kind: 'count', label: { es: 'N.º de autores', en: 'No. of authors' } },
+  nCountries: { dim: 'collab', kind: 'count', label: { es: 'N.º de países', en: 'No. of countries' } },
+  nInst: { dim: 'collab', kind: 'count', label: { es: 'N.º de instituciones', en: 'No. of institutions' } },
+  nRefs: { dim: 'output', kind: 'count', label: { es: 'N.º de referencias', en: 'No. of references' } },
+  fwci: { dim: 'impact', kind: 'avg', db: 'openalex', label: { es: 'FWCI', en: 'FWCI' }, tip: MEASURES.fwci.tip },
+  pctile: { dim: 'impact', kind: 'share', db: 'openalex', label: { es: 'Percentil de citas', en: 'Citation percentile' } },
+  wShare: { dim: 'gender', kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Sobre las autorías de género determinado del documento.', en: 'Over the document\'s authorships of determined gender.' } },
 };
 /** Categorical attributes usable for colour. */
 export const DIMS = {
@@ -141,6 +164,7 @@ export function buildEntities(records, level, { citeOrder = ['wos', 'scopus', 'o
     return records.map((r, i) => ({
       key: r.id, name: r.title || r.id, recs: [i], docs: 1, frac: 1,
       cites: prefCites(r, citeOrder), citesWos: r.citesWos, citesScopus: r.citesScopus, citesOpenalex: r.citesOpenalex,
+      citesIn: r.citesIn ?? null, selfIn: r.selfIn ?? null, selfShare: r.citesIn ? r.selfIn / r.citesIn : null,
       year: r.year, nAuthors: r.authors.length || null, nCountries: r.countries.length || null, nInst: r.institutions.length || null,
       nRefs: r.nRefs, fwci: r.fwci, pctile: r.pctile, wShare: wShareOf(r),
       firstGender: r.gAuthors?.[0] || '', teamGender: r.gAuthors?.length ? teamOf(r.gAuthors) : '',
@@ -158,13 +182,15 @@ export function buildEntities(records, level, { citeOrder = ['wos', 'scopus', 'o
     const w = 1 / keys.length; const c = prefCites(r, citeOrder);
     for (const [k, v] of keys) {
       let e = map.get(k);
-      if (!e) map.set(k, e = { key: k, forms: new Map(), recs: [], docs: 0, frac: 0, cl: [], cw: 0, cs: 0, co: 0, nw: 0, ns: 0, no: 0, oaN: 0, intlN: 0, au: 0, fw: 0, fwN: 0, top: 0, pcN: 0, y0: Infinity, y1: -Infinity, ys: 0, yn: 0, gf: 0, gm: 0, gu: 0, ctry: new Map(), area: new Map() });
+      if (!e) map.set(k, e = { key: k, forms: new Map(), recs: [], docs: 0, frac: 0, cl: [], cw: 0, cs: 0, co: 0, nw: 0, ns: 0, no: 0, oaN: 0, intlN: 0, au: 0, fw: 0, fwN: 0, top: 0, pcN: 0, y0: Infinity, y1: -Infinity, ys: 0, yn: 0, gf: 0, gm: 0, gu: 0, ci: 0, si: 0, cin: 0, first: 0, ctry: new Map(), area: new Map() });
       if (L.fold) e.forms.set(v, (e.forms.get(v) || 0) + 1);
       e.recs.push(i); e.docs++; e.frac += w;
       if (c != null) e.cl.push(c);
       if (r.citesWos != null) { e.cw += r.citesWos; e.nw++; }
       if (r.citesScopus != null) { e.cs += r.citesScopus; e.ns++; }
       if (r.citesOpenalex != null) { e.co += r.citesOpenalex; e.no++; }
+      if (r.citesIn != null) { e.ci += r.citesIn; e.si += r.selfIn || 0; e.cin++; }
+      if (k === keys[0][0]) e.first++;
       if (isOa(r)) e.oaN++;
       if (r.countries.length > 1) e.intlN++;
       e.au += r.authors.length;
@@ -186,6 +212,8 @@ export function buildEntities(records, level, { citeOrder = ['wos', 'scopus', 'o
       cpd: e.cl.length ? citesSum / e.cl.length : null,
       uncited: e.cl.length ? e.cl.filter((x) => x === 0).length / e.cl.length : null,
       fwci: e.fwN ? e.fw / e.fwN : null, top10: e.pcN ? e.top / e.pcN : null,
+      citesIn: e.cin ? e.ci : null, selfShare: e.ci ? e.si / e.ci : null,
+      firstDocs: level === 'authors' ? e.first : null, firstShare: level === 'authors' ? e.first / e.docs : null,
       oaShare: e.oaN / e.docs, intl: e.intlN / e.docs, avgAuthors: e.au / e.docs,
       wShare: e.gf + e.gm ? e.gf / (e.gf + e.gm) : null, gUnknown: e.gf + e.gm + e.gu ? e.gu / (e.gf + e.gm + e.gu) : null,
       gender: level === 'authors' && genderMap ? (genderMap[e.key]?.g || 'U') : '',
@@ -206,6 +234,7 @@ export function docMeasure(r, m, citeOrder) {
     case 'citesWos': return r.citesWos; case 'citesScopus': return r.citesScopus; case 'citesOpenalex': return r.citesOpenalex;
     case 'year': return r.year; case 'nAuthors': return r.authors.length || null; case 'nCountries': return r.countries.length || null;
     case 'wShare': return wShareOf(r);
+    case 'citesIn': return r.citesIn ?? null; case 'selfIn': return r.selfIn ?? null; case 'selfShare': return r.citesIn ? r.selfIn / r.citesIn : null;
     case 'nInst': return r.institutions.length || null; case 'nRefs': return r.nRefs; case 'fwci': return r.fwci; case 'pctile': return r.pctile;
     default: return null;
   }

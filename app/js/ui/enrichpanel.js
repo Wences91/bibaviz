@@ -1,6 +1,7 @@
 // Enrichment with free, open resources: OpenAlex (topics, normalised impact, missing
 // fields), geocoding of institutions (OpenAlex/ROR, optionally OpenStreetMap) and gender
-// inferred from given names (WGND 2.0, bundled; optionally genderize.io).
+// inferred from given names (WGND 2.0, bundled; optionally genderize.io). And one thing
+// worked out from the records themselves: the self-citations among them.
 import { html, useState, useRef, useMemo } from '../core/ui.js';
 import { state, toast } from '../core/store.js';
 import { L } from '../core/i18n.js';
@@ -17,6 +18,8 @@ import { buildEntities } from '../data/entities.js';
 import { Note, Empty, Switch, Opt, Seg } from './components.js';
 import { PaneHead } from './datapanels.js';
 import { afterDataChange } from './importflow.js';
+import { annotateSelfCitations, clearSelfCitations } from '../data/selfcite.js';
+import { setState } from '../core/store.js';
 
 function Progress({ busy, onStop, label }) {
   return html`<div style="margin-top:12px"><div class="row small muted" style="margin-bottom:6px"><div class="spinner"></div>${label} ${fmt(busy.done)} / ${fmt(busy.total)}<div class="grow"></div>${onStop && html`<a onClick=${onStop}>${L('Detener', 'Stop')}</a>`}</div>
@@ -82,6 +85,28 @@ function GeoCard({ ws }) {
     ${busy ? html`<${Progress} busy=${busy} label=${{ openalex: 'OpenAlex', ror: 'ROR', osm: 'OpenStreetMap' }[stage] || L('Consultando', 'Querying')} onStop=${() => { stop.current = true; }} />`
       : html`<div class="row" style="margin-top:14px"><div class="grow"></div><button class="btn primary" disabled=${!pending.length} onClick=${run}>${L('Geolocalizar', 'Geocode')} ${fmt(pending.length)} ${L('instituciones', 'institutions')}</button></div>`}
     <div class="tiny faint" style="margin-top:10px">${L('Unifica antes las variantes de nombre en Limpieza, porque cada variante se consulta por separado. Solo se envían los nombres de las instituciones.', 'Unify name variants under Cleaning first, because each variant is queried separately. Only institution names are sent.')}</div>
+  </div>`;
+}
+
+/* ---------- self-citations ---------- */
+function SelfCiteCard({ ws }) {
+  const info = ws.selfInfo; const withRefs = useMemo(() => ws.records.filter((r) => Object.values(r.refs || {}).some((l) => l.length)).length, [ws.dataVersion]);
+  const run = () => { const i = annotateSelfCitations(ws); afterDataChange(ws); toast(L(`${fmt(i.self)} autocitas entre ${fmt(i.pairs)} citas dentro del conjunto`, `${fmt(i.self)} self-citations among ${fmt(i.pairs)} citations within the dataset`)); };
+  const clear = () => { clearSelfCitations(ws); afterDataChange(ws); };
+  const pc = info?.pairs ? Math.round((info.self / info.pairs) * 100) : 0;
+  return html`<div class="card pad">
+    <div class="row"><${Icon} name="quote" size=${20} style="color:var(--ink-3)" /><h3 class="grow">${L('Autocitas', 'Self-citations')}</h3>${info && html`<span class="badge">${fmt(info.self)} / ${fmt(info.pairs)}</span>`}</div>
+    <p class="small muted" style="margin:6px 0 14px">${L('Busca qué documentos del conjunto se citan entre sí y marca como autocita la cita en la que el documento que cita y el citado comparten algún autor. No se conecta a internet, porque usa las referencias que ya traen tus registros.', 'Finds which documents of the dataset cite one another and marks as a self-citation the one where the citing and the cited document share an author. It does not go online, because it uses the references your records already carry.')}</p>
+    ${withRefs === 0 ? html`<${Note} kind="plain">${L('Los registros no incluyen referencias citadas, así que no hay citas que seguir. Expórtalas desde Web of Science o Scopus, o añádelas con OpenAlex.', 'Records include no cited references, so there are no citations to follow. Export them from Web of Science or Scopus, or add them with OpenAlex.')}<//>`
+      : info ? html`<div class="col" style="gap:8px">
+          <div><div class="row small" style="margin-bottom:5px"><b>${L('Citas dentro del conjunto', 'Citations within the dataset')}</b><span class="grow"></span><span class="muted num">${fmt(info.pairs)}</span></div>
+            <div class="meter" style="height:10px" title=${L('Parte que son autocitas', 'Share that are self-citations')}><i style=${`width:${pc}%`}></i></div></div>
+          <div class="small muted">${L(`${pc} % de autocitas. ${fmt(info.cited)} documentos reciben alguna cita desde el propio conjunto.`, `${pc}% self-citations. ${fmt(info.cited)} documents receive some citation from within the dataset.`)}${info.stale ? ' ' + L('Los datos han cambiado desde el cálculo y se pondrá al día al dibujar con estos indicadores, o ahora si lo recalculas.', 'The data have changed since it was counted. It will be brought up to date when drawing with these indicators, or now if you count again.') : ''}</div>
+        </div>` : html`<div class="small muted">${fmt(withRefs)} ${L('de', 'of')} ${fmt(ws.records.length)} ${L('registros traen referencias citadas.', 'records carry cited references.')}</div>`}
+    <div class="row" style="margin-top:14px">${info && html`<a class="small" onClick=${clear}>${L('Quitar', 'Remove')}</a>`}<div class="grow"></div>
+      ${info && html`<button class="btn" onClick=${() => setState({ section: 'sheet' })}>${L('Ver en la hoja', 'See in the sheet')}</button>`}
+      <button class="btn primary" disabled=${!withRefs} onClick=${run}>${info ? L('Recalcular', 'Count again') : L('Calcular autocitas', 'Count self-citations')}</button></div>
+    <div class="tiny faint" style="margin-top:10px">${L('Solo se ven las citas entre documentos de este conjunto, no todas las que recibe cada trabajo. Los autores se comparan por su nombre, así que conviene unificar antes las variantes en Limpieza. Citarse es habitual y legítimo, y por sí solo no indica una mala práctica. Método de Aksnes (2003) y Glänzel, Thijs y Schlemmer (2004).', 'Only citations between documents of this dataset are seen, not all those each work receives. Authors are compared by name, so unify the variants under Cleaning first. Citing oneself is common and legitimate, and on its own it does not point to bad practice. Method after Aksnes (2003) and Glänzel, Thijs and Schlemmer (2004).')}</div>
   </div>`;
 }
 
@@ -181,7 +206,7 @@ export { GenderCard };
 export function EnrichPanel({ ws }) {
   if (!ws.records.length) return html`<div class="pane"><${Empty} icon="globe" title=${L('Nada que enriquecer todavía', 'Nothing to enrich yet')} text=${L('Importa datos desde «Fuentes».', 'Import data from "Sources".')} /></div>`;
   return html`<div class="pane">
-    <${PaneHead} title=${L('Enriquecer', 'Enrich')} text=${L('Añade a tus registros datos de fuentes abiertas y gratuitas. Es opcional y es el único momento en que Bib-a-Viz se conecta a internet (la inferencia de género con el diccionario incluido ni siquiera lo necesita).', 'Add data from free, open sources to your records. It is optional, and the only moment Bib-a-Viz goes online (gender inference with the bundled dictionary does not even need that).')} />
-    <div class="grid c2" style="align-items:start"><${OpenAlexCard} ws=${ws} /><${GeoCard} ws=${ws} /><${GenderCard} ws=${ws} /></div>
+    <${PaneHead} title=${L('Enriquecer', 'Enrich')} text=${L('Añade a tus registros datos de fuentes abiertas y gratuitas, o calculados a partir de ellos. Es opcional y es el único momento en que Bib-a-Viz se conecta a internet (la inferencia de género con el diccionario incluido y las autocitas ni siquiera lo necesitan).', 'Add to your records data from free, open sources, or worked out from the records themselves. It is optional, and the only moment Bib-a-Viz goes online (gender inference with the bundled dictionary and self-citations do not even need that).')} />
+    <div class="grid c2" style="align-items:start"><${OpenAlexCard} ws=${ws} /><${GeoCard} ws=${ws} /><${GenderCard} ws=${ws} /><${SelfCiteCard} ws=${ws} /></div>
   </div>`;
 }

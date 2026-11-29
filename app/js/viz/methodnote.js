@@ -119,6 +119,8 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
     if (Object.keys(o.clusterNames || {}).length) how.push([T('Nombres de los clústeres', 'Cluster names'), T('Puestos a mano por quien firma el análisis', 'Given by hand by whoever signs the analysis')]);
   }
   const g = ws.genderInfo; const usesGender = [view.level, view.enc?.split, view.enc?.color, o.overlay].some((id) => LEVELS[id]?.gender || DIMS[id]?.gender || id === 'gender') || used.some(([, m]) => m.gender);
+  const si = ws.selfInfo;
+  if (si && used.some(([, m]) => m.self)) how.push([T('Autocitas', 'Self-citations'), T(`Citas entre documentos del conjunto, ${si.self} de ${si.pairs} con algún autor en común entre el que cita y el citado (Aksnes, 2003; Glänzel, Thijs y Schlemmer, 2004). No incluye las citas que llegan de fuera del conjunto.`, `Citations between documents of the dataset, ${si.self} of ${si.pairs} with an author shared by the citing and the cited one (Aksnes, 2003; Glänzel, Thijs and Schlemmer, 2004). Citations from outside the dataset are not included.`)]);
   if (usesGender && g) how.push([T('Género inferido', 'Inferred gender'), T(`Por nombre de pila con el World Gender-Name Dictionary 2.0${g.fallback === 'genderize' ? ' y genderize.io' : ''}, umbral ${g.tau}${g.useCountry ? ', con país' : ''}`, `From given names with the World Gender-Name Dictionary 2.0${g.fallback === 'genderize' ? ' and genderize.io' : ''}, threshold ${g.tau}${g.useCountry ? ', with country' : ''}`)]);
   if (how.length) L.push(`## ${T('Método', 'Method')}`, '', ...table([T('Aspecto', 'Aspect'), T('Detalle', 'Detail')], how), '');
 

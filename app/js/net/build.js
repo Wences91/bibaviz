@@ -135,7 +135,7 @@ function resolver(records) {
 // show it (one bit each, in the order of REF_DBS). Kept while the records are the same list
 // at the same version of the data.
 const pairCache = new WeakMap();
-function citationPairs(records, version = 0) {
+export function citationPairs(records, version = 0) {
   const hit = pairCache.get(records); if (hit && hit.version === version) return hit.pairs;
   const cited = resolver(records); const pairs = [];
   records.forEach((r, i) => {

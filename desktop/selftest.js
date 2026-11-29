@@ -33,7 +33,10 @@ module.exports = function selftest(getWindow, grant) {
     await pause(700); press('.b-bar button', /^(Exportar|Export)$/); await pause(250); press('.menu button', /^SVG/); await pause(900);
     const exported = (await plat.fs.list(plat.joinPath(ws.dir, 'exports'))).sort();
     if (!exported.some((n) => /\.svg$/.test(n)) || !exported.some((n) => /-(metodo|method)\.md$/.test(n))) throw new Error('figure or method note missing in exports: ' + exported.join(', '));
-    return { exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
+    // the status bar reads the memory of the application through the bridge, and self-citations run on the imported references
+    const mem = await window.bibavizDesktop.memory(); if (!(mem.app > 0) || !document.querySelector('.statusbar .mem')) throw new Error('memory reading missing');
+    const SC = await import('./js/data/selfcite.js'); const self = SC.annotateSelfCitations(ws);
+    return { memMB: Math.round(mem.app / 1048576), self: self.self + '/' + self.pairs, exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
   })()`;
   app.whenReady().then(async () => {
     await fs.mkdir(cfg.dir, { recursive: true }); await grant(cfg.dir);

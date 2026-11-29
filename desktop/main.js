@@ -160,5 +160,7 @@ ipcMain.handle('get-json', async (e, url) => {
 });
 ipcMain.handle('open-external', (e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.on('version', (e) => { e.returnValue = app.getVersion(); });
+// memory held by the whole application (every process of it), in bytes, for the status bar
+ipcMain.handle('mem', () => ({ app: app.getAppMetrics().reduce((s, m) => s + (m.memory?.workingSetSize || 0), 0) * 1024 }));
 
 if (SELFTEST) require('./selftest.js')(() => win, grant);

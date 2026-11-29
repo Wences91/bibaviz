@@ -294,6 +294,7 @@ export function profile(records, geo = {}) {
     cites: share((r) => r.citesWos != null || r.citesScopus != null || r.citesOpenalex != null),
     norm: share((r) => r.fwci != null), // field-, year- and type-normalised impact (FWCI, percentile)
     gender: genderCoverage(records),
+    self: share((r) => r.citesIn != null), // self-citations counted (Data → Enrich)
   };
 }
 const WHY = {
@@ -385,6 +386,17 @@ export function newView(typeId, p) {
   // direct citation is sparse and tree-like, where VOS leaves long tails: ForceAtlas2 reads better there
   if (typeId === 'netCitation') v.opts.layout = 'fa2';
   if (t.family === 'map') Object.assign(v.opts, { projection: 'naturalEarth', minLinks: 2 });
+  return v;
+}
+/**
+ * A new figure starts empty: nothing sits on its zones until the user puts it there. What
+ * newView had chosen stays aside as a proposal, which the builder can apply on request.
+ */
+export function blankView(v) {
+  const slots = TYPES[v.type].slots; if (!slots.length) return v;
+  v.proposal = { level: v.level, enc: { ...v.enc } };
+  if (slots.some((s) => s.kind === 'level')) v.level = null;
+  for (const s of slots) if (s.kind !== 'level') v.enc[s.id] = null;
   return v;
 }
 /** Is every required slot of the view filled? Returns the first missing slot or null. */

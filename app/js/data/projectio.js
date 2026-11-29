@@ -19,7 +19,7 @@ const FORMAT = 1;
 function manifestOf(ws) {
   return {
     app: 'BibaViz', format: FORMAT, appVersion, name: ws.name, created: ws.created, modified: ws.modified,
-    question: ws.question || '', goal: ws.goal || null, use: ws.use || '', settings: ws.settings, nextId: ws.nextId, rules: ws.rules, flags: ws.flags, geo: ws.geo || {}, gender: ws.gender || {}, genderInfo: ws.genderInfo || null,
+    question: ws.question || '', goal: ws.goal || null, use: ws.use || '', settings: ws.settings, nextId: ws.nextId, rules: ws.rules, flags: ws.flags, geo: ws.geo || {}, gender: ws.gender || {}, genderInfo: ws.genderInfo || null, selfInfo: ws.selfInfo || null,
     sources: ws.sources.map(({ raw, ...s }) => s), views: ws.views.map((v) => v.id), log: ws.log,
   };
 }
@@ -96,7 +96,7 @@ export async function loadProject(dir) {
   const m = JSON.parse(await fs.readText(joinPath(dir, MANIFEST)));
   if (m.app !== 'BibaViz') throw new Error('not-a-project');
   const ws = newWorkspace('project', m.name);
-  Object.assign(ws, { dir, created: m.created, modified: m.modified, question: m.question || '', goal: m.goal || null, use: m.use || '', nextId: m.nextId || 1, rules: m.rules || {}, sources: m.sources || [], log: m.log || [], geo: m.geo || {}, gender: m.gender || {}, genderInfo: m.genderInfo || null });
+  Object.assign(ws, { dir, created: m.created, modified: m.modified, question: m.question || '', goal: m.goal || null, use: m.use || '', nextId: m.nextId || 1, rules: m.rules || {}, sources: m.sources || [], log: m.log || [], geo: m.geo || {}, gender: m.gender || {}, genderInfo: m.genderInfo || null, selfInfo: m.selfInfo || null });
   Object.assign(ws.settings, m.settings || {}); Object.assign(ws.flags, m.flags || {});
   // a damaged line must not make the whole project unreadable: it is skipped and counted
   const file = joinPath(dir, 'data', 'records.jsonl'); ws.records = []; ws.skippedLines = 0;

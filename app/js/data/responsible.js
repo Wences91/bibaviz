@@ -85,7 +85,7 @@ export const ASSESS_NOTE = {
 
 /* ---------- checks on a view ---------- */
 /** Citation indicators that are not normalised by field, year or document type. */
-export const RAW_CITES = ['cites', 'citesWos', 'citesScopus', 'citesOpenalex', 'cpd'];
+export const RAW_CITES = ['cites', 'citesWos', 'citesScopus', 'citesOpenalex', 'cpd', 'citesIn'];
 /** Field-, year- and type-normalised indicators that can stand in for them, in order of preference. */
 export const NORMALISED = ['fwci', 'top10'];
 

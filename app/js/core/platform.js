@@ -149,4 +149,14 @@ async function errorDetail(res) {
 export function openExternal(url) {
   if (D?.openExternal) D.openExternal(url); else window.open(url, '_blank', 'noopener');
 }
-export const appVersion = D?.version || '0.1.0-beta.1';
+export const appVersion = D?.version || '0.2.0';
+/**
+ * Memory in use, in bytes. `app` is what the whole desktop application holds and `heap` the
+ * data the interface keeps, out of the `limit` it may reach. Any of them may be missing.
+ */
+export async function memoryInfo() {
+  const out = {}; const pm = typeof performance !== 'undefined' ? performance.memory : null;
+  if (pm) { out.heap = pm.usedJSHeapSize; out.limit = pm.jsHeapSizeLimit; }
+  if (D?.memory) { try { out.app = (await D.memory()).app; } catch { /* older shell */ } }
+  return out;
+}

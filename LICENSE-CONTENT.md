@@ -53,6 +53,10 @@ Brandes (2001); centralidad y densidad de los clústeres según Callon, Courtial
 La lista completa de referencias está en *Acerca de*. La validación de la paleta
 usa el modelo de simulación de daltonismo de Machado, Oliveira y Fernandes (2009).
 
+Las autocitas siguen la definición de autocita de autor de Aksnes (2003) y de Glänzel, Thijs y
+Schlemmer (2004), y las dimensiones de los indicadores, las de Arroyo-Machado (2024), *Fuentes
+bibliométricas*.
+
 La inferencia de género usa el World Gender-Name Dictionary 2.0 (Lax Martínez et al., 2021,
 WIPO Economic Research Working Paper n.º 64), compactado con `scripts/build_gender_dict.py`.
 Los indicadores siguen los del CWTS Leiden Ranking (PA(F|MF), PA(unknown)) y los colores,

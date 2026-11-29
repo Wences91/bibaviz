@@ -51,16 +51,17 @@ export function Cov({ value, title }) {
   const tip = title || L(`El ${text} % de los registros tiene los datos que esta opción necesita`, `${text}% of records hold the data this option needs`);
   return html`<span class=${'cov' + (value <= 0 ? ' none' : value < 0.8 ? ' part' : '')} title=${tip}><i style=${`--cov:${Math.max(0, Math.min(100, pc))}%`}></i>${text} %</span>`;
 }
-/** Big selectable block: a catalogue-card header (index, kicker, data coverage), an
- *  illustration, a title and a plain-language description. */
-export function Choice({ title, text, art, tag, off, why, sel, onClick, row, children, artHeight, idx, kicker, cov, covTitle }) {
-  const head = idx != null || kicker || cov != null || tag;
-  return html`<button type="button" class=${'choice' + (row ? ' row-layout' : '') + (sel ? ' sel' : '') + (off ? ' off' : '')}
-      onClick=${off ? null : onClick} aria-disabled=${off ? 'true' : null}>
-    ${head && html`<div class="choice-head">${idx != null && !row && html`<span>${String(idx).padStart(2, '0')}</span>`}${kicker && html`<span>${kicker}</span>`}<span class="grow"></span>${tag}${cov != null && html`<${Cov} value=${cov} title=${covTitle} />`}</div>`}
+/** Big selectable block: an optional header line (kicker, data coverage), an illustration,
+ *  a title and a plain-language description. `center` centres it and puts the kicker under the title. */
+export function Choice({ title, text, art, tag, off, why, sel, onClick, row, children, artHeight, kicker, cov, covTitle, center, help }) {
+  const head = (kicker && !center) || cov != null || tag;
+  return html`<button type="button" class=${'choice' + (row ? ' row-layout' : '') + (center ? ' center' : '') + (sel ? ' sel' : '') + (off ? ' off' : '')}
+      onClick=${off ? null : onClick} aria-disabled=${off ? 'true' : null} data-help=${help || null}>
+    ${head && html`<div class="choice-head">${kicker && !center && html`<span>${kicker}</span>`}<span class="grow"></span>${tag}${cov != null && html`<${Cov} value=${cov} title=${covTitle} />`}</div>`}
     ${art && html`<div class="art" style=${artHeight ? `height:${artHeight}px` : null}>${art}</div>`}
     <div class="col grow" style="gap:6px">
       <h3>${title}</h3>
+      ${kicker && center && html`<div class="choice-kicker">${kicker}</div>`}
       ${text && html`<p>${text}</p>`}
       ${children}
     </div>
@@ -78,10 +79,11 @@ export function Switch({ on, onChange, label }) {
 export function Note({ kind = '', icon, children }) {
   return html`<div class=${'note ' + kind}>${icon && html`<${Icon} name=${icon} size=${16} />`}<div class="grow">${children}</div></div>`;
 }
-export function Steps({ steps, current }) {
-  return html`<div class="steps">${steps.map((s, i) => html`
+/** The steps of a flow, as names with a dot between them. `canGo(i)` makes a step clickable. */
+export function Steps({ steps, current, canGo, onGo }) {
+  return html`<div class="steps">${steps.map((s, i) => { const can = canGo?.(i) && i !== current; return html`
     ${i > 0 && html`<span class="bar"></span>`}
-    <span class=${'st' + (i === current ? ' on' : i < current ? ' done' : '')}><i>${String(i + 1).padStart(2, '0')}</i>${s}</span>`)}</div>`;
+    <a class=${'st' + (i === current ? ' on' : i < current ? ' done' : '') + (can ? ' can' : '')} style="color:inherit;text-decoration:none" onClick=${() => can && onGo(i)}>${s}</a>`; })}</div>`;
 }
 
 export function DropZone({ onFiles, title, text, onPick, compact }) {

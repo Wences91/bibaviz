@@ -16,7 +16,7 @@ decide por ti.
 
 | Modo | Para qué |
 |---|---|
-| **Análisis guiado** | Parte de lo que quieres saber. Cuatro pasos —propósito, datos, revisión y visualización— con recomendaciones de fuentes, criterios de búsqueda y las visualizaciones que responden a tu objetivo. |
+| **Análisis guiado** | Parte de lo que quieres saber. Cuatro pasos —propósito, datos, revisión y visualización— que preguntan una cosa cada vez y se cierran con un resumen de lo decidido, con recomendaciones de fuentes, criterios de búsqueda y las visualizaciones que responden a tu objetivo. |
 | **Proyecto** | El modo completo. Una carpeta por proyecto con una zona de **datos** (fuentes, hoja de datos, resumen, problemas, limpieza, enriquecimiento) y tantas **visualizaciones** como necesites, en pestañas ligadas a los datos. |
 | **Visualización rápida** | A tiro hecho. Importar, revisar lo mínimo, elegir una visualización y exportarla. Se puede convertir en proyecto en cualquier momento. |
 
@@ -36,29 +36,42 @@ decide por ti.
     clave. Los valores de las demás se conservan y la prioridad se puede cambiar después.
   - *Lo que no se elige*. Las citas (WoS, Scopus, OpenAlex), los identificadores, las referencias
     y las clasificaciones de cada base se guardan por separado.
-- **Hoja de datos** editable, con búsqueda, orden, columnas configurables y deshacer.
+- **Hoja de datos** editable, con búsqueda, orden, columnas configurables y deshacer. El icono de
+  cada columna dice qué tipo de dato guarda (texto, número, lista, categoría, año, país o
+  identificador), avisa de los valores que no encajan, como un año imposible o varias palabras
+  clave unidas en una, y ofrece corregirlos.
 - **Volver atrás.** Deshacer revierte el último cambio hecho en los datos desde que se abrió el
   proyecto, y Restablecer los devuelve a como quedaron al importarlos, leyendo otra vez los
   archivos originales que el proyecto guarda. Se descartan limpieza, ediciones, fusiones,
   registros eliminados, enriquecimiento y género; se conservan las visualizaciones y el registro.
-- **Resumen** descriptivo y cobertura de cada campo.
+- **Resumen** con las cifras clave del conjunto, entre ellas los autores y afiliaciones con
+  posibles variantes de nombre, y con facetas que se añaden y se quitan a gusto. Cada faceta
+  cuenta o agrega una variable, y también se pueden pedir agregados de las columnas numéricas.
 - **Problemas** como campos vacíos, año en curso incompleto, tipologías menores, citas de bases
   mezcladas, falta de referencias o variantes de nombres, con su efecto sobre cada análisis.
 - **Limpieza** de variantes de autores, instituciones, palabras clave y fuentes, de tipos
-  documentales y periodo, y de posibles versiones del mismo trabajo. Todo queda en un **registro de
-  decisiones**.
+  documentales y periodo, y de posibles versiones del mismo trabajo. Los filtros y las reglas
+  activos quedan siempre a la vista, con los registros que dejan fuera, y un filtro se puede
+  retirar mientras el proyecto siga abierto. Todo queda en un **registro de decisiones**.
 - **Enriquecimiento** opcional con servicios abiertos, tanto OpenAlex (temática, FWCI, percentil,
   campos vacíos, referencias) como la geolocalización de instituciones (OpenAlex/ROR y, si se pide,
   OpenStreetMap).
+- **Autocitas** dentro del conjunto, calculadas a partir de las referencias de los propios
+  registros y sin conexión a internet.
 - **Género inferido** de los autores a partir del nombre de pila, con el World Gender-Name
   Dictionary 2.0 de la OMPI, que va incluido (no se envía nada a internet), y respaldo opcional
   de genderize.io. Se puede revisar y corregir autor por autor. Véase *Métodos*.
 
 ## Visualizaciones
 
-Se construyen arrastrando campos a las zonas del gráfico (ejes, tamaño, color, desglose); el
-resto de opciones vive en un panel lateral que puede quedarse cerrado. Cada tipo incluye
-**consejos** de uso y lectura.
+Se construyen arrastrando campos a las zonas del gráfico (ejes, tamaño, color, desglose) o a la
+propia figura. Una figura nueva nace vacía y dice qué le falta; si la zona ya tiene un campo, el
+que se suelta lo sustituye, y un botón la rellena con una propuesta. Los campos se ordenan como
+en la bibliografía del autor, primero la **dimensión** (producción científica, impacto
+científico, colaboración, impacto social, acceso abierto, liderazgo y género inferido), después
+el **nivel de análisis** (documentos, autores, instituciones, países, fuentes…) y por último
+los **indicadores** de esa dimensión. El resto de opciones vive en un panel lateral que puede
+quedarse cerrado. Cada tipo incluye **consejos** de uso y lectura.
 
 | Familia | Tipos |
 |---|---|
@@ -85,6 +98,8 @@ siempre sobre fondo claro salvo que se pida lo contrario.
 Los indicadores disponibles son documentos (recuento completo y fraccionado), citas por base de datos,
 citas por documento, % sin citas, FWCI y % en el top 10 % (OpenAlex), % en acceso
 abierto, % de colaboración internacional, autores por documento, primer/último año y año medio.
+Con las autocitas calculadas se añaden las citas dentro del conjunto y el % de autocitas, y en
+el nivel de autores, los documentos y el porcentaje firmados en primer lugar.
 
 Con el género inferido se añaden el **% de autorías de mujeres** y el **% de autorías sin género
 determinado** (para cualquier unidad, sean países, instituciones, revistas, temas o años), el género
@@ -263,6 +278,19 @@ Reforma de la Evaluación de la Investigación](https://coara.org/agreement/the-
   para etiquetar a personas. El diccionario compacto se genera con
   `scripts/build_gender_dict.py`.
 
+- **Autocitas.** Se buscan las citas entre documentos del conjunto, con el mismo emparejamiento
+  de referencias que usa la red de citación, y una cita cuenta como autocita cuando el documento
+  que cita y el citado comparten algún autor (Aksnes, 2003; Glänzel, Thijs y Schlemmer, 2004).
+  Solo se ven las citas internas del conjunto, así que el porcentaje se calcula sobre ellas y no
+  sobre el total de citas que da cada base de datos. Los autores se comparan por su nombre, por
+  lo que conviene unificar antes las variantes. Citarse es habitual y legítimo, y la cifra por sí
+  sola no indica una mala práctica.
+- **Dimensiones de los indicadores.** Cada indicador pertenece a una de las dimensiones que
+  distingue Arroyo-Machado (2024) en *Fuentes bibliométricas*, que son producción científica,
+  impacto científico, colaboración, impacto social, acceso abierto y liderazgo, a las que se suma
+  el género inferido. El impacto social figura atenuado porque necesita altmétricas, que la
+  aplicación todavía no recoge.
+
 ## Trabajos en los que se basa
 
 Bib-a-Viz nace de los cursos, notas y publicaciones de su autor sobre cómo plantear y hacer un
@@ -327,7 +355,7 @@ decisiones son del autor; el código ha sido generado con IA bajo su dirección 
 
 Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.1.0-beta.1) [Software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.2.0) [Software]. EC3metrics.
 
 Los métodos y recursos de terceros se citan aparte, con las referencias de *Métodos* y de
 *Acerca de*.
@@ -357,7 +385,15 @@ people pictogram — in violet and green rather than pink and blue. It is a bina
 estimate from names, not anyone's gender identity, and is always shown with its undetermined
 share.
 
-Visualisations are built by dragging fields onto the parts of the chart. They cover trends, comparisons,
+The data sheet shows the type of each column and flags the values that do not fit it, the summary
+is made of key figures and facets you can add or remove, cleaning always shows which filters and
+rules are in force, and self-citations within the dataset can be counted from the records' own
+references (Aksnes, 2003; Glänzel, Thijs and Schlemmer, 2004).
+
+Visualisations are built by dragging fields onto the parts of the chart; a new figure starts empty
+and says what it still needs. Fields are arranged by dimension (output, impact, collaboration,
+societal impact, open access, leadership and inferred gender), then level of analysis, then
+indicators. They cover trends, comparisons,
 distributions, network maps (collaboration, co-occurrence, citation, co-citation, bibliographic
 coupling; VOS, LinLog, ForceAtlas2 and Fruchterman–Reingold layouts; Leiden or Louvain clusters
 with modularity Q; aggregation by cluster; degree, betweenness, closeness and eigenvector
@@ -379,4 +415,4 @@ and carry out a bibliometric analysis, listed above under *Trabajos en los que s
 
 To cite it, use the version you worked with.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.1.0-beta.1) [Computer software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.2.0) [Computer software]. EC3metrics.
