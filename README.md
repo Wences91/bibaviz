@@ -50,9 +50,12 @@ decide por ti.
 - **Problemas** como campos vacíos, año en curso incompleto, tipologías menores, citas de bases
   mezcladas, falta de referencias o variantes de nombres, con su efecto sobre cada análisis.
 - **Limpieza** de variantes de autores, instituciones, palabras clave y fuentes, de tipos
-  documentales y periodo, y de posibles versiones del mismo trabajo. Los filtros y las reglas
-  activos quedan siempre a la vista, con los registros que dejan fuera, y un filtro se puede
-  retirar mientras el proyecto siga abierto. Todo queda en un **registro de decisiones**.
+  documentales, fuentes y periodo, y de posibles versiones del mismo trabajo. Por tipo, por
+  fuente y por periodo se puede tanto quedarse con lo marcado como eliminarlo, y cada tipo
+  enseña las fuentes donde más aparece, lo que ayuda a ver el ruido de los depósitos de datos y
+  de preprints de OpenAlex. Un filtro no borra nada. Aparta los registros, queda a la vista con
+  los que deja fuera y se puede quitar en cualquier momento, también al reabrir el proyecto.
+  Todo queda en un **registro de decisiones**.
 - **Enriquecimiento** opcional con servicios abiertos, tanto OpenAlex (temática, FWCI, percentil,
   campos vacíos, referencias) como la geolocalización de instituciones (OpenAlex/ROR y, si se pide,
   OpenStreetMap).
@@ -151,6 +154,7 @@ mi-proyecto/
   bibaviz.json         ajustes, fuentes, reglas de limpieza y registro de decisiones
   README.md            descripción legible de cómo se construyó el conjunto de datos
   data/records.jsonl   el conjunto unificado, un registro por línea
+  data/removed.jsonl   los registros que apartan los filtros de limpieza, para poder quitarlos
   sources/             copia intacta de los archivos importados
   views/<id>.json      un archivo por visualización
   exports/             figuras y tablas exportadas

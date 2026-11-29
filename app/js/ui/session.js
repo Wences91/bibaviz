@@ -13,7 +13,7 @@ import { Modal } from './components.js';
 // and then saves again if anything changed meanwhile: it is never dropped, so leaving the
 // project or closing the window right after an edit does not lose it.
 let inFlight = null;
-const isDirty = (ws) => ws.dirty.meta || ws.dirty.data || ws.dirty.views.size > 0 || ws.sources.some((s) => s.raw != null);
+const isDirty = (ws) => ws.dirty.meta || ws.dirty.data || ws.dirty.removed || ws.dirty.views.size > 0 || ws.sources.some((s) => s.raw != null);
 async function doSave(target) {
   const ws = target || state.ws;
   if (!ws || ws.kind !== 'project' || !ws.dir) return;

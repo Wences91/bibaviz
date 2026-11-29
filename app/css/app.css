@@ -527,3 +527,8 @@ body.pointing, body.pointing * { cursor: help !important; }
 .facet-row > *:not(i) { position: relative; z-index: 1; }
 .facet-row b { font-weight: 500; font-size: 11.5px; color: var(--ink-2); }
 .facet-row:hover i { background: var(--accent-soft); } .facet-row:hover { color: var(--ink); }
+
+/* cleaning: lists to tick, long ones scroll inside their box */
+.picklist { max-height: 340px; overflow: auto; border: 1px solid var(--line); }
+.picklist table.t td { padding: 6px 10px; }
+.picklist table.t td.r { white-space: nowrap; width: 1%; }

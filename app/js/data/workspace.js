@@ -24,7 +24,7 @@ export function newWorkspace(kind = 'project', name = '') {
     selfInfo: null,              // { at, records, pairs, self, cited, stale } self-citations (see data/selfcite.js)
     question: '',                // research question (guided mode)
     use: '',                     // what the analysis is for: study | report | assess (see data/responsible.js)
-    dataVersion: 0, undo: [], dirty: { meta: true, data: true, views: new Set() },
+    dataVersion: 0, undo: [], dirty: { meta: true, data: true, removed: false, views: new Set() },
   };
 }
 
@@ -134,31 +134,32 @@ function putBack(ws, recs) { const have = new Set(ws.records.map((r) => r.id)); 
 /**
  * Removes records (after a cleaning decision). Undoable. Each removal stays listed in
  * ws.flags.cleaning as an active filter: { id, kind, es, en, n, at }, where kind is
- * types | period | junk | version | records. The records themselves are kept in memory while
- * the workspace is open, so that the filter can be taken away again (see restoreRemoved).
+ * types | sources | period | junk | version | records. The records themselves are kept aside
+ * (ws._removed, saved with the project in data/removed.jsonl), so that the filter can be taken
+ * away again at any time (see restoreRemoved).
  */
 export function removeRecords(ws, ids, es, en, kind = 'records') {
   const set = new Set(ids); const removed = ws.records.filter((r) => set.has(r.id));
   if (!removed.length) return 0;
   const snapshot = ws.records; const after = ws.records.filter((r) => !set.has(r.id));
   ws.records = after;
-  logAction(ws, `${es} (${removed.length} registros eliminados).`, `${en} (${removed.length} records removed).`);
+  logAction(ws, `${es} (${removed.length} registros fuera del conjunto).`, `${en} (${removed.length} records out of the dataset).`);
   const entry = { id: 'f' + Date.now().toString(36) + (ws.flags.cleaning?.length || 0), kind, es, en, n: removed.length, at: new Date().toISOString() };
   ws.flags.cleaning = [...(ws.flags.cleaning || []), entry];
-  (ws._removed || (ws._removed = new Map())).set(entry.id, removed);
-  const forget = () => { ws.flags.cleaning = (ws.flags.cleaning || []).filter((x) => x.id !== entry.id); ws._removed?.delete(entry.id); };
+  (ws._removed || (ws._removed = new Map())).set(entry.id, removed); ws.dirty.removed = true;
+  const forget = () => { ws.flags.cleaning = (ws.flags.cleaning || []).filter((x) => x.id !== entry.id); ws._removed?.delete(entry.id); ws.dirty.removed = true; };
   ws.undo.push({ label: { es, en }, filter: entry.id, run: () => { if (ws.records === after) ws.records = snapshot; else putBack(ws, removed); forget(); } });
   touchData(ws);
   return removed.length;
 }
-/** Can the records a filter removed be brought back? Only while the workspace that removed them stays open. */
+/** Can the records a filter removed be brought back? Yes whenever they were kept aside, which is always since they are saved with the project. */
 export const canRestore = (ws, id) => !!ws._removed?.has(id);
 /** Takes an active filter away: its records return to the dataset. Returns how many came back. */
 export function restoreRemoved(ws, id) {
   const recs = ws._removed?.get(id); const entry = (ws.flags.cleaning || []).find((x) => x.id === id);
   if (!recs || !entry) return 0;
   const before = ws.records.length; putBack(ws, recs); const n = ws.records.length - before;
-  ws.flags.cleaning = ws.flags.cleaning.filter((x) => x.id !== id); ws._removed.delete(id);
+  ws.flags.cleaning = ws.flags.cleaning.filter((x) => x.id !== id); ws._removed.delete(id); ws.dirty.removed = true;
   ws.undo = ws.undo.filter((u) => u.filter !== id); // its own undo step would now bring nothing back
   applyAllRules(ws);
   logAction(ws, `Filtro retirado («${entry.es}»), ${n} registros recuperados.`, `Filter taken away ("${entry.en}"), ${n} records back.`);
@@ -188,10 +189,10 @@ export function resetToImported(ws, files) {
     const res = mergeRecords(records, f.records.map((r) => ({ ...r, db: [...r.db], refs: { ...r.refs } })), { useDoi: ws.settings.useDoi, useTitle: ws.settings.useTitle, priority: ws.settings.priority, nextId });
     records = res.records; nextId = res.nextId;
   }
-  Object.assign(ws, { records, nextId, rules: {}, gender: {}, genderInfo: null, geo: {} }); ws.flags.keptPairs = []; ws.flags.cleaning = []; const selfBefore = ws.selfInfo; ws.selfInfo = null;
+  Object.assign(ws, { records, nextId, rules: {}, gender: {}, genderInfo: null, geo: {} }); ws.flags.keptPairs = []; ws.flags.cleaning = []; const selfBefore = ws.selfInfo; ws.selfInfo = null; const removedBefore = ws._removed; ws._removed = new Map(); ws.dirty.removed = true;
   logAction(ws, `Proyecto restablecido a lo importado, de ${before.records.length} a ${records.length} registros. Se descartan la limpieza, las celdas editadas, las fusiones a mano, los registros eliminados, el enriquecimiento y el género inferido.`,
     `Project reset to what was imported, from ${before.records.length} to ${records.length} records. Cleaning, edited cells, manual merges, removed records, enrichment and inferred gender are dropped.`);
-  ws.undo.push({ label: { es: 'Restablecer el proyecto', en: 'Project reset' }, run: () => { Object.assign(ws, { records: before.records, nextId: before.nextId, rules: before.rules, gender: before.gender, genderInfo: before.genderInfo, geo: before.geo }); ws.flags.keptPairs = before.kept; ws.flags.cleaning = before.cleaning; ws.selfInfo = selfBefore; } });
+  ws.undo.push({ label: { es: 'Restablecer el proyecto', en: 'Project reset' }, run: () => { Object.assign(ws, { records: before.records, nextId: before.nextId, rules: before.rules, gender: before.gender, genderInfo: before.genderInfo, geo: before.geo }); ws.flags.keptPairs = before.kept; ws.flags.cleaning = before.cleaning; ws.selfInfo = selfBefore; ws._removed = removedBefore; ws.dirty.removed = true; } });
   touchData(ws);
   return records.length;
 }

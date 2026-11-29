@@ -2,6 +2,7 @@
 //
 //   my-project/
 //     bibaviz.json          manifest: settings, sources, cleaning rules, decisions log
+//     data/removed.jsonl    records left out by the cleaning filters, so a filter can be taken away later
 //     README.md             human-readable record of how the dataset was built
 //     data/records.jsonl    the unified dataset, one record per line
 //     sources/              untouched copies of the imported files
@@ -42,6 +43,13 @@ function* batches(records, size = 2000) {
   for (let i = 0; i < records.length; i += size) { const lines = []; for (let j = i; j < Math.min(i + size, records.length); j++) lines.push(JSON.stringify(records[j])); yield lines.join('\n') + '\n'; }
 }
 
+// The records each cleaning filter left out, one per line with the filter they belong to.
+function* removedBatches(map, size = 2000) {
+  let lines = [];
+  for (const [filter, recs] of map) for (const record of recs) { lines.push(JSON.stringify({ filter, record })); if (lines.length >= size) { yield lines.join('\n') + '\n'; lines = []; } }
+  if (lines.length) yield lines.join('\n') + '\n';
+}
+
 /** Writes whatever changed since the last save. */
 export async function saveProject(ws, force = false) {
   if (!ws.dir) return false;
@@ -53,6 +61,11 @@ export async function saveProject(ws, force = false) {
   if (force || d.data) {
     await writeLarge(joinPath(ws.dir, 'data', 'records.jsonl'), batches(ws.records));
     d.data = false;
+  }
+  if (force || d.removed) {
+    const file = joinPath(ws.dir, 'data', 'removed.jsonl');
+    if (ws._removed?.size) await writeLarge(file, removedBatches(ws._removed)); else if (await fs.exists(file)) await fs.remove(file).catch(() => {});
+    d.removed = false;
   }
   const dirtyViews = force ? ws.views.map((v) => v.id) : [...d.views];
   for (const id of dirtyViews) {
@@ -104,7 +117,10 @@ export async function loadProject(dir) {
   for (const id of m.views || []) {
     try { ws.views.push(JSON.parse(await fs.readText(joinPath(dir, 'views', id + '.json')))); } catch { /* view file missing */ }
   }
-  ws.dirty = { meta: false, data: false, views: new Set() };
+  // what the cleaning filters left out comes back with its filter, as long as the filter is still listed
+  const out = joinPath(dir, 'data', 'removed.jsonl'); const listed = new Set((ws.flags.cleaning || []).map((x) => x.id)); ws._removed = new Map();
+  if (listed.size && await fs.exists(out)) await readLines(out, (l) => { try { const x = JSON.parse(l); if (!listed.has(x.filter) || !Array.isArray(x.record?.authors)) return; if (!ws._removed.has(x.filter)) ws._removed.set(x.filter, []); ws._removed.get(x.filter).push(x.record); } catch { /* damaged line */ } });
+  ws.dirty = { meta: false, data: false, removed: false, views: new Set() };
   ws.dataVersion = 1;
   repairScopusRefs(ws);
   return ws;

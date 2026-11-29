@@ -20,7 +20,7 @@ const TOOLS = [
   ['institutions', 'building', { es: 'Instituciones', en: 'Institutions' }, { es: 'Unifica abreviaturas, idiomas y variantes de cada institución.', en: 'Unifies abbreviations, languages and variants of each institution.' }],
   ['keywords', 'tag', { es: 'Palabras clave', en: 'Keywords' }, { es: 'Junta singulares y plurales, guiones y variantes del mismo término.', en: 'Joins singulars and plurals, hyphens and variants of the same term.' }],
   ['sources', 'book', { es: 'Fuentes', en: 'Sources' }, { es: 'Detecta revistas escritas de más de una forma.', en: 'Finds journals written in more than one way.' }],
-  ['types', 'filter', { es: 'Tipos y periodo', en: 'Types & period' }, { es: 'Decide qué tipologías documentales y qué años entran en el análisis.', en: 'Decide which document types and years enter the analysis.' }],
+  ['types', 'filter', { es: 'Tipos, fuentes y periodo', en: 'Types, sources & period' }, { es: 'Decide qué tipologías documentales, qué fuentes y qué años entran en el análisis.', en: 'Decide which document types, sources and years enter the analysis.' }],
   ['versions', 'copy', { es: 'Posibles versiones', en: 'Possible versions' }, { es: 'Revisa trabajos con el mismo título que no se fusionaron solos.', en: 'Review works with the same title that were not merged automatically.' }],
 ];
 const FIELD_OF = { authors: 'authors', institutions: 'institutions', sources: 'source' };
@@ -67,35 +67,89 @@ function VariantTool({ ws, tool }) {
   </div>`;
 }
 
-function TypesTool({ ws }) {
-  const lang = state.lang; const yr = yearRange(ws.records);
-  const [sel, setSel] = useState({}); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
-  const counts = useMemo(() => { const m = new Map(); for (const r of ws.records) m.set(r.type || '', (m.get(r.type || '') || 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1]); }, [ws.dataVersion]);
-  const junk = ws.records.filter((r) => r.x?.paratext || ['paratext', 'peer-review', 'supplementary-materials', 'component'].includes(r.x?.typeRaw));
-  const chosen = Object.entries(sel).filter(([, v]) => v).map(([k]) => k); const nSel = ws.records.filter((r) => chosen.includes(r.type || '')).length;
-  const outYears = ws.records.filter((r) => r.year != null && ((from && r.year < +from) || (to && r.year > +to)));
-  const del = (ids, es, en, kind) => { const n = removeRecords(ws, ids, es, en, kind); if (n) { afterDataChange(ws); toast(L(`${n} registros eliminados. Puedes deshacerlo en la hoja de datos.`, `${n} records removed. You can undo it in the data sheet.`)); } setSel({}); };
-  return html`<div class="grid c2" style="align-items:start">
-    <div class="card pad"><h3>${L('Tipos documentales', 'Document types')}</h3>
-      <p class="small muted" style="margin:4px 0 12px">${L('Marca las tipologías que quieres excluir del conjunto. Lo habitual es quedarse con artículos y revisiones (y comunicaciones o libros según el área).', 'Tick the types you want to exclude from the dataset. The usual choice is to keep articles and reviews (plus proceedings or books depending on the field).')}</p>
-      <table class="t"><tbody>${counts.map(([k, n]) => html`<tr key=${k}><td style="width:28px"><input type="checkbox" checked=${!!sel[k]} onChange=${(e) => setSel({ ...sel, [k]: e.target.checked })} /></td>
-        <td>${k ? (DOC_TYPES[k]?.[lang] || k) : L('Sin tipo', 'No type')} ${k && !DOC_TYPES[k]?.citable && html`<span class="badge warn" style="margin-left:6px">${L('menor', 'minor')}</span>`}</td><td class="r">${fmt(n)}</td><td class="r faint">${Math.round(n / ws.records.length * 100)} %</td></tr>`)}</tbody></table>
-      <div class="sp-16"></div>
-      <div class="row"><button class="btn sm" onClick=${() => setSel(Object.fromEntries(counts.filter(([k]) => k && !DOC_TYPES[k]?.citable).map(([k]) => [k, true])))}>${L('Marcar los menores', 'Tick the minor ones')}</button><div class="grow"></div>
-        <button class="btn danger sm" disabled=${!nSel} onClick=${() => del(ws.records.filter((r) => chosen.includes(r.type || '')).map((r) => r.id), `Exclusión de los tipos documentales ${chosen.map((k) => DOC_TYPES[k]?.es || k).join(', ')}`, `Excluded the document types ${chosen.map((k) => DOC_TYPES[k]?.en || k).join(', ')}`, 'types')}><${Icon} name="trash" size=${14} /> ${L('Eliminar', 'Remove')} ${fmt(nSel)}</button></div>
-      ${junk.length > 0 && html`<div class="sp-16"></div><${Note} kind="warn">${fmt(junk.length)} ${L('registros de OpenAlex son paratextos, informes de revisión o materiales suplementarios.', 'OpenAlex records are paratexts, peer-review reports or supplementary materials.')}
-        <a onClick=${() => del(junk.map((r) => r.id), 'Exclusión de paratextos y materiales suplementarios de OpenAlex', 'OpenAlex paratexts and supplementary materials excluded', 'junk')}> ${L('Eliminarlos', 'Remove them')}</a><//>`}
+// Places that hold preprints, datasets and deposits rather than a journal or a publisher: in
+// OpenAlex they bring many records that are not the publication itself.
+const DEPOSIT = /zenodo|figshare|arxiv|ssrn|rxiv\b|\bosf\b|open science framework|research ?square|preprints?\b|dryad|dataverse|mendeley data|authorea|qeios|\bhal\b|repec|europe pmc|pubmed central|digital\.?csic|repositor|dspace|e-?prints?\b|researchgate|academia\.edu|github|datacite/i;
+const some = (names, lang) => (names.length <= 4 ? names.join(', ') : names.slice(0, 4).join(', ') + (lang === 'es' ? ` y ${names.length - 4} más` : ` and ${names.length - 4} more`));
+
+/**
+ * A list to tick with the two ways of filtering by it: keep only what is ticked, or remove it.
+ * rows: [{ key, name, n, sub, tag }]; apply(mode, rows) with mode 'keep' | 'remove'.
+ */
+function PickList({ title, text, rows, total, apply, quick, searchable, children }) {
+  const [sel, setSel] = useState({}); const [q, setQ] = useState(''); const [shown, setShown] = useState(40);
+  const chosen = rows.filter((r) => sel[r.key]); const nSel = chosen.reduce((t, r) => t + r.n, 0); const nRest = total - nSel;
+  const k = key(q); const list = k ? rows.filter((r) => key(r.name).includes(k)) : rows;
+  const run = (mode) => { apply(mode, chosen); setSel({}); };
+  return html`<div class="card pad"><div class="row"><h3 class="grow">${title}</h3><span class="small muted num">${fmt(rows.length)}</span></div>
+    <p class="small muted" style="margin:4px 0 12px">${text}</p>
+    ${searchable && html`<input class="input sm" style="width:100%;margin-bottom:8px" placeholder=${L('Buscar…', 'Search…')} value=${q} onInput=${(e) => { setQ(e.target.value); setShown(40); }} />`}
+    <div class="picklist"><table class="t"><tbody>${list.slice(0, shown).map((r) => html`<tr key=${r.key}><td style="width:28px"><input type="checkbox" checked=${!!sel[r.key]} onChange=${(e) => setSel({ ...sel, [r.key]: e.target.checked })} /></td>
+      <td><span class=${r.key === '' ? 'faint' : ''}>${r.name}</span> ${r.tag && html`<span class="badge warn" style="margin-left:6px">${r.tag}</span>`}${r.sub && html`<div class="tiny faint">${r.sub}</div>`}</td>
+      <td class="r">${fmt(r.n)}</td><td class="r faint">${Math.round(r.n / total * 100)} %</td></tr>`)}</tbody></table>
+      ${list.length > shown && html`<div class="center" style="padding:8px"><a class="small" onClick=${() => setShown(shown + 100)}>${L('Ver más', 'Show more')} (${fmt(list.length - shown)})</a></div>`}
+      ${list.length === 0 && html`<div class="small muted" style="padding:10px">${L('Nada coincide con la búsqueda.', 'Nothing matches the search.')}</div>`}</div>
+    <div class="row wrap" style="margin-top:12px;gap:8px">
+      ${quick && html`<button class="btn sm" onClick=${() => setSel(Object.fromEntries(rows.filter(quick.test).map((r) => [r.key, true])))}>${quick.label}</button>`}
+      ${chosen.length > 0 && html`<a class="small" onClick=${() => setSel({})}>${L('Desmarcar', 'Untick')}</a>`}
+      <div class="grow"></div>
+      <button class="btn sm" disabled=${!chosen.length || !nRest} onClick=${() => run('keep')} title=${L('Deja en el conjunto solo lo marcado y aparta el resto', 'Leaves in the dataset only what is ticked and sets the rest aside')}><${Icon} name="check" size=${14} /> ${L('Quedarme con lo marcado', 'Keep what is ticked')}${chosen.length > 0 && html` <span class="num faint">−${fmt(nRest)}</span>`}</button>
+      <button class="btn danger sm" disabled=${!nSel} onClick=${() => run('remove')} title=${L('Aparta del conjunto lo marcado', 'Sets what is ticked aside')}><${Icon} name="trash" size=${14} /> ${L('Eliminar lo marcado', 'Remove what is ticked')}${nSel > 0 && html` <span class="num">−${fmt(nSel)}</span>`}</button>
     </div>
+    ${children}
+  </div>`;
+}
+
+function TypesTool({ ws }) {
+  const lang = state.lang; const yr = yearRange(ws.records); const total = ws.records.length;
+  const [from, setFrom] = useState(''); const [to, setTo] = useState('');
+  // each type with the sources where it mostly sits, and each source with its types
+  const { types, sources } = useMemo(() => {
+    const T = new Map(); const S = new Map(); const bump = (m, k, k2) => { let e = m.get(k); if (!e) m.set(k, e = { n: 0, by: new Map() }); e.n++; e.by.set(k2, (e.by.get(k2) || 0) + 1); };
+    for (const r of ws.records) { bump(T, r.type || '', r.source || ''); bump(S, r.source || '', r.type || ''); }
+    const top = (by, n) => [...by.entries()].filter(([k]) => k !== '').sort((x, y) => y[1] - x[1]).slice(0, n).map(([k]) => k);
+    const typeName = (k) => (k ? (DOC_TYPES[k]?.[lang] || k) : L('Sin tipo', 'No type'));
+    return {
+      types: [...T.entries()].sort((x, y) => y[1].n - x[1].n).map(([k, e]) => ({ key: k, name: typeName(k), n: e.n, minor: !!k && !DOC_TYPES[k]?.citable, tag: k && !DOC_TYPES[k]?.citable ? L('menor', 'minor') : null,
+        sub: top(e.by, 3).length ? L('Sobre todo en ', 'Mostly in ') + top(e.by, 3).join(' · ') : null })),
+      sources: [...S.entries()].sort((x, y) => y[1].n - x[1].n).map(([k, e]) => ({ key: k, name: k || L('Sin fuente', 'No source'), n: e.n, deposit: DEPOSIT.test(k), tag: DEPOSIT.test(k) ? L('depósito', 'deposit') : null,
+        sub: top(e.by, 3).map(typeName).join(' · ') || null })),
+    };
+  }, [ws.dataVersion, lang]);
+  const junk = ws.records.filter((r) => r.x?.paratext || ['paratext', 'peer-review', 'supplementary-materials', 'component'].includes(r.x?.typeRaw));
+  const del = (ids, es, en, kind) => { const n = removeRecords(ws, ids, es, en, kind); if (n) { afterDataChange(ws); toast(L(`${fmt(n)} registros apartados. El filtro queda arriba, en «Activo ahora», y se puede quitar.`, `${fmt(n)} records set aside. The filter stays at the top, under "Active now", and can be removed.`)); } };
+  // keep what is ticked or remove it, by the field the list is about
+  const filterBy = (field, kind, nounEs, nounEn, nameEs, nameEn) => (mode, rows) => {
+    const keys = new Set(rows.map((r) => r.key)); const hit = (r) => keys.has(r[field] || '');
+    const ids = ws.records.filter((r) => (mode === 'remove' ? hit(r) : !hit(r))).map((r) => r.id);
+    del(ids, `${mode === 'remove' ? 'Sin' : 'Solo'} ${nounEs} ${some(rows.map(nameEs), 'es')}`, `${mode === 'remove' ? 'Without' : 'Only'} ${nounEn} ${some(rows.map(nameEn), 'en')}`, kind);
+  };
+  const a = from ? +from : null; const b = to ? +to : null; const inRange = (r) => r.year != null && (a == null || r.year >= a) && (b == null || r.year <= b);
+  const inside = a != null || b != null ? ws.records.filter(inRange) : []; const outside = a != null || b != null ? ws.records.filter((r) => r.year != null && !inRange(r)) : [];
+  const span = `${from || yr?.[0] || ''}–${to || yr?.[1] || ''}`;
+  return html`<div class="grid c2" style="align-items:start">
+    <${PickList} title=${L('Tipos documentales', 'Document types')} total=${total} rows=${types}
+      text=${L('Marca tipologías y decide si te quedas solo con ellas o si las eliminas. Lo habitual es quedarse con artículos y revisiones, y con comunicaciones o libros según el área. Bajo cada tipo figuran las fuentes donde más aparece.', 'Tick types and decide whether you keep only those or remove them. The usual choice is to keep articles and reviews, plus proceedings or books depending on the field. Under each type are the sources where it appears most.')}
+      quick=${{ label: L('Marcar los menores', 'Tick the minor ones'), test: (r) => r.minor }}
+      apply=${filterBy('type', 'types', 'los tipos documentales', 'the document types', (r) => (r.key ? (DOC_TYPES[r.key]?.es || r.key) : 'sin tipo'), (r) => (r.key ? (DOC_TYPES[r.key]?.en || r.key) : 'no type'))}>
+      ${junk.length > 0 && html`<div class="sp-16"></div><${Note} kind="warn">${fmt(junk.length)} ${L('registros de OpenAlex son paratextos, informes de revisión o materiales suplementarios.', 'OpenAlex records are paratexts, peer-review reports or supplementary materials.')}
+        <a onClick=${() => del(junk.map((r) => r.id), 'Sin paratextos ni materiales suplementarios de OpenAlex', 'Without OpenAlex paratexts and supplementary materials', 'junk')}> ${L('Eliminarlos', 'Remove them')}</a><//>`}
+    <//>
+    <${PickList} title=${L('Fuentes', 'Sources')} total=${total} rows=${sources} searchable
+      text=${L('La revista, el libro o el depósito donde está cada registro. En OpenAlex conviene mirarlo siempre, porque trae depósitos de datos y de preprints que añaden mucho ruido aunque su tipo parezca correcto. Bajo cada fuente figuran sus tipos documentales.', 'The journal, book or deposit each record sits in. With OpenAlex it is always worth a look, because it brings data and preprint deposits that add a lot of noise even when their type looks right. Under each source are its document types.')}
+      quick=${{ label: L('Marcar depósitos y preprints', 'Tick deposits and preprints'), test: (r) => r.deposit }}
+      apply=${filterBy('source', 'sources', 'las fuentes', 'the sources', (r) => r.key || 'sin fuente', (r) => r.key || 'no source')} />
     <div class="card pad"><h3>${L('Periodo', 'Period')}</h3>
-      <p class="small muted" style="margin:4px 0 12px">${L('Acota los años del conjunto. Recuerda que el año en curso está incompleto y distorsiona las tendencias.', 'Bound the years of the dataset. Remember the current year is incomplete and distorts trends.')} ${yr ? L(`Ahora: ${yr[0]}–${yr[1]}.`, `Now: ${yr[0]}–${yr[1]}.`) : ''}</p>
+      <p class="small muted" style="margin:4px 0 12px">${L('Escribe los años y decide si te quedas con ese periodo o si lo eliminas. Recuerda que el año en curso está incompleto y distorsiona las tendencias.', 'Type the years and decide whether you keep that period or remove it. Remember the current year is incomplete and distorts trends.')} ${yr ? L(`Ahora va de ${yr[0]} a ${yr[1]}.`, `It now runs from ${yr[0]} to ${yr[1]}.`) : ''}</p>
       <div class="row"><input class="input" type="number" style="width:100px" placeholder=${yr ? String(yr[0]) : ''} value=${from} onInput=${(e) => setFrom(e.target.value)} /><span>–</span>
         <input class="input" type="number" style="width:100px" placeholder=${yr ? String(yr[1]) : ''} value=${to} onInput=${(e) => setTo(e.target.value)} />
         <button class="btn sm" onClick=${() => setTo(String(new Date().getFullYear() - 1))}>${L('Hasta el año pasado', 'Up to last year')}</button></div>
-      <div class="sp-16"></div>
-      <button class="btn danger sm" disabled=${!outYears.length} onClick=${() => del(outYears.map((r) => r.id), `Periodo acotado a ${from || yr[0]}–${to || yr[1]}`, `Period bounded to ${from || yr[0]}–${to || yr[1]}`, 'period')}><${Icon} name="trash" size=${14} /> ${L('Eliminar', 'Remove')} ${fmt(outYears.length)} ${L('registros fuera del periodo', 'records outside the period')}</button>
-      <div class="sp-16"></div>
-      <${Note} kind="plain">${L('Si solo quieres acotar una visualización concreta, no hace falta borrar, porque cada visualización tiene su propio filtro de periodo y de tipos.', 'If you only want to bound one visualisation there is no need to delete, because every visualisation has its own period and type filter.')}<//>
+      <div class="row wrap" style="margin-top:14px;gap:8px"><div class="grow"></div>
+        <button class="btn sm" disabled=${!outside.length} onClick=${() => { del(outside.map((r) => r.id), `Solo el periodo ${span}`, `Only the period ${span}`, 'period'); setFrom(''); setTo(''); }}><${Icon} name="check" size=${14} /> ${L('Quedarme con ese periodo', 'Keep that period')} <span class="num faint">−${fmt(outside.length)}</span></button>
+        <button class="btn danger sm" disabled=${!inside.length || inside.length === total} onClick=${() => { del(inside.map((r) => r.id), `Sin el periodo ${span}`, `Without the period ${span}`, 'period'); setFrom(''); setTo(''); }}><${Icon} name="trash" size=${14} /> ${L('Eliminar ese periodo', 'Remove that period')} <span class="num">−${fmt(inside.length)}</span></button>
+      </div>
     </div>
+    <div><${Note} kind="plain">${L('Un filtro no borra nada. Aparta los registros, queda anotado arriba en «Activo ahora» y se puede quitar cuando quieras, también al volver a abrir el proyecto. Si solo quieres acotar una visualización concreta, usa su propio filtro de periodo y de tipos.', 'A filter deletes nothing. It sets the records aside, stays listed at the top under "Active now" and can be removed whenever you like, also after reopening the project. If you only want to bound one visualisation, use its own period and type filter.')}<//></div>
   </div>`;
 }
 
@@ -122,7 +176,7 @@ function VersionsTool({ ws }) {
 }
 
 const RULE_TOOL = { authors: 'authors', institutions: 'institutions', source: 'sources', kwAuthor: 'keywords', kwIndex: 'keywords' };
-const FILTER_TOOL = { types: 'types', period: 'types', junk: 'types', version: 'versions' };
+const FILTER_TOOL = { types: 'types', sources: 'types', period: 'types', junk: 'types', version: 'versions' };
 /** How many active filters or rules belong to each tool. */
 function toolCounts(list) { const m = {}; for (const x of list) { const t = x.kind === 'rules' ? RULE_TOOL[x.field] : FILTER_TOOL[x.sub]; if (t) m[t] = (m[t] || 0) + (x.kind === 'rules' ? x.n : 1); } return m; }
 
@@ -139,7 +193,7 @@ function ActiveCleaning({ ws, list }) {
             <div class="tiny faint">${L('Filtro', 'Filter')} · ${x.at.slice(0, 10)}</div></div>
           <span class="num small" style="color:var(--danger)">−${fmt(x.n)}</span>
           <button class="btn sm" disabled=${!canRestore(ws, x.id)} onClick=${() => back(x)}
-            title=${canRestore(ws, x.id) ? L('Devuelve estos registros al conjunto', 'Puts these records back into the dataset') : L('Se aplicó en una sesión anterior. Para recuperar los registros usa Restablecer, en Fuentes.', 'It was applied in an earlier session. To get the records back use Reset, under Sources.')}><${Icon} name="x" size=${13} /> ${L('Quitar filtro', 'Remove filter')}</button>
+            title=${canRestore(ws, x.id) ? L('Devuelve estos registros al conjunto', 'Puts these records back into the dataset') : L('Se aplicó con una versión anterior, que no guardaba los registros apartados. Para recuperarlos usa Restablecer, en Fuentes.', 'It was applied with an earlier version, which did not keep the records set aside. To get them back use Reset, under Sources.')}><${Icon} name="x" size=${13} /> ${L('Quitar filtro', 'Remove filter')}</button>
         </div>` : html`<div class="item" key=${x.id}>
           <div class="grow" style="min-width:0"><div style="font-weight:560">${FIELD[x.field]?.label[lang] || x.field}</div><div class="tiny faint">${L('Reglas de unificación', 'Unification rules')}</div></div>
           <span class="num small">${fmt(x.n)}</span>

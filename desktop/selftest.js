@@ -36,7 +36,14 @@ module.exports = function selftest(getWindow, grant) {
     // the status bar reads the memory of the application through the bridge, and self-citations run on the imported references
     const mem = await window.bibavizDesktop.memory(); if (!(mem.app > 0) || !document.querySelector('.statusbar .mem')) throw new Error('memory reading missing');
     const SC = await import('./js/data/selfcite.js'); const self = SC.annotateSelfCitations(ws);
-    return { memMB: Math.round(mem.app / 1048576), self: self.self + '/' + self.pairs, exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
+    // a cleaning filter sets records aside, they are saved with the project and the filter can be taken away after reopening it
+    const all = ws.records.length; const gone = ws.records.filter((r) => r.type !== 'article').map((r) => r.id);
+    W.removeRecords(ws, gone, 'Solo los tipos documentales Artículo', 'Only the document types Article', 'types'); await sess.saveNow();
+    const again = await io.loadProject(ws.dir); const fid = again.flags.cleaning[0]?.id; const aside = again._removed.get(fid)?.length || 0;
+    if (!gone.length || aside !== gone.length || W.restoreRemoved(again, fid) !== gone.length || again.records.length !== all) throw new Error('records set aside by a filter did not come back after reopening');
+    W.restoreRemoved(ws, ws.flags.cleaning[0].id); await sess.saveNow();
+    if (await plat.fs.exists(plat.joinPath(ws.dir, 'data', 'removed.jsonl'))) throw new Error('removed.jsonl left behind with no filter');
+    return { filter: aside + ' set aside and back', memMB: Math.round(mem.app / 1048576), self: self.self + '/' + self.pairs, exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
   })()`;
   app.whenReady().then(async () => {
     await fs.mkdir(cfg.dir, { recursive: true }); await grant(cfg.dir);
