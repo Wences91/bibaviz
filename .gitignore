@@ -5,6 +5,10 @@ Thumbs.db
 desktop.ini
 *.tmp
 
+# Relevo entre equipos (scripts/relevo.mjs). Viaja solo por OneDrive, y de eso depende la
+# comprobación al abrir en el otro equipo.
+.relevo.json
+
 # Lecturas de base y exportaciones reales de bases de datos, material de trabajo que no
 # se redistribuye (las exportaciones de Web of Science y Scopus están sujetas a licencia).
 # Están en esta misma carpeta y solo las sincroniza OneDrive.

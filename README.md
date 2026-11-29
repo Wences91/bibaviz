@@ -120,7 +120,8 @@ npm run dist
 
 Si el repositorio está en una carpeta sincronizada (OneDrive, Dropbox…), usa
 `scripts/desktop.sh run` y `scripts/desktop.sh package mac`, que instalan las dependencias y
-generan los instaladores en `~/.bibaviz-dev`, fuera de la carpeta sincronizada.
+generan los instaladores en `~/.bibaviz-dev/dist`, fuera de la carpeta sincronizada. Al generar
+unos nuevos, los anteriores pasan a `~/.bibaviz-dev/dist-historial`.
 
 La interfaz no tiene paso de compilación, son módulos ES en `app/`. Para trabajar en ella con
 un navegador ejecuta `npm run web` (en Windows, `python scripts/dev-server.py 8791`) y abre

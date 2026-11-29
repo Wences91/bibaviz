@@ -6,6 +6,9 @@
 #   scripts/desktop.sh run            start the app from the sources
 #   scripts/desktop.sh package [mac|win|linux]   build installers into $BIBAVIZ_DEV_HOME/dist
 #
+# Only the newest installers of each system stay in dist. Before building, the previous ones of that
+# system move to $BIBAVIZ_DEV_HOME/dist-historial, in a folder named after the moment they were built.
+#
 # In an ordinary folder you do not need this script: use `npm install`, `npm start`, `npm run dist`.
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,6 +31,21 @@ case "${1:-run}" in
     rm -f "$STAGE/desktop/selftest.js"
     ln -s "$SHELL_DIR/node_modules" "$STAGE/node_modules"
     TARGET="${2:-mac}"
+    case "$TARGET" in
+      mac) OLD='*.dmg *.dmg.blockmap *-mac.zip *-mac.zip.blockmap' ;;
+      win) OLD='*.exe *.exe.blockmap' ;;
+      linux) OLD='*.AppImage' ;;
+      *) OLD='' ;;
+    esac
+    if [ -n "$OLD" ] && [ -d "$DEV/dist" ]; then
+      (cd "$DEV/dist"
+        NEWEST="$(ls -t $OLD 2>/dev/null | head -n 1)"
+        [ -n "$NEWEST" ] || exit 0
+        KEEP="$DEV/dist-historial/$(date -r "$NEWEST" +%Y-%m-%d_%H%M)"
+        mkdir -p "$KEEP"
+        for f in $OLD; do [ -f "$f" ] && mv "$f" "$KEEP/"; done
+        echo "Previous installers moved to $KEEP")
+    fi
     (cd "$STAGE" && ./node_modules/.bin/electron-builder "--$TARGET" -c.directories.output="$DEV/dist" -c.electronDist="$SHELL_DIR/node_modules/electron/dist")
     echo "Installers in $DEV/dist"
     ;;
