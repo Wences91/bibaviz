@@ -5,6 +5,14 @@
   "description": "Guided, visual bibliometric analysis: combine data from Web of Science, Scopus and OpenAlex and build clear figures.",
   "author": "Wenceslao Arroyo-Machado",
   "license": "MIT",
+  "homepage": "https://github.com/Wences91/bibaviz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Wences91/bibaviz.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Wences91/bibaviz/issues"
+  },
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
@@ -28,6 +36,7 @@
   "build": {
     "appId": "org.bibaviz.app",
     "productName": "Bib-a-Viz",
+    "publish": null,
     "files": [
       "app/**/*",
       "desktop/**/*",
