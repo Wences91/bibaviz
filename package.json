@@ -1,0 +1,54 @@
+{
+  "name": "bibaviz",
+  "productName": "Bib-a-Viz",
+  "version": "0.1.0-beta.1",
+  "description": "Guided, visual bibliometric analysis: combine data from Web of Science, Scopus and OpenAlex and build clear figures.",
+  "author": "Wenceslao Arroyo-Machado",
+  "license": "MIT",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "web": "python3 scripts/dev-server.py 8791",
+    "vendor": "node scripts/vendor.mjs",
+    "test": "node --test tests/",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "d3": "^7.9.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "htm": "^3.1.1",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
+    "world-countries": "^5.1.0"
+  },
+  "build": {
+    "appId": "org.bibaviz.app",
+    "productName": "Bib-a-Viz",
+    "files": [
+      "app/**/*",
+      "desktop/**/*",
+      "!desktop/selftest.js",
+      "package.json",
+      "LICENSE"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "mac": {
+      "category": "public.app-category.education",
+      "target": ["dmg", "zip"]
+    },
+    "win": {
+      "target": ["nsis", "portable"]
+    },
+    "linux": {
+      "target": ["AppImage"],
+      "category": "Science"
+    }
+  }
+}

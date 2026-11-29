@@ -1,0 +1,54 @@
+// Development check of the desktop shell, run only when BIBAVIZ_SELFTEST is set:
+//
+//   BIBAVIZ_SELFTEST='{"dir":"/tmp/x","files":["samples/wos.txt"],"shot":"/tmp/x/shot.png"}' electron .
+//
+// It creates a project in `dir` through the real bridge (app:// protocol, preload, file
+// system), imports the files, adds one visualisation, saves, exports the figure from the
+// interface (its method note must land next to it), captures the window and quits.
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const { app, ipcMain } = require('electron');
+
+module.exports = function selftest(getWindow, grant) {
+  const cfg = JSON.parse(process.env.BIBAVIZ_SELFTEST);
+  ipcMain.removeHandler('pick-files');
+  ipcMain.handle('pick-files', async () => Promise.all(cfg.files.map(async (p) => ({ name: path.basename(p), path: p, bytes: new Uint8Array(await fs.readFile(p)) }))));
+  const page = `(async () => {
+    const sess = await import('./js/ui/session.js'); const P = await import('./js/data/parsers.js'); const W = await import('./js/data/workspace.js');
+    const U = await import('./js/core/util.js'); const cat = await import('./js/viz/catalog.js'); const { state, setState } = window.__bibaviz;
+    await sess.createProject('Selftest', ${JSON.stringify(cfg.dir.split(path.sep).join('/'))});
+    const ws = state.ws; const picked = await window.bibavizDesktop.pickFiles({});
+    const files = picked.map((f) => { const text = U.decodeBytes(f.bytes); return { name: f.name, ...P.parseFile(f.name, text), raw: text }; });
+    const stats = W.importBatch(ws, files, {});
+    const v = cat.newView(${JSON.stringify(cfg.view || 'timeBars')}, cat.profile(ws.records, ws.geo)); ${cfg.patch || ''}
+    ws.views.push(v); ws.dirty.views.add(v.id); setState({ tab: v.id });
+    const G = await import('./js/data/gender.js'); const g = await G.inferGender(ws); W.setGender(ws, g.map, { tau: 0.9, useCountry: true, fallback: 'none' });
+    const t0 = performance.now(); await sess.saveNow(); const saveMs = Math.round(performance.now() - t0);
+    // read the project back from disk and compare
+    const io = await import('./js/data/projectio.js'); const t1 = performance.now(); const back = await io.loadProject(ws.dir); const loadMs = Math.round(performance.now() - t1);
+    const same = back.records.length === ws.records.length && JSON.stringify(back.records[0]) === JSON.stringify(ws.records[0]) && JSON.stringify(back.records[back.records.length - 1]) === JSON.stringify(ws.records[ws.records.length - 1]);
+    // export through the interface, as a person would: Export → SVG
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms)); const plat = await import('./js/core/platform.js');
+    const press = (sel, re) => { const b = [...document.querySelectorAll(sel)].find((x) => re.test(x.textContent.trim())); if (!b) throw new Error('button not found ' + re); b.click(); };
+    await pause(700); press('.b-bar button', /^(Exportar|Export)$/); await pause(250); press('.menu button', /^SVG/); await pause(900);
+    const exported = (await plat.fs.list(plat.joinPath(ws.dir, 'exports'))).sort();
+    if (!exported.some((n) => /\.svg$/.test(n)) || !exported.some((n) => /-(metodo|method)\.md$/.test(n))) throw new Error('figure or method note missing in exports: ' + exported.join(', '));
+    return { exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
+  })()`;
+  app.whenReady().then(async () => {
+    await fs.mkdir(cfg.dir, { recursive: true }); await grant(cfg.dir);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (let i = 0; i < 100 && !getWindow(); i++) await wait(100);
+    const win = getWindow();
+    win.webContents.once('did-finish-load', async () => {
+      try {
+        await wait(800);
+        const result = await win.webContents.executeJavaScript(page, true);
+        await wait(1800);
+        if (cfg.shot) await fs.writeFile(cfg.shot, (await win.webContents.capturePage()).toPNG());
+        console.log('SELFTEST_OK ' + JSON.stringify(result));
+      } catch (e) { console.log('SELFTEST_FAIL ' + (e && e.stack || e)); }
+      app.quit();
+    });
+  });
+};

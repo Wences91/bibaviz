@@ -1,0 +1,187 @@
+// Enrichment with free, open resources: OpenAlex (topics, normalised impact, missing
+// fields), geocoding of institutions (OpenAlex/ROR, optionally OpenStreetMap) and gender
+// inferred from given names (WGND 2.0, bundled; optionally genderize.io).
+import { html, useState, useRef, useMemo } from '../core/ui.js';
+import { state, toast } from '../core/store.js';
+import { L } from '../core/i18n.js';
+import { Icon } from '../core/icons.js';
+import { fmt } from '../core/util.js';
+import { worksByDoi, getApiKey, setApiKey } from '../data/openalex-api.js';
+import { openalexWork } from '../data/parsers.js';
+import { enrichFromOpenAlex, setGeo, setGender, setAuthorGender, clearGender } from '../data/workspace.js';
+import { inferGender, GENDER, SOURCES } from '../data/gender.js';
+import { prefs } from '../core/platform.js';
+import { genderColor } from '../viz/theme.js';
+import { geocodeInstitutions } from '../data/geocode.js';
+import { buildEntities } from '../data/entities.js';
+import { Note, Empty, Switch, Opt, Seg } from './components.js';
+import { PaneHead } from './datapanels.js';
+import { afterDataChange } from './importflow.js';
+
+function Progress({ busy, onStop, label }) {
+  return html`<div style="margin-top:12px"><div class="row small muted" style="margin-bottom:6px"><div class="spinner"></div>${label} ${fmt(busy.done)} / ${fmt(busy.total)}<div class="grow"></div>${onStop && html`<a onClick=${onStop}>${L('Detener', 'Stop')}</a>`}</div>
+    <div class="progress"><i style=${`width:${busy.total ? (busy.done / busy.total) * 100 : 0}%`}></i></div></div>`;
+}
+
+function OpenAlexCard({ ws }) {
+  const [what, setWhat] = useState({ topics: true, impact: true, gaps: true, refs: false });
+  const [key, setKey] = useState(getApiKey()); const [busy, setBusy] = useState(null); const [error, setError] = useState(''); const stop = useRef(false);
+  const withDoi = ws.records.filter((r) => r.doi); const pending = withDoi.filter((r) => !r.topic && r.fwci == null);
+  const run = async (all) => {
+    const target = all ? withDoi : pending; if (!target.length) return;
+    setError(''); stop.current = false; setApiKey(key); setBusy({ done: 0, total: target.length });
+    try {
+      const works = await worksByDoi(target.map((r) => r.doi), { onProgress: (done, total) => setBusy({ done, total }), isCancelled: () => stop.current });
+      const found = new Map([...works.entries()].map(([doi, w]) => [doi, openalexWork(w)]));
+      const n = enrichFromOpenAlex(ws, found, what);
+      afterDataChange(ws); toast(L(`${fmt(n)} registros enriquecidos (${fmt(target.length - found.size)} DOI no encontrados en OpenAlex)`, `${fmt(n)} records enriched (${fmt(target.length - found.size)} DOIs not found in OpenAlex)`));
+    } catch (e) { setError(String(e.message || e)); }
+    setBusy(null);
+  };
+  const toggle = (k) => html`<${Switch} on=${what[k]} onChange=${(v) => setWhat({ ...what, [k]: v })} />`;
+  return html`<div class="card pad">
+    <div class="row"><${Icon} name="layers" size=${20} style="color:var(--teal-ink)" /><h3 class="grow">${L('Completar con OpenAlex', 'Complete with OpenAlex')}</h3><span class="badge">${fmt(withDoi.length)} ${L('con DOI', 'with DOI')}</span></div>
+    <p class="small muted" style="margin:6px 0 14px">${L('Busca cada DOI en OpenAlex y añade datos que tu base original no ofrece. Útil sobre todo para registros de WoS o Scopus, que así ganan una clasificación temática común y un impacto normalizado.', 'Looks each DOI up in OpenAlex and adds data your original database lacks. Most useful for WoS or Scopus records, which gain a common subject classification and normalised impact.')}</p>
+    <div class="col" style="gap:10px">
+      <${Opt} label=${L('Clasificación temática (topic, subcampo, campo, dominio)', 'Subject classification (topic, subfield, field, domain)')}>${toggle('topics')}<//>
+      <${Opt} label=${L('Impacto normalizado (FWCI, percentil) y citas OpenAlex', 'Normalised impact (FWCI, percentile) and OpenAlex citations')}>${toggle('impact')}<//>
+      <${Opt} label=${L('Rellenar campos vacíos (resumen, países, instituciones, acceso abierto…)', 'Fill empty fields (abstract, countries, institutions, open access…)')}>${toggle('gaps')}<//>
+      <${Opt} label=${L('Referencias citadas (para redes de citación)', 'Cited references (for citation networks)')}>${toggle('refs')}<//>
+    </div>
+    <div class="sp-16"></div>
+    <label class="field"><span>${L('Clave de API de OpenAlex (opcional)', 'OpenAlex API key (optional)')}</span>
+      <input class="input sm" value=${key} placeholder=${L('Sin clave, límite diario reducido', 'Without a key, small daily limit')} onInput=${(e) => setKey(e.target.value)} /></label>
+    ${error && html`<div class="sp-8"></div><${Note} kind="danger">${error}<//>`}
+    ${busy ? html`<${Progress} busy=${busy} label=${L('Consultando', 'Querying')} onStop=${() => { stop.current = true; }} />`
+      : html`<div class="row" style="margin-top:14px"><div class="grow"></div>
+        ${pending.length < withDoi.length && html`<button class="btn sm" onClick=${() => run(true)}>${L('Actualizar todos', 'Update all')}</button>`}
+        <button class="btn primary" disabled=${!pending.length} onClick=${() => run(false)}>${L('Enriquecer', 'Enrich')} ${fmt(pending.length)} ${L('registros', 'records')}</button></div>`}
+    <div class="tiny faint" style="margin-top:10px">${L('Solo se envían los DOI. Ten presente que OpenAlex asigna temas y afiliaciones de forma automática, así que revisa lo que resulte extraño.', 'Only DOIs are sent. Bear in mind that OpenAlex assigns topics and affiliations automatically, so check anything that looks odd.')}</div>
+  </div>`;
+}
+
+function GeoCard({ ws }) {
+  const insts = useMemo(() => buildEntities(ws.records, 'institutions').map((e) => e.key), [ws.dataVersion]);
+  const geo = ws.geo || {}; const located = insts.filter((n) => geo[n]); const pending = insts.filter((n) => !geo[n]);
+  const [osm, setOsm] = useState(false); const [busy, setBusy] = useState(null); const [stage, setStage] = useState(''); const stop = useRef(false);
+  const run = async () => {
+    stop.current = false; setBusy({ done: 0, total: pending.length });
+    try {
+      const out = await geocodeInstitutions(ws, pending, { useOsm: osm, onProgress: (done, total, st) => { setBusy({ done, total }); setStage(st); }, isCancelled: () => stop.current });
+      setGeo(ws, out); afterDataChange(ws);
+      toast(L(`${fmt(Object.keys(out).length)} instituciones ubicadas de ${fmt(pending.length)}`, `${fmt(Object.keys(out).length)} of ${fmt(pending.length)} institutions located`));
+    } catch (e) { toast(String(e.message || e), 'err'); }
+    setBusy(null);
+  };
+  const bySrc = (s) => located.filter((n) => geo[n].src === s).length;
+  return html`<div class="card pad">
+    <div class="row"><${Icon} name="pin" size=${20} style="color:var(--coral-ink)" /><h3 class="grow">${L('Geolocalizar instituciones', 'Geocode institutions')}</h3><span class="badge">${fmt(located.length)} / ${fmt(insts.length)}</span></div>
+    <p class="small muted" style="margin:6px 0 14px">${L('Obtiene las coordenadas de cada institución para situarla en el mapa («Instituciones en el mapa»). Primero se consulta OpenAlex y el registro ROR de organizaciones de investigación; lo que no aparezca puede buscarse en OpenStreetMap.', 'Gets the coordinates of each institution to place it on the map ("Institutions on the map"). OpenAlex and the ROR registry of research organisations are queried first; whatever is missing can be searched in OpenStreetMap.')}</p>
+    <${Opt} label=${L('Buscar el resto en OpenStreetMap (más lento y menos preciso)', 'Search the rest in OpenStreetMap (slower, less precise)')}><${Switch} on=${osm} onChange=${setOsm} /><//>
+    ${located.length > 0 && html`<div class="small muted" style="margin-top:10px">${L('Ubicadas con', 'Located with')} OpenAlex ${fmt(bySrc('openalex'))} · ROR ${fmt(bySrc('ror'))} · OpenStreetMap ${fmt(bySrc('osm'))}</div>`}
+    ${busy ? html`<${Progress} busy=${busy} label=${{ openalex: 'OpenAlex', ror: 'ROR', osm: 'OpenStreetMap' }[stage] || L('Consultando', 'Querying')} onStop=${() => { stop.current = true; }} />`
+      : html`<div class="row" style="margin-top:14px"><div class="grow"></div><button class="btn primary" disabled=${!pending.length} onClick=${run}>${L('Geolocalizar', 'Geocode')} ${fmt(pending.length)} ${L('instituciones', 'institutions')}</button></div>`}
+    <div class="tiny faint" style="margin-top:10px">${L('Unifica antes las variantes de nombre en Limpieza, porque cada variante se consulta por separado. Solo se envían los nombres de las instituciones.', 'Unify name variants under Cleaning first, because each variant is queried separately. Only institution names are sent.')}</div>
+  </div>`;
+}
+
+/* ---------- inferred gender ---------- */
+function ShareBar({ title, c }) {
+  const total = c.F + c.M + c.U || 1; const known = c.F + c.M; const pc = (n, t = total) => (t ? Math.round((n / t) * 100) : 0);
+  return html`<div style="margin-top:12px">
+    <div class="row small" style="margin-bottom:5px"><b>${title}</b><span class="grow"></span><span class="muted num">${fmt(total)}</span></div>
+    <div style="display:flex;height:12px;gap:2px">${['F', 'M', 'U'].map((k) => c[k] > 0 && html`<i key=${k} title=${GENDER[k][state.lang]} style=${`flex:${c[k]} 0 0;min-width:2px;background:${genderColor(k)}`}></i>`)}</div>
+    <div class="row wrap small" style="gap:4px 16px;margin-top:6px">${['F', 'M', 'U'].map((k) => html`<span key=${k} class="row" style="gap:6px"><i style=${`width:9px;height:9px;background:${genderColor(k)}`}></i>${GENDER[k][state.lang]} <b class="num">${pc(c[k])} %</b> <span class="muted num">${fmt(c[k])}</span></span>`)}</div>
+    ${known > 0 && html`<div class="tiny faint" style="margin-top:4px">${L('Entre los determinados,', 'Among the determined,')} ${pc(c.F, known)} % ${L('mujeres', 'women')} · ${pc(c.M, known)} % ${L('hombres', 'men')}</div>`}
+  </div>`;
+}
+function GenderReview({ ws, list }) {
+  const [q, setQ] = useState(''); const [show, setShow] = useState('U'); const lang = state.lang;
+  const needle = q.trim().toLowerCase();
+  const rows = list.filter(([a]) => (show === 'all' || (ws.gender[a]?.g || 'U') === show) && (!needle || a.toLowerCase().includes(needle)));
+  const pick = (a, g) => { setAuthorGender(ws, a, g); afterDataChange(ws); };
+  return html`<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
+    <div class="row wrap" style="gap:8px"><${Seg} value=${show} onChange=${setShow} options=${[['U', GENDER.U[lang]], ['F', GENDER.F[lang]], ['M', GENDER.M[lang]], ['all', L('Todos', 'All')]]} />
+      <input class="input sm grow" style="min-width:160px" value=${q} placeholder=${L('Buscar un autor…', 'Search an author…')} onInput=${(e) => setQ(e.target.value)} /></div>
+    <div class="tiny faint" style="margin:8px 0">${L('Corrige solo lo que sepas con certeza (por ejemplo, por la web institucional de la persona). Lo asignado a mano se conserva al volver a inferir.', 'Correct only what you know for certain (for instance, from the person\'s institutional page). Values set by hand are kept when inferring again.')}</div>
+    <div style="max-height:340px;overflow:auto;border:1px solid var(--line)"><table class="tbl" style="width:100%"><tbody>
+      ${rows.slice(0, 150).map(([a, n]) => { const v = ws.gender[a]; const g = v?.g || 'U'; return html`<tr key=${a}>
+        <td><span class="row" style="gap:8px"><i style=${`width:9px;height:9px;flex:none;background:${genderColor(g)}`}></i><span class="ellipsis">${a}</span></span></td>
+        <td class="num muted" style="width:54px;text-align:right" title=${L('Documentos', 'Documents')}>${fmt(n)}</td>
+        <td class="small muted" style="width:190px">${v ? SOURCES[v.s]?.[lang] : L('Sin inferir todavía', 'Not inferred yet')}${v && v.g !== 'U' && v.s !== 'm' ? ` · ${Math.round(v.p * 100)} %` : ''}</td>
+        <td style="width:210px;text-align:right"><${Seg} value=${g} onChange=${(x) => pick(a, x)} options=${[['F', GENDER.F.one[lang]], ['M', GENDER.M.one[lang]], ['U', '?']]} /></td></tr>`; })}
+      ${!rows.length && html`<tr><td class="muted small" style="padding:14px">${L('Ningún autor en este grupo.', 'No authors in this group.')}</td></tr>`}
+    </tbody></table></div>
+    ${rows.length > 150 && html`<div class="tiny faint" style="margin-top:6px">${L(`Se muestran 150 de ${fmt(rows.length)}, ordenados por documentos. Usa el buscador para llegar al resto.`, `Showing 150 of ${fmt(rows.length)}, sorted by documents. Use the search box to reach the rest.`)}</div>`}
+  </div>`;
+}
+function GenderCard({ ws }) {
+  const info = ws.genderInfo; const has = !!ws.gender && Object.keys(ws.gender).length > 0; const lang = state.lang;
+  const [tau, setTau] = useState(info?.tau || 0.9); const [useCountry, setUseCountry] = useState(info?.useCountry !== false);
+  const [fb, setFb] = useState(info?.fallback === 'genderize'); const [key, setKey] = useState(prefs.get('genderizeKey', '') || '');
+  const [busy, setBusy] = useState(null); const [error, setError] = useState(''); const [review, setReview] = useState(false);
+  // every author with the number of documents signed; statistics over the current records
+  const list = useMemo(() => { const m = new Map(); for (const r of ws.records) for (const a of r.authors) m.set(a, (m.get(a) || 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])); }, [ws.dataVersion]);
+  const st = useMemo(() => {
+    const authors = { F: 0, M: 0, U: 0 }; const ships = { F: 0, M: 0, U: 0 }; const by = {}; let fresh = 0;
+    for (const [a, n] of list) { const v = ws.gender?.[a]; const g = v?.g || 'U'; authors[g]++; ships[g] += n; if (v) by[v.s] = (by[v.s] || 0) + 1; else fresh++; }
+    return { authors, ships, by, fresh };
+  }, [list, ws.dataVersion]);
+  const run = async () => {
+    setError(''); setBusy({ stage: 'wgnd', done: 0, total: 1 });
+    try {
+      const fallback = fb ? 'genderize' : 'none'; if (fb) prefs.set('genderizeKey', key.trim());
+      const res = await inferGender(ws, { tau, useCountry, fallback, apiKey: key.trim(), onProgress: (stage, done, total) => setBusy({ stage, done, total }) });
+      const s = setGender(ws, res.map, { tau, useCountry, fallback, asked: res.asked });
+      afterDataChange(ws);
+      if (res.error) setError(L('genderize.io no completó la consulta y se conserva lo resuelto con el diccionario. ', 'genderize.io did not complete the query and what the dictionary resolved is kept. ') + res.error);
+      toast(L(`Género inferido para ${fmt(s.authors.F + s.authors.M)} de ${fmt(s.total)} autores`, `Gender inferred for ${fmt(s.authors.F + s.authors.M)} of ${fmt(s.total)} authors`));
+    } catch (e) { setError(String(e.message || e)); }
+    setBusy(null);
+  };
+  const clear = () => { clearGender(ws); afterDataChange(ws); setReview(false); };
+  const srcLine = Object.entries(SOURCES).filter(([k]) => st.by[k]).map(([k, l]) => `${l[lang]} ${fmt(st.by[k])}`).join(' · ');
+  return html`<div class="card pad" style="grid-column:1 / -1">
+    <div class="row"><${Icon} name="user" size=${20} /><h3 class="grow">${L('Inferir el género de los autores', 'Infer the gender of authors')}</h3>
+      <span class="badge">${has ? `${fmt(st.authors.F + st.authors.M)} / ${fmt(list.length)}` : `${fmt(list.length)} ${L('autores', 'authors')}`}</span></div>
+    <div class="grid c2" style="gap:28px;margin-top:8px;align-items:start">
+      <div>
+        <p class="small muted" style="margin:0 0 12px">${L('Estima, a partir del nombre de pila, si cada firma corresponde con mayor probabilidad a una mujer o a un hombre, para poder analizar el conjunto con perspectiva de género (porcentaje de autorías de mujeres, primera y última firma, composición de los equipos). Usa el World Gender-Name Dictionary 2.0 de la OMPI (4,1 millones de nombres de 195 países y territorios), que va incluido en Bib-a-Viz, así que no se envía nada a internet.', 'Estimates, from the given name, whether each signature more likely belongs to a woman or a man, so the dataset can be analysed with a gender perspective (share of authorships by women, first and last author, team composition). It uses WIPO\'s World Gender-Name Dictionary 2.0 (4.1 million names from 195 countries and territories), which ships with Bib-a-Viz, so nothing is sent online.')}</p>
+        <${Note} kind="warn"><b>${L('Qué es y qué no es.', 'What it is and what it is not.')}</b> ${L('Es una estimación estadística y binaria, no la identidad de género de nadie. No reconoce a las personas no binarias, acierta menos con los nombres de algunos orígenes y no puede decir nada de quien firma solo con iniciales. Úsala para describir conjuntos, nunca para etiquetar a personas concretas, e informa siempre de la parte que queda sin determinar.', 'It is a statistical, binary estimate, not anyone\'s gender identity. It does not recognise non-binary people, it is less accurate for names of some origins, and it cannot say anything about authors who sign with initials only. Use it to describe sets, never to label individuals, and always report the share left undetermined.')}<//>
+        <div class="col" style="gap:10px;margin-top:14px">
+          <${Opt} label=${L('Confianza mínima', 'Minimum confidence')} tip=${L('Solo se asigna un género cuando el diccionario lo respalda con al menos este peso; por debajo, el autor queda «sin determinar». 0,90 es el umbral que emplea el Leiden Ranking.', 'A gender is only assigned when the dictionary supports it with at least this weight; below it, the author stays "undetermined". 0.90 is the threshold used by the Leiden Ranking.')}><${Seg} value=${tau} onChange=${setTau} options=${[[0.8, '0,80'], [0.9, '0,90'], [0.95, '0,95']].map(([v, l]) => [v, lang === 'es' ? l : l.replace(',', '.')])} /><//>
+          <${Opt} label=${L('Tener en cuenta el país del autor', 'Take the author\'s country into account')} tip=${L('El mismo nombre puede ser de mujer en un país y de hombre en otro (Andrea, en España y en Italia). Se usa el país más frecuente en las afiliaciones de cada autor.', 'The same name can be a woman\'s in one country and a man\'s in another (Andrea, in Spain and in Italy). The most frequent country in each author\'s affiliations is used.')}><${Switch} on=${useCountry} onChange=${setUseCountry} /><//>
+          <${Opt} label=${L('Consultar en genderize.io los nombres no resueltos', 'Ask genderize.io about unresolved names')} tip=${L('Servicio externo de Demografix. Opcional.', 'External service by Demografix. Optional.')}><${Switch} on=${fb} onChange=${setFb} /><//>
+        </div>
+        ${fb && html`<div class="sp-8"></div><label class="field"><span>${L('Clave de API de genderize.io (opcional)', 'genderize.io API key (optional)')}</span>
+          <input class="input sm" value=${key} placeholder=${L('Sin clave, cupo gratuito muy limitado', 'Without a key, very small free quota')} onInput=${(e) => setKey(e.target.value)} /></label>
+          <div class="tiny faint" style="margin-top:6px">${L('Se envían a genderize.io únicamente los nombres de pila sin resolver y el código de país, sin apellidos ni documentos. La clave se guarda solo en este ordenador.', 'Only the unresolved given names and the country code are sent to genderize.io, with no surnames and no documents. The key is stored on this computer only.')}</div>`}
+      </div>
+      <div>
+        ${has ? html`<${ShareBar} title=${L('Autores (cada persona cuenta una vez)', 'Authors (each person counts once)')} c=${st.authors} />
+            <${ShareBar} title=${L('Autorías (cada firma en cada documento)', 'Authorships (each signature on each document)')} c=${st.ships} />
+            <div class="small muted" style="margin-top:12px">${srcLine}</div>
+            ${st.fresh > 0 && html`<div class="sp-8"></div><${Note} kind="warn">${L(`${fmt(st.fresh)} autores se han añadido o renombrado después de la última inferencia y cuentan como «sin determinar». Vuelve a inferir para incluirlos.`, `${fmt(st.fresh)} authors were added or renamed after the last inference and count as "undetermined". Infer again to include them.`)}<//>`}`
+          : html`<div class="small muted" style="border:1px dashed var(--line-strong);padding:18px">${L('Aún no se ha inferido el género. Cuando lo hagas, aquí verás cuántos autores y autorías quedan en cada grupo, y se activarán los indicadores, desgloses y gráficos de género en todas las visualizaciones.', 'Gender has not been inferred yet. Once you do, this will show how many authors and authorships fall in each group, and the gender indicators, breakdowns and charts will become available in every visualisation.')}</div>`}
+        ${error && html`<div class="sp-8"></div><${Note} kind="danger">${error}<//>`}
+        ${busy ? html`<${Progress} busy=${busy} label=${busy.stage === 'genderize' ? 'genderize.io' : L('Leyendo el diccionario', 'Reading the dictionary')} onStop=${null} />`
+          : html`<div class="row" style="margin-top:16px;gap:8px">
+            ${has && html`<button class="btn sm ghost" onClick=${clear}>${L('Quitar', 'Remove')}</button>`}
+            <div class="grow"></div>
+            ${has && html`<button class="btn sm" onClick=${() => setReview(!review)}>${review ? L('Ocultar la revisión', 'Hide review') : L('Revisar y corregir', 'Review and correct')}</button>`}
+            <button class="btn primary" disabled=${!list.length} onClick=${run}>${has ? L('Volver a inferir', 'Infer again') : L('Inferir el género', 'Infer gender')}</button></div>`}
+      </div>
+    </div>
+    ${has && review && html`<${GenderReview} ws=${ws} list=${list} />`}
+    <div class="tiny faint" style="margin-top:12px">${L('El método busca el nombre con su país, después el nombre solo, y aplica un umbral de confianza, en la línea del que emplean la OMPI y el CWTS Leiden Ranking. Fuentes y referencias en «Acerca de». Unifica antes las variantes de nombre en Limpieza, porque «García, M.» no se puede inferir y «García, María», sí.', 'The method looks the name up with its country, then the name alone, and applies a confidence threshold, in line with the one used by WIPO and the CWTS Leiden Ranking. Sources and references under "About". Unify name variants under Cleaning first, because "García, M." cannot be inferred and "García, María" can.')}</div>
+  </div>`;
+}
+
+export { GenderCard };
+export function EnrichPanel({ ws }) {
+  if (!ws.records.length) return html`<div class="pane"><${Empty} icon="globe" title=${L('Nada que enriquecer todavía', 'Nothing to enrich yet')} text=${L('Importa datos desde «Fuentes».', 'Import data from "Sources".')} /></div>`;
+  return html`<div class="pane">
+    <${PaneHead} title=${L('Enriquecer', 'Enrich')} text=${L('Añade a tus registros datos de fuentes abiertas y gratuitas. Es opcional y es el único momento en que Bib-a-Viz se conecta a internet (la inferencia de género con el diccionario incluido ni siquiera lo necesita).', 'Add data from free, open sources to your records. It is optional, and the only moment Bib-a-Viz goes online (gender inference with the bundled dictionary does not even need that).')} />
+    <div class="grid c2" style="align-items:start"><${OpenAlexCard} ws=${ws} /><${GeoCard} ws=${ws} /><${GenderCard} ws=${ws} /></div>
+  </div>`;
+}

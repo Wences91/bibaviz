@@ -1,0 +1,9 @@
+# El mismo final de línea (LF) en macOS, Windows y Linux, para que Git no marque como cambiado
+# un archivo solo por haberse abierto en otro sistema y para que los scripts de shell funcionen.
+* text=auto eol=lf
+
+*.png   binary
+*.ico   binary
+*.icns  binary
+*.woff2 binary
+*.dat   -text
