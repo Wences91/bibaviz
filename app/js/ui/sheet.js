@@ -5,7 +5,7 @@ import { L, tx } from '../core/i18n.js';
 import { Icon } from '../core/icons.js';
 import { fmt, key, toCsv } from '../core/util.js';
 import { saveFile } from '../core/platform.js';
-import { FIELDS, FIELD, FIELD_GROUPS, DEFAULT_COLUMNS, DOC_TYPES, OA, DBS } from '../data/schema.js';
+import { FIELDS, FIELD, FIELD_GROUPS, DEFAULT_COLUMNS, DOC_TYPES, OA, DBS, SOURCE_TYPES } from '../data/schema.js';
 import { editCell, formatCell, undoLast, touchMeta, recordById } from '../data/workspace.js';
 import { hasValue } from '../data/issues.js';
 import { countryName } from '../data/countries.js';
@@ -21,6 +21,7 @@ function cellText(r, f, lang) {
   const v = r[f];
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
   if (f === 'type') return DOC_TYPES[v]?.[lang] || v;
+  if (f === 'sourceType') return SOURCE_TYPES[v]?.[lang] || v;
   if (f === 'oa') return OA[v]?.[lang] || v;
   return Array.isArray(v) ? v.join('; ') : String(v);
 }

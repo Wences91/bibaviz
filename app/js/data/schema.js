@@ -12,7 +12,7 @@ export const DBS = {
 export const DB_ORDER = ['wos', 'scopus', 'openalex', 'ris', 'bibtex', 'csv'];
 
 /** Fields whose value is taken from the priority database when sources disagree. */
-export const PRIORITY_FIELDS = ['title', 'year', 'date', 'source', 'type', 'lang', 'authors', 'affiliations', 'institutions', 'countries', 'kwAuthor', 'abstract', 'oa', 'publisher', 'volume', 'issue', 'pages'];
+export const PRIORITY_FIELDS = ['title', 'year', 'date', 'source', 'sourceType', 'type', 'lang', 'authors', 'affiliations', 'institutions', 'countries', 'kwAuthor', 'abstract', 'oa', 'publisher', 'volume', 'issue', 'pages'];
 /** Fields where every database contributes (union of values). */
 export const UNION_FIELDS = ['kwIndex', 'funders', 'issn', 'categories', 'areas'];
 
@@ -23,6 +23,7 @@ export const FIELDS = [
   { id: 'year', type: 'num', w: 62, group: 'core', label: { es: 'Año', en: 'Year' } },
   { id: 'source', type: 'text', w: 210, group: 'core', label: { es: 'Fuente', en: 'Source' } },
   { id: 'type', type: 'cat', w: 118, group: 'core', label: { es: 'Tipo', en: 'Type' } },
+  { id: 'sourceType', type: 'cat', w: 124, group: 'core', label: { es: 'Tipo de fuente', en: 'Source type' } },
   { id: 'db', type: 'list', w: 132, group: 'core', readonly: true, label: { es: 'Bases de datos', en: 'Databases' } },
   { id: 'doi', type: 'text', w: 180, group: 'core', label: { es: 'DOI', en: 'DOI' } },
   { id: 'citesWos', type: 'num', w: 84, group: 'impact', db: 'wos', label: { es: 'Citas WoS', en: 'WoS citations' } },
@@ -53,7 +54,7 @@ export const FIELDS = [
   { id: 'pages', type: 'text', w: 80, group: 'pub', label: { es: 'Páginas', en: 'Pages' } },
   { id: 'date', type: 'text', w: 96, group: 'pub', label: { es: 'Fecha', en: 'Date' } },
   { id: 'nRefs', type: 'num', w: 72, group: 'impact', readonly: true, label: { es: 'Referencias', en: 'References' } },
-  { id: 'citesIn', type: 'num', w: 120, group: 'impact', readonly: true, label: { es: 'Citas en el conjunto', en: 'Citations in the dataset' } },
+  { id: 'citesIn', type: 'num', w: 132, group: 'impact', readonly: true, label: { es: 'Citas desde el conjunto', en: 'Citations from the dataset' } },
   { id: 'selfIn', type: 'num', w: 84, group: 'impact', readonly: true, label: { es: 'Autocitas', en: 'Self-citations' } },
   { id: 'orcids', type: 'list', w: 180, group: 'ids', label: { es: 'ORCID', en: 'ORCID' } },
   { id: 'idWos', type: 'text', w: 160, group: 'ids', readonly: true, label: { es: 'ID WoS', en: 'WoS ID' } },
@@ -70,7 +71,7 @@ export const FIELD_GROUPS = {
   pub: { es: 'Publicación', en: 'Publication' },
   ids: { es: 'Identificadores', en: 'Identifiers' },
 };
-export const DEFAULT_COLUMNS = ['title', 'authors', 'year', 'source', 'type', 'db', 'doi', 'citesWos', 'citesScopus', 'citesOpenalex', 'institutions', 'countries', 'kwAuthor', 'oa'];
+export const DEFAULT_COLUMNS = ['title', 'authors', 'year', 'source', 'type', 'sourceType', 'db', 'doi', 'citesWos', 'citesScopus', 'citesOpenalex', 'institutions', 'countries', 'kwAuthor', 'oa'];
 
 /* ---------- document types ---------- */
 export const DOC_TYPES = {
@@ -109,6 +110,49 @@ export function normType(raw) {
   return 'other';
 }
 
+/* ---------- source types ---------- */
+// Where a record sits: a journal, the proceedings of a conference, a book, a repository… It is
+// the "source type" of OpenAlex and the publication type (PT) of Web of Science. A repository
+// holds preprints, datasets and deposited copies, which is where much of the noise of OpenAlex
+// comes from, whatever the document type says.
+export const SOURCE_TYPES = {
+  journal: { es: 'Revista', en: 'Journal' },
+  conference: { es: 'Congreso', en: 'Conference' },
+  book: { es: 'Libro', en: 'Book' },
+  bookSeries: { es: 'Serie de libros', en: 'Book series' },
+  repository: { es: 'Repositorio', en: 'Repository' },
+  ebook: { es: 'Plataforma de libros electrónicos', en: 'Ebook platform' },
+  other: { es: 'Otro', en: 'Other' },
+};
+export function normSourceType(raw) {
+  const s = String(raw || '').toLowerCase().trim();
+  if (!s) return '';
+  if (/repositor/.test(s)) return 'repository';
+  if (/conference|proceeding|congres/.test(s)) return 'conference';
+  if (/e-?book/.test(s)) return 'ebook';
+  if (/series/.test(s)) return 'bookSeries';
+  if (/book|libro/.test(s)) return 'book';
+  if (/journal|revista/.test(s)) return 'journal';
+  return 'other';
+}
+/** Names of sources that are deposits of preprints, data or copies rather than a journal or a publisher. */
+export const DEPOSIT_SOURCE = /zenodo|figshare|arxiv|ssrn|rxiv\b|\bosf\b|open science framework|research ?square|preprints?\b|dryad|dataverse|mendeley data|authorea|qeios|\bhal\b|repec|europe pmc|pubmed central|digital\.?csic|repositor|dspace|e-?prints?\b|researchgate|academia\.edu|github|datacite/i;
+/** The source type when the database does not give it, told from the name of the source and the document type. */
+export function guessSourceType(r) {
+  if (DEPOSIT_SOURCE.test(r.source || '')) return 'repository';
+  if (r.type === 'dataset' || r.type === 'preprint') return 'repository';
+  if (r.type === 'proceedings' || r.type === 'abstract') return 'conference';
+  if (r.type === 'book' || r.type === 'chapter') return 'book';
+  if (!r.source) return '';
+  return ['article', 'review', 'editorial', 'letter', 'note', 'correction', 'datapaper'].includes(r.type) ? 'journal' : '';
+}
+/** Gives a record its source type when it has none. The guess is marked (x.stGuess) so that a database can replace it later. */
+export function fillSourceType(r) {
+  if (r.sourceType) return r;
+  const g = guessSourceType(r); if (g) { r.sourceType = g; r.x = { ...(r.x || {}), stGuess: true }; }
+  return r;
+}
+
 /* ---------- open access ---------- */
 export const OA = {
   gold: { es: 'Dorada', en: 'Gold', color: '#e0a82e' },
@@ -137,7 +181,7 @@ export function normLang(raw) {
 
 export function emptyRecord() {
   return {
-    id: '', db: [], doi: '', title: '', year: null, date: '', source: '', type: '', lang: '',
+    id: '', db: [], doi: '', title: '', year: null, date: '', source: '', sourceType: '', type: '', lang: '',
     authors: [], orcids: [], affiliations: [], institutions: [], countries: [],
     kwAuthor: [], kwIndex: [], categories: [], areas: [], topic: '', subfield: '', field: '', domain: '',
     abstract: '', citesWos: null, citesScopus: null, citesOpenalex: null, fwci: null, pctile: null,

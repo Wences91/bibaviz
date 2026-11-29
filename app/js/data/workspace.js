@@ -3,7 +3,7 @@
 // work on a workspace; only projects are stored in a folder.
 import { uid, clean, toNum, key } from '../core/util.js';
 import { mergeRecords, reprioritize, mergeCluster } from './merge.js';
-import { DB_ORDER, FIELD, normDoi, normType } from './schema.js';
+import { DB_ORDER, FIELD, normDoi, normType, normSourceType } from './schema.js';
 import { countryCode } from './countries.js';
 import { annotateGender, genderStats } from './gender.js';
 
@@ -83,6 +83,7 @@ export function parseCell(field, text) {
   }
   if (field === 'doi') return normDoi(s) || s.toLowerCase();
   if (field === 'type') return normType(s) || s;
+  if (field === 'sourceType') return normSourceType(s) || s;
   return s;
 }
 export function formatCell(field, value) {
@@ -258,6 +259,7 @@ export function enrichFromOpenAlex(ws, found, what) {
     if (what.gaps) {
       for (const f of ['abstract', 'institutions', 'countries', 'oa', 'lang', 'year', 'source', 'type', 'funders', 'kwIndex']) if (isBlank(r[f]) && !isBlank(o[f])) { r[f] = o[f]; if (r.prov) r.prov[f] = 'openalex'; }
     }
+    if (what.gaps && o.sourceType && !o.x?.stGuess && (isBlank(r.sourceType) || r.x?.stGuess)) { r.sourceType = o.sourceType; if (r.prov) r.prov.sourceType = 'openalex'; if (r.x?.stGuess) { r.x = { ...r.x }; delete r.x.stGuess; } }
     if (what.refs && o.refs?.openalex?.length && !r.refs?.openalex?.length) { r.refs = { ...(r.refs || {}), openalex: o.refs.openalex }; if (r.nRefs == null) r.nRefs = o.nRefs; }
     if (!r.idOpenalex) r.idOpenalex = o.idOpenalex;
     r.x = { ...(r.x || {}), enriched: 'openalex' };

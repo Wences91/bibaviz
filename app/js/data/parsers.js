@@ -1,7 +1,7 @@
 // Readers for the export formats of Web of Science, Scopus and OpenAlex, plus RIS,
 // BibTeX and generic CSV. Every reader returns records in the unified schema.
 import { clean, smartCase, toNum, toYear, uniq, fold } from '../core/util.js';
-import { emptyRecord, normType, normOa, normLang, normDoi } from './schema.js';
+import { emptyRecord, normType, normOa, normLang, normDoi, normSourceType, fillSourceType } from './schema.js';
 import { countryCode } from './countries.js';
 
 /* ---------- delimited text ---------- */
@@ -104,6 +104,7 @@ function wosRecord(t) {
   r.authors = split(t.AF || t.AU).map((a) => a.replace(/\s+/g, ' '));
   r.source = smartCase(t.SO || t.SE || t.BS);
   r.type = normType(t.DT) || (t.PT === 'B' ? 'book' : t.PT === 'C' ? 'proceedings' : '');
+  r.sourceType = { J: 'journal', B: 'book', S: 'bookSeries', C: 'conference', P: 'other' }[clean(t.PT).toUpperCase()] || '';
   r.lang = normLang(t.LA);
   r.kwAuthor = split(t.DE);
   r.kwIndex = split(t.ID).map((k) => (k === k.toUpperCase() ? k.toLowerCase() : k));
@@ -216,6 +217,7 @@ function openalexCsvRecord(o) {
   r.citesOpenalex = toNum(o['Citation count'] ?? o.cited_by_count) ?? 0;
   r.source = clean(o.Source || o['primary_location.source.display_name']);
   r.type = normType(o.Type || o.type);
+  r.sourceType = normSourceType(o['Source type'] || o['primary_location.source.type']);
   r.x.typeRaw = clean(o.Type || o.type);
   r.lang = normLang(o.Language || o.language);
   r.kwIndex = pipe(o.Keyword || o['keywords.display_name']);
@@ -277,6 +279,7 @@ export function openalexWork(w) {
   r.issn = src?.issn || [];
   r.publisher = clean(src?.host_organization_name);
   r.type = normType(w.type);
+  r.sourceType = normSourceType(src?.type);
   r.x.typeRaw = w.type || '';
   r.lang = normLang(w.language);
   r.kwIndex = (w.keywords || []).map((k) => clean(k.display_name)).filter(Boolean);
@@ -460,6 +463,7 @@ export function parseFile(name, text) {
       wos: parseWos, scopus: parseScopus, 'openalex-csv': parseOpenalexCsv, 'openalex-json': parseOpenalexJson,
       json: parseOpenalexJson, ris: parseRis, bibtex: parseBibtex, csv: parseGenericCsv,
     }[format]?.(text) || [];
+    records.forEach(fillSourceType); // told from the record where the database does not say it
     return { format, db: FORMAT_DB[format] || null, records, error: records.length ? null : 'empty' };
   } catch (e) {
     return { format, db: FORMAT_DB[format] || null, records: [], error: String(e.message || e) };

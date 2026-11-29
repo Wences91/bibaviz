@@ -50,17 +50,21 @@ decide por ti.
 - **Problemas** como campos vacíos, año en curso incompleto, tipologías menores, citas de bases
   mezcladas, falta de referencias o variantes de nombres, con su efecto sobre cada análisis.
 - **Limpieza** de variantes de autores, instituciones, palabras clave y fuentes, de tipos
-  documentales, fuentes y periodo, y de posibles versiones del mismo trabajo. Por tipo, por
-  fuente y por periodo se puede tanto quedarse con lo marcado como eliminarlo, y cada tipo
-  enseña las fuentes donde más aparece, lo que ayuda a ver el ruido de los depósitos de datos y
-  de preprints de OpenAlex. Un filtro no borra nada. Aparta los registros, queda a la vista con
+  documentales, tipos de fuente y periodo, y de posibles versiones del mismo trabajo. Por tipo
+  documental, por tipo de fuente (revista, congreso, libro, repositorio…) y por periodo se puede
+  tanto quedarse con lo marcado como eliminarlo. Cada tipo documental enseña en qué tipos de
+  fuente está, lo que deja ver el ruido de OpenAlex, que trae como artículos muchas copias,
+  preprints y datos depositados en repositorios. El tipo de fuente se lee de Web of Science y
+  de OpenAlex, y donde la base de datos no lo indica se deduce del nombre de la fuente y del
+  tipo documental. Un filtro no borra nada. Aparta los registros, queda a la vista con
   los que deja fuera y se puede quitar en cualquier momento, también al reabrir el proyecto.
   Todo queda en un **registro de decisiones**.
 - **Enriquecimiento** opcional con servicios abiertos, tanto OpenAlex (temática, FWCI, percentil,
   campos vacíos, referencias) como la geolocalización de instituciones (OpenAlex/ROR y, si se pide,
   OpenStreetMap).
-- **Autocitas** dentro del conjunto, calculadas a partir de las referencias de los propios
-  registros y sin conexión a internet.
+- **Autocitas** estimadas sobre el total de citas de cada documento, a partir de las referencias
+  de los propios registros y sin conexión a internet. Se elige qué cuenta como autocita, sea
+  compartir autor, institución, país o fuente, o cualquier cita que llegue desde el conjunto.
 - **Género inferido** de los autores a partir del nombre de pila, con el World Gender-Name
   Dictionary 2.0 de la OMPI, que va incluido (no se envía nada a internet), y respaldo opcional
   de genderize.io. Se puede revisar y corregir autor por autor. Véase *Métodos*.
@@ -101,7 +105,7 @@ siempre sobre fondo claro salvo que se pida lo contrario.
 Los indicadores disponibles son documentos (recuento completo y fraccionado), citas por base de datos,
 citas por documento, % sin citas, FWCI y % en el top 10 % (OpenAlex), % en acceso
 abierto, % de colaboración internacional, autores por documento, primer/último año y año medio.
-Con las autocitas calculadas se añaden las citas dentro del conjunto y el % de autocitas, y en
+Con las autocitas calculadas se añaden las citas desde el conjunto y el % de autocitas, y en
 el nivel de autores, los documentos y el porcentaje firmados en primer lugar.
 
 Con el género inferido se añaden el **% de autorías de mujeres** y el **% de autorías sin género
@@ -282,13 +286,17 @@ Reforma de la Evaluación de la Investigación](https://coara.org/agreement/the-
   para etiquetar a personas. El diccionario compacto se genera con
   `scripts/build_gender_dict.py`.
 
-- **Autocitas.** Se buscan las citas entre documentos del conjunto, con el mismo emparejamiento
-  de referencias que usa la red de citación, y una cita cuenta como autocita cuando el documento
-  que cita y el citado comparten algún autor (Aksnes, 2003; Glänzel, Thijs y Schlemmer, 2004).
-  Solo se ven las citas internas del conjunto, así que el porcentaje se calcula sobre ellas y no
-  sobre el total de citas que da cada base de datos. Los autores se comparan por su nombre, por
-  lo que conviene unificar antes las variantes. Citarse es habitual y legítimo, y la cifra por sí
-  sola no indica una mala práctica.
+- **Autocitas.** Cada documento tiene un total de citas, el que da su base de datos. Las que
+  llegan desde otros documentos del conjunto se pueden ver, con el mismo emparejamiento de
+  referencias que usa la red de citación, y de ellas cuentan como autocita las que cumplen un
+  criterio. Por defecto es compartir algún autor, la autocita de autor (Aksnes, 2003; Glänzel,
+  Thijs y Schlemmer, 2004). También puede ser compartir institución, país o fuente, o cualquier
+  cita que llegue desde el conjunto, para cuando este es la producción de una persona, un grupo,
+  una institución o una revista. El porcentaje de autocitas es autocitas entre citas totales.
+  Es un mínimo, porque no se ven las autocitas de documentos que no están en el conjunto, y la
+  estimación mejora cuanto más completa esté en él la producción de quien se estudia. Los
+  nombres se comparan tal como están escritos, por lo que conviene unificar antes las
+  variantes. Citarse es habitual y legítimo, y la cifra por sí sola no indica una mala práctica.
 - **Dimensiones de los indicadores.** Cada indicador pertenece a una de las dimensiones que
   distingue Arroyo-Machado (2024) en *Fuentes bibliométricas*, que son producción científica,
   impacto científico, colaboración, impacto social, acceso abierto y liderazgo, a las que se suma
@@ -390,9 +398,11 @@ estimate from names, not anyone's gender identity, and is always shown with its 
 share.
 
 The data sheet shows the type of each column and flags the values that do not fit it, the summary
-is made of key figures and facets you can add or remove, cleaning always shows which filters and
-rules are in force, and self-citations within the dataset can be counted from the records' own
-references (Aksnes, 2003; Glänzel, Thijs and Schlemmer, 2004).
+is made of key figures and facets you can add or remove, cleaning filters (by document type,
+source type and period, keeping or removing what is ticked) set records aside without deleting
+them and can be taken away at any time, and self-citations are estimated over each document's
+total citations from the records' own references, with a criterion you choose (Aksnes, 2003;
+Glänzel, Thijs and Schlemmer, 2004).
 
 Visualisations are built by dragging fields onto the parts of the chart; a new figure starts empty
 and says what it still needs. Fields are arranged by dimension (output, impact, collaboration,

@@ -126,11 +126,11 @@ export function SourcesPanel({ ws }) {
 // Key figures worth keeping in mind, and facets in the manner of OpenAlex: one block per
 // variable with its most frequent values. The user decides which facets and which aggregates
 // of the numeric columns are shown; the choice is saved with the project.
-const DEFAULT_FACETS = ['years', 'types', 'oa', 'sources', 'institutions', 'countries', 'kwAuthor', 'fields', 'dbs'];
+const DEFAULT_FACETS = ['years', 'types', 'sourceTypes', 'oa', 'sources', 'institutions', 'countries', 'kwAuthor', 'fields', 'dbs'];
 const FACET_MEASURES = ['docs', 'share', 'cites', 'cpd', 'fwci', 'intl', 'oaShare', 'avgAuthors', 'selfShare'];
 const FACET_GROUPS = [
   [{ es: 'Quién', en: 'Who' }, ['authors', 'institutions', 'countries', 'funders']],
-  [{ es: 'Dónde y cuándo', en: 'Where and when' }, ['sources', 'years', 'types', 'langs', 'oa', 'dbs']],
+  [{ es: 'Dónde y cuándo', en: 'Where and when' }, ['sources', 'sourceTypes', 'years', 'types', 'langs', 'oa', 'dbs']],
   [{ es: 'Sobre qué', en: 'About what' }, ['kwAuthor', 'kwIndex', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields']],
   [{ es: 'Género inferido', en: 'Inferred gender' }, ['gender', 'firstGender', 'lastGender', 'teamGender']],
 ];

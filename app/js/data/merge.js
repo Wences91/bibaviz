@@ -148,6 +148,9 @@ export function mergeCluster(recs, priority) {
     Object.assign(out.x, r.x || {});
     if (r.edited) out.edited = { ...(out.edited || {}), ...r.edited };
   }
+  // a source type given by a database wins over one that was only told from the record
+  const given = byRank.find((r) => r.sourceType && !r.x?.stGuess);
+  if (given) { if (!recs.some((r) => r.edited?.sourceType)) { out.sourceType = given.sourceType; out.prov.sourceType = given.prov?.sourceType || given.db[0]; } delete out.x.stGuess; }
   if (!Object.keys(out.alt).length) delete out.alt;
   return out;
 }

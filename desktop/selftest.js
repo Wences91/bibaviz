@@ -43,7 +43,7 @@ module.exports = function selftest(getWindow, grant) {
     if (!gone.length || aside !== gone.length || W.restoreRemoved(again, fid) !== gone.length || again.records.length !== all) throw new Error('records set aside by a filter did not come back after reopening');
     W.restoreRemoved(ws, ws.flags.cleaning[0].id); await sess.saveNow();
     if (await plat.fs.exists(plat.joinPath(ws.dir, 'data', 'removed.jsonl'))) throw new Error('removed.jsonl left behind with no filter');
-    return { filter: aside + ' set aside and back', memMB: Math.round(mem.app / 1048576), self: self.self + '/' + self.pairs, exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
+    return { filter: aside + ' set aside and back', memMB: Math.round(mem.app / 1048576), self: self.self + ' of ' + self.total + ' citations', exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
   })()`;
   app.whenReady().then(async () => {
     await fs.mkdir(cfg.dir, { recursive: true }); await grant(cfg.dir);

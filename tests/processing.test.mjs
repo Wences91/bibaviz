@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { initCountries } = await import('../app/js/data/countries.js');
 initCountries(JSON.parse(readFileSync(root + 'app/vendor/countries.json', 'utf8')));
-const { emptyRecord } = await import('../app/js/data/schema.js');
+const { emptyRecord, normSourceType, guessSourceType, fillSourceType } = await import('../app/js/data/schema.js');
+const { parseFile } = await import('../app/js/data/parsers.js');
 const { newWorkspace, removeRecords, restoreRemoved, canRestore, activeCleaning, undoLast, addRules, touchData } = await import('../app/js/data/workspace.js');
 const { kindOf, kindsFor, setKind, checkColumn, fixColumn } = await import('../app/js/data/coltypes.js');
 const { selfCitations, annotateSelfCitations, refreshSelfCitations, clearSelfCitations } = await import('../app/js/data/selfcite.js');
@@ -72,27 +73,50 @@ test('column types: what does not fit is found and mended, and it can be undone'
   undoLast(ws); assert.equal(ws.records[1].year, 3021);
 });
 
-test('self-citations: a citation is one when both documents share an author', () => {
+test('self-citations are read against the total citations, with a criterion that can change', () => {
   const ws = workspace([
-    rec('a', { idOpenalex: 'W1', authors: ['García, Juan', 'Smith, Anna'] }),
-    rec('b', { idOpenalex: 'W2', authors: ['Smith, Anna'], refs: { openalex: ['W1', 'W9'] } }),          // b → a, shared author
-    rec('c', { idOpenalex: 'W3', authors: ['Lee, Min'], refs: { openalex: ['W1', 'W2'] } }),             // c → a and c → b, no shared author
-    rec('d', { idOpenalex: 'W4', authors: ['GARCIA, JUAN'], refs: { openalex: ['W1', 'W4'] } }),         // d → a, same name in another case and without accent
+    rec('a', { idOpenalex: 'W1', authors: ['García, Juan', 'Smith, Anna'], institutions: ['UGR'], source: 'Journal A', citesOpenalex: 10 }),
+    rec('b', { idOpenalex: 'W2', authors: ['Smith, Anna'], institutions: ['ASU'], source: 'Journal B', citesOpenalex: 0, refs: { openalex: ['W1', 'W9'] } }),   // b → a, shared author
+    rec('c', { idOpenalex: 'W3', authors: ['Lee, Min'], institutions: ['UGR'], source: 'Journal A', refs: { openalex: ['W1', 'W2'] } }),                    // c → a and c → b, no shared author
+    rec('d', { idOpenalex: 'W4', authors: ['GARCIA, JUAN'], institutions: [], source: 'Journal C', refs: { openalex: ['W1', 'W4'] } }),                     // d → a, same name in another case and without accent
   ]);
   const s = selfCitations(ws.records);
   assert.equal(s.pairs, 4); assert.equal(s.self, 2); assert.equal(s.cited, 2);
   assert.deepEqual([...s.citesIn], [3, 1, 0, 0]); assert.deepEqual([...s.selfIn], [2, 0, 0, 0]);
+  // other criteria over the same links
+  assert.equal(selfCitations(ws.records, 0, 'set').self, 4);
+  assert.deepEqual([...selfCitations(ws.records, 0, 'institutions').selfIn], [1, 0, 0, 0]);   // only c → a shares UGR
+  assert.deepEqual([...selfCitations(ws.records, 0, 'source').selfIn], [1, 0, 0, 0]);         // only c → a sits in the same journal
   const info = annotateSelfCitations(ws);
-  assert.equal(info.stale, false); assert.equal(ws.records[0].citesIn, 3); assert.equal(ws.records[0].selfIn, 2);
-  const docs = buildEntities(ws.records, 'documents'); assert.equal(docs[0].selfShare, 2 / 3); assert.equal(docs[2].selfShare, null);
-  const au = buildEntities(ws.records, 'authors'); const anna = au.find((e) => e.key === 'Smith, Anna');
-  assert.equal(anna.citesIn, 4); assert.equal(anna.selfShare, 2 / 4);
-  // a change in the data marks the count as out of date, and it is brought up to date on request
+  assert.equal(info.by, 'authors'); assert.equal(info.stale, false); assert.equal(ws.records[0].citesIn, 3); assert.equal(ws.records[0].selfIn, 2);
+  // totals come from the documents with a citation count: a has 10, b has 0 but one is seen, c and d have none
+  assert.deepEqual([info.counted, info.total, info.inside, info.self], [2, 11, 4, 2]);
+  const docs = buildEntities(ws.records, 'documents');
+  assert.equal(docs[0].selfShare, 2 / 10); assert.equal(docs[1].selfShare, 0); assert.equal(docs[2].selfShare, null);
+  const anna = buildEntities(ws.records, 'authors').find((e) => e.key === 'Smith, Anna');
+  assert.equal(anna.citesIn, 4); assert.equal(anna.selfShare, 2 / 11);
+  // the whole dataset as the unit: every citation seen is its own
+  const whole = annotateSelfCitations(ws, 'set'); assert.deepEqual([whole.by, whole.self, whole.total], ['set', 4, 11]);
+  assert.equal(buildEntities(ws.records, 'documents')[0].selfShare, 3 / 10);
+  // a change in the data marks the count as out of date, and it is brought up to date with the same criterion
   ws.records = ws.records.filter((r) => r.id !== 'd'); touchData(ws);
   assert.equal(ws.selfInfo.stale, true);
-  refreshSelfCitations(ws); assert.equal(ws.selfInfo.stale, false); assert.equal(ws.records[0].citesIn, 2); assert.equal(ws.records[0].selfIn, 1);
+  refreshSelfCitations(ws); assert.equal(ws.selfInfo.stale, false); assert.equal(ws.selfInfo.by, 'set'); assert.equal(ws.records[0].citesIn, 2); assert.equal(ws.records[0].selfIn, 2);
   clearSelfCitations(ws); assert.equal(ws.selfInfo, null); assert.equal(ws.records[0].citesIn, undefined);
   assert.equal(profile(ws.records).self, 0);
+});
+
+test('source type: read from the database or told from the record', () => {
+  assert.equal(normSourceType('repository'), 'repository'); assert.equal(normSourceType('ebook platform'), 'ebook'); assert.equal(normSourceType('book series'), 'bookSeries'); assert.equal(normSourceType('Journal'), 'journal'); assert.equal(normSourceType(''), '');
+  assert.equal(guessSourceType({ source: 'Zenodo (CERN European Organization for Nuclear Research)', type: 'article' }), 'repository');
+  assert.equal(guessSourceType({ source: 'Scientometrics', type: 'article' }), 'journal');
+  assert.equal(guessSourceType({ source: 'Proceedings of ISSI', type: 'proceedings' }), 'conference');
+  assert.equal(guessSourceType({ source: '', type: 'article' }), '');
+  const r = fillSourceType({ source: 'arXiv', type: 'preprint', sourceType: '' }); assert.equal(r.sourceType, 'repository'); assert.equal(r.x.stGuess, true);
+  assert.equal(fillSourceType({ source: 'arXiv', type: 'preprint', sourceType: 'journal' }).x, undefined);
+  const wos = parseFile('wos.txt', 'PT\tAU\tTI\tSO\tDT\tPY\tUT\nJ\tGarcia, J\tA title for the test\tJOURNAL OF TESTING\tArticle\t2021\tWOS:1\nC\tGarcia, J\tAnother title for the test\tPROCEEDINGS OF TEST\tProceedings Paper\t2020\tWOS:2\n');
+  assert.deepEqual(wos.records.map((x) => x.sourceType), ['journal', 'conference']); assert.equal(wos.records[0].x?.stGuess, undefined);
+  assert.equal(buildEntities([rec('a', { sourceType: 'repository' }), rec('b', { sourceType: 'repository' }), rec('c', { sourceType: 'journal' })], 'sourceTypes', { lang: 'es' })[0].name, 'Repositorio');
 });
 
 test('leadership: documents signed in first place, for authors only', () => {

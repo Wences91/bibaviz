@@ -1,7 +1,7 @@
 // From records to analysis units. A "level" is the unit a visualisation talks about
 // (authors, institutions, countries, keywords…); each unit gets a set of indicators.
 import { fold, uniq } from '../core/util.js';
-import { prefCites, DOC_TYPES, OA, DBS } from './schema.js';
+import { prefCites, DOC_TYPES, OA, DBS, SOURCE_TYPES } from './schema.js';
 import { countryName, countryInfo } from './countries.js';
 import { GENDER, TEAM, GENDER_ORDER, teamOf } from './gender.js';
 
@@ -21,6 +21,7 @@ export const LEVELS = {
   fields: { icon: 'layers', desc: { es: 'Las 26 grandes áreas de la clasificación de OpenAlex.', en: 'The 26 broad areas of the OpenAlex classification.' }, field: 'field', label: { es: 'Campos (OpenAlex)', en: 'Fields (OpenAlex)' }, one: { es: 'campo', en: 'field' } },
   funders: { icon: 'building', desc: { es: 'Los organismos que financian los trabajos, según los agradecimientos.', en: 'The bodies funding the works, from the acknowledgements.' }, field: 'funders', label: { es: 'Financiadores', en: 'Funders' }, one: { es: 'financiador', en: 'funder' } },
   types: { icon: 'copy', desc: { es: 'Artículo, revisión, comunicación de congreso, libro, capítulo…', en: 'Article, review, conference paper, book, chapter…' }, field: 'type', label: { es: 'Tipos documentales', en: 'Document types' }, one: { es: 'tipo', en: 'type' } },
+  sourceTypes: { icon: 'layers', desc: { es: 'Dónde está cada registro, sea una revista, un congreso, un libro o un repositorio.', en: 'Where each record sits, be it a journal, a conference, a book or a repository.' }, field: 'sourceType', label: { es: 'Tipos de fuente', en: 'Source types' }, one: { es: 'tipo de fuente', en: 'source type' } },
   oa: { icon: 'link', desc: { es: 'La vía de acceso abierto de cada documento (dorada, verde, híbrida…).', en: 'The open access route of each document (gold, green, hybrid…).' }, field: 'oa', label: { es: 'Vías de acceso abierto', en: 'Open access routes' }, one: { es: 'vía', en: 'route' } },
   years: { icon: 'calendar', desc: { es: 'El año de publicación.', en: 'The year of publication.' }, field: 'year', label: { es: 'Años', en: 'Years' }, one: { es: 'año', en: 'year' } },
   dbs: { icon: 'database', desc: { es: 'La base de datos de la que procede cada registro.', en: 'The database each record comes from.' }, field: 'db', label: { es: 'Bases de datos', en: 'Databases' }, one: { es: 'base de datos', en: 'database' } },
@@ -38,7 +39,7 @@ export const LEVELS = {
 export const MAIN_LEVELS = ['authors', 'institutions', 'countries', 'sources', 'kwAuthor', 'keywords', 'categories', 'topics', 'fields', 'funders', 'documents'];
 /** Dimensions that can split a time series or colour a chart of documents. */
 export const GENDER_LEVELS = ['gender', 'firstGender', 'lastGender', 'teamGender'];
-export const SPLIT_LEVELS = ['firstGender', 'teamGender', 'lastGender', 'types', 'oa', 'dbs', 'countries', 'institutions', 'authors', 'sources', 'kwAuthor', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields', 'funders', 'langs'];
+export const SPLIT_LEVELS = ['firstGender', 'teamGender', 'lastGender', 'types', 'sourceTypes', 'oa', 'dbs', 'countries', 'institutions', 'authors', 'sources', 'kwAuthor', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields', 'funders', 'langs'];
 
 export function recordValues(r, level) {
   const L = LEVELS[level]; if (!L) return [];
@@ -52,6 +53,7 @@ export function displayName(level, k, lang = 'es') {
   if (k == null || k === '') return '';
   if (level === 'countries') return countryName(k, lang);
   if (level === 'types') return DOC_TYPES[k]?.[lang] || k;
+  if (level === 'sourceTypes') return SOURCE_TYPES[k]?.[lang] || k;
   if (level === 'oa') return OA[k]?.[lang] || k;
   if (level === 'dbs') return DBS[k]?.short || k;
   if (level === 'teamGender') return TEAM[k]?.[lang] || k;
@@ -81,7 +83,7 @@ export const DIMENSIONS = {
   lead: { icon: 'flag', label: { es: 'Liderazgo', en: 'Leadership' }, desc: { es: 'Las posiciones de relevancia en la firma, como la primera autoría.', en: 'Positions of relevance in the byline, such as first authorship.' } },
   gender: { icon: 'user', label: { es: 'Género inferido', en: 'Inferred gender' }, desc: { es: 'La participación de mujeres y hombres en la autoría, estimada a partir de los nombres.', en: 'The participation of women and men in authorship, estimated from names.' } },
 };
-const SELF_TIP = { es: 'Solo cuenta las citas entre documentos de este conjunto. Es autocita cuando el documento que cita y el citado comparten algún autor (Aksnes, 2003). Citarse es habitual y legítimo, y por sí solo no indica una mala práctica.', en: 'Only citations between documents of this dataset count. It is a self-citation when the citing and the cited document share an author (Aksnes, 2003). Citing oneself is common and legitimate, and on its own it does not point to bad practice.' };
+const SELF_TIP = { es: 'Autocitas sobre el total de citas que da la base de datos. Es autocita la cita que llega desde otro documento de este conjunto y cumple el criterio elegido en Datos → Enriquecer, que por defecto es compartir algún autor (Aksnes, 2003). Es un mínimo, porque no se ven las autocitas de documentos que no están en el conjunto. Citarse es habitual y legítimo.', en: 'Self-citations over the total citations the database gives. A self-citation is a citation that comes from another document of this dataset and meets the criterion chosen under Data → Enrich, by default sharing an author (Aksnes, 2003). It is a minimum, because self-citations from documents outside the dataset cannot be seen. Citing oneself is common and legitimate.' };
 
 /* ---------- indicators ---------- */
 // kind: count | sum | avg | share | year ; needs: field that must exist for it to make sense
@@ -102,7 +104,7 @@ export const MEASURES = {
   avgAuthors: { dim: 'collab', kind: 'avg', label: { es: 'Autores por documento', en: 'Authors per document' } },
   wShare: { dim: 'gender', kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Autorías con género inferido «mujer» sobre las autorías de género determinado en sus documentos (como PA(F|MF) del Leiden Ranking). Estimación a partir de los nombres.', en: 'Authorships inferred as women over the authorships of determined gender in its documents (like PA(F|MF) in the Leiden Ranking). An estimate based on names.' } },
   gUnknown: { dim: 'gender', kind: 'share', gender: true, label: { es: '% de autorías sin género determinado', en: '% of authorships of undetermined gender' }, tip: { es: 'Cuanto mayor es, menos fiable resulta el porcentaje de mujeres.', en: 'The higher it is, the less reliable the share of women.' } },
-  citesIn: { dim: 'impact', kind: 'sum', self: true, label: { es: 'Citas dentro del conjunto', en: 'Citations within the dataset' }, tip: { es: 'Citas recibidas desde otros documentos de este mismo conjunto. Describen cómo se cita el conjunto a sí mismo, no el impacto total.', en: 'Citations received from other documents of this same dataset. They describe how the dataset cites itself, not total impact.' } },
+  citesIn: { dim: 'impact', kind: 'sum', self: true, label: { es: 'Citas desde el conjunto', en: 'Citations from the dataset' }, tip: { es: 'Citas que llegan desde otros documentos de este mismo conjunto. Son una parte del total que da la base de datos.', en: 'Citations that come from other documents of this same dataset. They are a part of the total the database gives.' } },
   selfShare: { dim: 'impact', kind: 'share', self: true, label: { es: '% de autocitas', en: '% self-citations' }, tip: SELF_TIP },
   firstDocs: { dim: 'lead', kind: 'count', levels: ['authors'], label: { es: 'Documentos como primer autor', en: 'Documents as first author' }, tip: { es: 'Documentos del conjunto que la persona firma en primer lugar. El orden de firma no significa lo mismo en todas las áreas, y en algunas es alfabético.', en: 'Documents of the dataset the person signs first. Author order does not mean the same in every field, and in some it is alphabetical.' } },
   firstShare: { dim: 'lead', kind: 'share', levels: ['authors'], label: { es: '% como primer autor', en: '% as first author' }, tip: { es: 'Parte de sus documentos en el conjunto que firma en primer lugar. El orden de firma no significa lo mismo en todas las áreas.', en: 'Share of their documents in the dataset signed in first place. Author order does not mean the same in every field.' } },
@@ -148,6 +150,8 @@ export const DIMS = {
   lang: { label: { es: 'Idioma', en: 'Language' }, levels: ['documents'] },
 };
 
+/** Self-citations of a document over its total citations (the database count, or what is seen from the dataset if that is more). */
+function selfShareOf(r, citeOrder) { const c = prefCites(r, citeOrder); if (c == null || r.citesIn == null) return null; const t = Math.max(c, r.citesIn); return t ? (r.selfIn || 0) / t : null; }
 export function docArea(r) { return r.field || r.categories?.[0] || r.areas?.[0] || ''; }
 const isOa = (r) => r.oa && r.oa !== 'closed';
 /** [women, men, undetermined] authorships of a record. */
@@ -164,7 +168,7 @@ export function buildEntities(records, level, { citeOrder = ['wos', 'scopus', 'o
     return records.map((r, i) => ({
       key: r.id, name: r.title || r.id, recs: [i], docs: 1, frac: 1,
       cites: prefCites(r, citeOrder), citesWos: r.citesWos, citesScopus: r.citesScopus, citesOpenalex: r.citesOpenalex,
-      citesIn: r.citesIn ?? null, selfIn: r.selfIn ?? null, selfShare: r.citesIn ? r.selfIn / r.citesIn : null,
+      citesIn: r.citesIn ?? null, selfIn: r.selfIn ?? null, selfShare: selfShareOf(r, citeOrder),
       year: r.year, nAuthors: r.authors.length || null, nCountries: r.countries.length || null, nInst: r.institutions.length || null,
       nRefs: r.nRefs, fwci: r.fwci, pctile: r.pctile, wShare: wShareOf(r),
       firstGender: r.gAuthors?.[0] || '', teamGender: r.gAuthors?.length ? teamOf(r.gAuthors) : '',
@@ -182,14 +186,14 @@ export function buildEntities(records, level, { citeOrder = ['wos', 'scopus', 'o
     const w = 1 / keys.length; const c = prefCites(r, citeOrder);
     for (const [k, v] of keys) {
       let e = map.get(k);
-      if (!e) map.set(k, e = { key: k, forms: new Map(), recs: [], docs: 0, frac: 0, cl: [], cw: 0, cs: 0, co: 0, nw: 0, ns: 0, no: 0, oaN: 0, intlN: 0, au: 0, fw: 0, fwN: 0, top: 0, pcN: 0, y0: Infinity, y1: -Infinity, ys: 0, yn: 0, gf: 0, gm: 0, gu: 0, ci: 0, si: 0, cin: 0, first: 0, ctry: new Map(), area: new Map() });
+      if (!e) map.set(k, e = { key: k, forms: new Map(), recs: [], docs: 0, frac: 0, cl: [], cw: 0, cs: 0, co: 0, nw: 0, ns: 0, no: 0, oaN: 0, intlN: 0, au: 0, fw: 0, fwN: 0, top: 0, pcN: 0, y0: Infinity, y1: -Infinity, ys: 0, yn: 0, gf: 0, gm: 0, gu: 0, ci: 0, si: 0, sd: 0, cin: 0, first: 0, ctry: new Map(), area: new Map() });
       if (L.fold) e.forms.set(v, (e.forms.get(v) || 0) + 1);
       e.recs.push(i); e.docs++; e.frac += w;
       if (c != null) e.cl.push(c);
       if (r.citesWos != null) { e.cw += r.citesWos; e.nw++; }
       if (r.citesScopus != null) { e.cs += r.citesScopus; e.ns++; }
       if (r.citesOpenalex != null) { e.co += r.citesOpenalex; e.no++; }
-      if (r.citesIn != null) { e.ci += r.citesIn; e.si += r.selfIn || 0; e.cin++; }
+      if (r.citesIn != null) { e.ci += r.citesIn; e.cin++; if (c != null) { e.si += r.selfIn || 0; e.sd += Math.max(c, r.citesIn); } }
       if (k === keys[0][0]) e.first++;
       if (isOa(r)) e.oaN++;
       if (r.countries.length > 1) e.intlN++;
@@ -212,7 +216,7 @@ export function buildEntities(records, level, { citeOrder = ['wos', 'scopus', 'o
       cpd: e.cl.length ? citesSum / e.cl.length : null,
       uncited: e.cl.length ? e.cl.filter((x) => x === 0).length / e.cl.length : null,
       fwci: e.fwN ? e.fw / e.fwN : null, top10: e.pcN ? e.top / e.pcN : null,
-      citesIn: e.cin ? e.ci : null, selfShare: e.ci ? e.si / e.ci : null,
+      citesIn: e.cin ? e.ci : null, selfShare: e.sd ? e.si / e.sd : null,
       firstDocs: level === 'authors' ? e.first : null, firstShare: level === 'authors' ? e.first / e.docs : null,
       oaShare: e.oaN / e.docs, intl: e.intlN / e.docs, avgAuthors: e.au / e.docs,
       wShare: e.gf + e.gm ? e.gf / (e.gf + e.gm) : null, gUnknown: e.gf + e.gm + e.gu ? e.gu / (e.gf + e.gm + e.gu) : null,
@@ -234,7 +238,7 @@ export function docMeasure(r, m, citeOrder) {
     case 'citesWos': return r.citesWos; case 'citesScopus': return r.citesScopus; case 'citesOpenalex': return r.citesOpenalex;
     case 'year': return r.year; case 'nAuthors': return r.authors.length || null; case 'nCountries': return r.countries.length || null;
     case 'wShare': return wShareOf(r);
-    case 'citesIn': return r.citesIn ?? null; case 'selfIn': return r.selfIn ?? null; case 'selfShare': return r.citesIn ? r.selfIn / r.citesIn : null;
+    case 'citesIn': return r.citesIn ?? null; case 'selfIn': return r.selfIn ?? null; case 'selfShare': return selfShareOf(r, citeOrder);
     case 'nInst': return r.institutions.length || null; case 'nRefs': return r.nRefs; case 'fwci': return r.fwci; case 'pctile': return r.pctile;
     default: return null;
   }

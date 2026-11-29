@@ -2,6 +2,7 @@
 // and what limits the reading. It is the open, transparent account of data and methods that
 // DORA asks of whoever supplies indicators (recommendation 11). Plain Markdown, built from the
 // view and the workspace alone, so it can be written and read without the application.
+import { SELF_BY } from '../data/selfcite.js';
 import { applyFilters, yearRange } from '../data/workspace.js';
 import { LEVELS, MEASURES, DOC_MEASURES, DIMS } from '../data/entities.js';
 import { DBS, DOC_TYPES } from '../data/schema.js';
@@ -120,7 +121,7 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
   }
   const g = ws.genderInfo; const usesGender = [view.level, view.enc?.split, view.enc?.color, o.overlay].some((id) => LEVELS[id]?.gender || DIMS[id]?.gender || id === 'gender') || used.some(([, m]) => m.gender);
   const si = ws.selfInfo;
-  if (si && used.some(([, m]) => m.self)) how.push([T('Autocitas', 'Self-citations'), T(`Citas entre documentos del conjunto, ${si.self} de ${si.pairs} con algún autor en común entre el que cita y el citado (Aksnes, 2003; Glänzel, Thijs y Schlemmer, 2004). No incluye las citas que llegan de fuera del conjunto.`, `Citations between documents of the dataset, ${si.self} of ${si.pairs} with an author shared by the citing and the cited one (Aksnes, 2003; Glänzel, Thijs and Schlemmer, 2004). Citations from outside the dataset are not included.`)]);
+  if (si && used.some(([, m]) => m.self)) how.push([T('Autocitas', 'Self-citations'), T(`Estimadas sobre el total de citas de cada documento. Es autocita la cita que llega desde otro documento del conjunto y ${SELF_BY[si.by]?.label.es || SELF_BY.authors.label.es}. En el conjunto son ${si.self} de ${si.total} citas, un mínimo, porque no se ven las autocitas de documentos que no están en él (Aksnes, 2003; Glänzel, Thijs y Schlemmer, 2004).`, `Estimated over the total citations of each document. A self-citation is a citation that comes from another document of the dataset and ${SELF_BY[si.by]?.label.en || SELF_BY.authors.label.en}. In the dataset they are ${si.self} of ${si.total} citations, a minimum, because self-citations from documents outside it cannot be seen (Aksnes, 2003; Glänzel, Thijs and Schlemmer, 2004).`)]);
   if (usesGender && g) how.push([T('Género inferido', 'Inferred gender'), T(`Por nombre de pila con el World Gender-Name Dictionary 2.0${g.fallback === 'genderize' ? ' y genderize.io' : ''}, umbral ${g.tau}${g.useCountry ? ', con país' : ''}`, `From given names with the World Gender-Name Dictionary 2.0${g.fallback === 'genderize' ? ' and genderize.io' : ''}, threshold ${g.tau}${g.useCountry ? ', with country' : ''}`)]);
   if (how.length) L.push(`## ${T('Método', 'Method')}`, '', ...table([T('Aspecto', 'Aspect'), T('Detalle', 'Detail')], how), '');
 

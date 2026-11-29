@@ -1,7 +1,7 @@
 // What each column of the data sheet holds, the values that do not fit it and how to mend
 // them. The kind of a column comes from the unified record; a text column can also be read as
 // a category (and back), which makes it countable in the facets of the summary.
-import { FIELD, DOC_TYPES, OA, normDoi } from './schema.js';
+import { FIELD, DOC_TYPES, OA, SOURCE_TYPES, normDoi } from './schema.js';
 import { countryInfo } from './countries.js';
 import { touchData, logAction } from './workspace.js';
 
@@ -49,6 +49,7 @@ const CHECKS = {
   doi: { bad: (v) => !/^10\.\d{4,9}\/\S+$/.test(String(v)), why: { es: 'no tienen forma de DOI', en: 'do not look like a DOI' },
     fix: { label: { es: 'Normalizar o vaciar esos DOI', en: 'Normalise or empty those DOIs' }, run: (v) => normDoi(v) } },
   type: { bad: (v) => !DOC_TYPES[v], why: { es: 'tienen un tipo documental que no se reconoce', en: 'hold a document type that is not recognised' } },
+  sourceType: { bad: (v) => !SOURCE_TYPES[v], why: { es: 'tienen un tipo de fuente que no se reconoce', en: 'hold a source type that is not recognised' } },
   oa: { bad: (v) => !OA[v], why: { es: 'tienen una vía de acceso abierto que no se reconoce', en: 'hold an open access route that is not recognised' } },
   lang: { bad: (v) => String(v).length > 3, why: { es: 'no son un código de idioma', en: 'are not a language code' } },
 };

@@ -11,7 +11,7 @@
 import { fs, joinPath, appVersion, writeLarge, readLines } from '../core/platform.js';
 import { newWorkspace, logAction } from './workspace.js';
 import { joinScopusRefs } from './parsers.js';
-import { DBS } from './schema.js';
+import { DBS, fillSourceType } from './schema.js';
 import { USES } from './responsible.js';
 
 export const MANIFEST = 'bibaviz.json';
@@ -123,5 +123,7 @@ export async function loadProject(dir) {
   ws.dirty = { meta: false, data: false, removed: false, views: new Set() };
   ws.dataVersion = 1;
   repairScopusRefs(ws);
+  // projects saved before records carried a source type get it now, told from each record
+  if (ws.records.some((r) => r.sourceType === undefined)) { for (const r of ws.records) if (r.sourceType === undefined) { r.sourceType = ''; fillSourceType(r); } ws.dirty.data = true; }
   return ws;
 }

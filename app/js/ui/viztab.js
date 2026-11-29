@@ -56,11 +56,11 @@ export function NewVizTab({ ws, onCreate, onCancel, embedded }) {
 const LEVELS_FOR = {
   netCollab: ['authors', 'institutions', 'countries'], netCooc: ['kwAuthor', 'kwIndex', 'keywords'],
   netCocit: ['refs', 'refSources', 'refAuthors'], netCoupling: ['documents', 'sources', 'authors', 'institutions', 'countries'],
-  barShare: ['oa', 'types', 'dbs', 'langs', 'gender', 'firstGender', 'lastGender', 'teamGender', 'fields', 'categories', 'countries', 'sources'],
+  barShare: ['oa', 'types', 'sourceTypes', 'dbs', 'langs', 'gender', 'firstGender', 'lastGender', 'teamGender', 'fields', 'categories', 'countries', 'sources'],
   pictogram: ['authors', 'documents', 'institutions'],
   histogram: ['documents', 'authors', 'institutions', 'countries', 'sources', 'kwAuthor', 'keywords'],
   lorenz: ['authors', 'institutions', 'countries', 'sources', 'kwAuthor', 'keywords', 'funders'],
-  treemap: ['fields', 'categories', 'topics', 'sources', 'countries', 'institutions', 'authors', 'kwAuthor', 'keywords', 'funders', 'types', 'oa'],
+  treemap: ['fields', 'categories', 'topics', 'sources', 'sourceTypes', 'countries', 'institutions', 'authors', 'kwAuthor', 'keywords', 'funders', 'types', 'oa'],
   heatmap: ['countries', 'institutions', 'authors', 'sources', 'kwAuthor', 'keywords', 'fields', 'categories'],
 };
 const covCache = new WeakMap();

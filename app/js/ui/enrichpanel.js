@@ -20,7 +20,7 @@ import { PaneHead } from './datapanels.js';
 import { afterDataChange } from './importflow.js';
 import { DEFAULT_COLUMNS, FIELDS } from '../data/schema.js';
 import { touchMeta } from '../data/workspace.js';
-import { annotateSelfCitations, clearSelfCitations } from '../data/selfcite.js';
+import { annotateSelfCitations, clearSelfCitations, SELF_BY } from '../data/selfcite.js';
 import { setState } from '../core/store.js';
 
 function Progress({ busy, onStop, label }) {
@@ -92,10 +92,12 @@ function GeoCard({ ws }) {
 
 /* ---------- self-citations ---------- */
 function SelfCiteCard({ ws }) {
-  const info = ws.selfInfo; const total = ws.records.length;
+  const lang = state.lang; const info = ws.selfInfo; const total = ws.records.length;
+  const [pick, setPick] = useState(info?.by || 'authors'); const by = info?.by || pick;
   const withRefs = useMemo(() => ws.records.filter((r) => Object.values(r.refs || {}).some((l) => l.length)).length, [ws.dataVersion]);
-  const pcOf = (i) => (i?.pairs ? Math.round((i.self / i.pairs) * 100) : 0); const pc = pcOf(info);
-  const run = () => { const i = annotateSelfCitations(ws); afterDataChange(ws); toast(i.pairs ? L(`Autocitas calculadas. Son ${fmt(i.self)} de las ${fmt(i.pairs)} citas entre documentos del conjunto (${pcOf(i)} %).`, `Self-citations counted. They are ${fmt(i.self)} of the ${fmt(i.pairs)} citations between documents of the dataset (${pcOf(i)}%).`) : L('Ningún documento del conjunto cita a otro del conjunto.', 'No document of the dataset cites another one in it.')); };
+  const share = (x, t) => (t ? (x / t >= 0.1 ? Math.round((x / t) * 100) : Math.round((x / t) * 1000) / 10) : 0); const pcTxt = (x, t) => `${fmt(share(x, t), share(x, t) % 1 ? 1 : 0)} %`;
+  const run = (crit = by) => { const i = annotateSelfCitations(ws, crit); afterDataChange(ws); toast(i.total ? L(`Autocitas calculadas. Son ${fmt(i.self)} de ${fmt(i.total)} citas (${pcTxt(i.self, i.total)}).`, `Self-citations counted. They are ${fmt(i.self)} of ${fmt(i.total)} citations (${pcTxt(i.self, i.total)}).`) : L(`Autocitas calculadas. Desde el conjunto llegan ${fmt(i.pairs)} citas.`, `Self-citations counted. ${fmt(i.pairs)} citations come from the dataset.`)); };
+  const change = (crit) => { setPick(crit); if (info) run(crit); };
   const clear = () => { clearSelfCitations(ws); afterDataChange(ws); };
   // the two columns are shown in the sheet, next to the citation counts
   const toSheet = () => {
@@ -103,23 +105,32 @@ function SelfCiteCard({ ws }) {
     if (!cur.includes('citesIn') || !cur.includes('selfIn')) { ws.settings.columns = FIELDS.map((x) => x.id).filter((id) => cur.includes(id) || id === 'citesIn' || id === 'selfIn'); touchMeta(ws); }
     setState({ section: 'sheet' });
   };
-  const Row = (label, value, sub) => html`<div class="opt" style="align-items:baseline"><span>${label}</span><span><b class="num">${value}</b>${sub && html` <span class="small muted">${sub}</span>`}</span></div>`;
+  const Row = (label, value, sub, strong) => html`<div class="opt" style="align-items:baseline"><span style=${strong ? 'color:var(--ink);font-weight:600' : null}>${label}</span><span><b class="num">${value}</b>${sub && html` <span class="small muted">${sub}</span>`}</span></div>`;
   return html`<div class="card pad">
-    <div class="row"><${Icon} name="quote" size=${20} style="color:var(--ink-3)" /><h3 class="grow">${L('Autocitas', 'Self-citations')}</h3>${info && info.pairs > 0 && html`<span class="badge">${pc} %</span>`}</div>
-    <p class="small muted" style="margin:6px 0 14px">${L('Cuenta cuántas veces se citan entre sí los documentos de este conjunto y cuántas de esas citas son autocitas, es decir, citas en las que el documento que cita y el citado tienen algún autor en común. Usa las referencias que ya traen tus registros y no se conecta a internet.', 'Counts how often the documents of this dataset cite one another and how many of those citations are self-citations, that is, citations where the citing and the cited document have an author in common. It uses the references your records already carry and does not go online.')}</p>
-    ${withRefs === 0 ? html`<${Note} kind="plain">${L('Los registros no incluyen referencias citadas, así que no hay citas que seguir. Expórtalas desde Web of Science o Scopus, o añádelas con OpenAlex.', 'Records include no cited references, so there are no citations to follow. Export them from Web of Science or Scopus, or add them with OpenAlex.')}<//>`
+    <div class="row"><${Icon} name="quote" size=${20} style="color:var(--ink-3)" /><h3 class="grow">${L('Autocitas', 'Self-citations')}</h3>${info && info.total > 0 && html`<span class="badge">${pcTxt(info.self, info.total)}</span>`}</div>
+    <p class="small muted" style="margin:6px 0 14px">${L('Estima qué parte de las citas de cada documento son autocitas. Del total que da la base de datos, mira cuáles llegan desde otros documentos de este mismo conjunto, que son las que se pueden ver, y cuenta como autocita las que cumplen la condición que elijas. No se conecta a internet.', 'Estimates what part of the citations of each document are self-citations. Out of the total the database gives, it looks at which ones come from other documents of this same dataset, the ones that can be seen, and counts as self-citations those that meet the condition you choose. It does not go online.')}</p>
+    <div class="field" style="margin-bottom:14px"><span>${L('Es autocita la cita que…', 'A citation is a self-citation when it…')}</span>
+      <select class="select" value=${by} onChange=${(e) => change(e.target.value)}>${Object.entries(SELF_BY).map(([id, c]) => html`<option key=${id} value=${id}>${c.label[lang]}</option>`)}</select>
+      <span class="tiny faint">${by === 'set' ? L('Para cuando el conjunto es la producción de una persona, un grupo, una institución o una revista, y toda cita que llega desde él es propia.', 'For when the dataset is the output of one person, one group, one institution or one journal, and every citation coming from it is its own.')
+        : by === 'authors' ? L('La autocita de autor, la más habitual. Sirve para cualquier conjunto.', 'Author self-citation, the most usual one. It works for any dataset.')
+          : by === 'source' ? L('La autocita de revista, es decir, cuánto se cita cada fuente a sí misma.', 'Journal self-citation, that is, how much each source cites itself.')
+            : L('La misma cuenta a otra escala, para ver cuánto se citan entre sí quienes comparten institución o país.', 'The same count at another scale, to see how much those sharing an institution or a country cite one another.')}</span></div>
+    ${withRefs === 0 ? html`<${Note} kind="plain">${L('Los registros no incluyen referencias citadas, así que no se puede saber qué citas llegan desde el conjunto. Expórtalas desde Web of Science o Scopus, o añádelas con OpenAlex.', 'Records include no cited references, so there is no telling which citations come from the dataset. Export them from Web of Science or Scopus, or add them with OpenAlex.')}<//>`
       : info ? html`<div class="col" style="gap:7px">
-          ${Row(L('Citas entre documentos del conjunto', 'Citations between documents of the dataset'), fmt(info.pairs))}
-          ${Row(L('De ellas, autocitas', 'Of those, self-citations'), fmt(info.self), info.pairs ? `${pc} %` : null)}
-          ${Row(L('Documentos citados desde el conjunto', 'Documents cited from within the dataset'), fmt(info.cited), L(`de ${fmt(info.records)}`, `of ${fmt(info.records)}`))}
-          ${info.pairs > 0 && html`<div class="meter" style="height:8px;margin-top:2px" title=${L(`${pc} % de las citas internas son autocitas`, `${pc}% of internal citations are self-citations`)}><i style=${`width:${pc}%`}></i></div>`}
-          ${info.pairs >= 10 && pc >= 80 && html`<div class="small muted">${L('Un porcentaje tan alto es lo esperable cuando el conjunto reúne la producción de una misma persona o de un mismo grupo, porque entonces casi todas las citas internas comparten algún firmante.', 'Such a high share is to be expected when the dataset gathers the output of one person or one group, because then nearly every internal citation shares an author.')}</div>`}
+          ${info.total > 0 ? html`
+            ${Row(L('Citas totales de los documentos', 'Total citations of the documents'), fmt(info.total), L(`según las bases de datos, en ${fmt(info.counted)} documentos`, `as the databases give them, in ${fmt(info.counted)} documents`))}
+            ${Row(L('Llegan desde este conjunto', 'Come from this dataset'), fmt(info.inside), pcTxt(info.inside, info.total))}
+            ${Row(L('Son autocitas', 'Are self-citations'), fmt(info.self), pcTxt(info.self, info.total), true)}
+            <div class="meter" style="height:8px;margin-top:2px" title=${L('Autocitas sobre el total de citas', 'Self-citations over total citations')}><i style=${`width:${Math.min(100, (info.self / info.total) * 100)}%`}></i></div>`
+            : html`${Row(L('Citas que llegan desde este conjunto', 'Citations that come from this dataset'), fmt(info.pairs))}${Row(L('Son autocitas', 'Are self-citations'), fmt(info.all), null, true)}
+              <div class="small muted">${L('Los registros no traen recuento de citas, así que no hay total con el que compararlas.', 'Records carry no citation count, so there is no total to compare them with.')}</div>`}
+          <div class="small muted">${L('Es un mínimo. Solo se ven las citas que llegan desde documentos de este conjunto, así que la estimación mejora cuanto más completa esté aquí la producción de quien se estudia.', 'It is a minimum. Only citations coming from documents of this dataset can be seen, so the estimate improves the more complete the output of whoever is studied is here.')}</div>
           ${info.stale && html`<div class="small" style="color:var(--warn)">${L('Los datos han cambiado desde que se calculó. Vuelve a calcular para ponerlo al día.', 'The data have changed since it was counted. Count again to bring it up to date.')}</div>`}
         </div>` : html`<div class="small muted">${L(`${fmt(withRefs)} de ${fmt(total)} registros traen referencias citadas.`, `${fmt(withRefs)} of ${fmt(total)} records carry cited references.`)}</div>`}
     <div class="row" style="margin-top:14px">${info && html`<a class="small" onClick=${clear}>${L('Quitar', 'Remove')}</a>`}<div class="grow"></div>
-      ${info && html`<button class="btn" onClick=${toSheet} title=${L('Añade a la hoja las columnas «Citas en el conjunto» y «Autocitas»', 'Adds the columns "Citations in the dataset" and "Self-citations" to the sheet')}>${L('Ver por documento en la hoja', 'See per document in the sheet')}</button>`}
-      <button class="btn primary" disabled=${!withRefs} onClick=${run}>${info ? L('Volver a calcular', 'Count again') : L('Calcular autocitas', 'Count self-citations')}</button></div>
-    <div class="tiny faint" style="margin-top:10px">${L('No son todas las citas que recibe cada trabajo, solo las que le llegan desde este conjunto. Los autores se comparan por su nombre, así que conviene unificar antes las variantes en Limpieza. Citarse es habitual y legítimo. Método de Aksnes (2003) y de Glänzel, Thijs y Schlemmer (2004).', 'These are not all the citations each work receives, only those reaching it from this dataset. Authors are compared by name, so unify the variants under Cleaning first. Citing oneself is common and legitimate. Method after Aksnes (2003) and Glänzel, Thijs and Schlemmer (2004).')}</div>
+      ${info && html`<button class="btn" onClick=${toSheet} title=${L('Añade a la hoja las columnas «Citas desde el conjunto» y «Autocitas»', 'Adds the columns "Citations from the dataset" and "Self-citations" to the sheet')}>${L('Ver por documento en la hoja', 'See per document in the sheet')}</button>`}
+      <button class="btn primary" disabled=${!withRefs} onClick=${() => run()}>${info ? L('Volver a calcular', 'Count again') : L('Calcular autocitas', 'Count self-citations')}</button></div>
+    <div class="tiny faint" style="margin-top:10px">${L('Los nombres se comparan tal como están escritos, así que conviene unificar antes las variantes en Limpieza. Citarse es habitual y legítimo. Método de Aksnes (2003) y de Glänzel, Thijs y Schlemmer (2004).', 'Names are compared as written, so unify the variants under Cleaning first. Citing oneself is common and legitimate. Method after Aksnes (2003) and Glänzel, Thijs and Schlemmer (2004).')}</div>
   </div>`;
 }
 
