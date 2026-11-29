@@ -7,7 +7,6 @@ desktop.ini
 
 # Lecturas de base y exportaciones reales de bases de datos, material de trabajo que no
 # se redistribuye (las exportaciones de Web of Science y Scopus están sujetas a licencia).
-# Viven en OneDrive y aquí solo hay un enlace a esas carpetas, por eso van sin barra final
-# (así se ignora tanto la carpeta como el enlace).
+# Están en esta misma carpeta y solo las sincroniza OneDrive.
 documents
 samples
