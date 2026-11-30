@@ -44,7 +44,7 @@ function RecordModal({ ws, id }) {
       <td>${f.id === 'countries' ? r.countries.map((c) => countryName(c, lang)).join('; ') : cellText(r, f.id, lang)}
         ${Object.entries(alt).filter(([, vals]) => vals[f.id] != null).map(([db, vals]) => html`<div class="small muted" style="margin-top:4px"><${DbPill} db=${db} /> ${formatCell(f.id, vals[f.id])}</div>`)}</td></tr>`)}
       ${Object.entries(r.refs || {}).map(([db, list]) => html`<tr key=${'refs' + db}><th style="vertical-align:top">${L('Referencias', 'References')} <${DbPill} db=${db} /></th>
-        <td class="small muted">${list.slice(0, 6).join(' · ')}${list.length > 6 ? ` … (+${list.length - 6})` : ''}</td></tr>`)}
+        <td class="small muted">${list.slice(0, 6).join(' | ')}${list.length > 6 ? ` … (+${list.length - 6})` : ''}</td></tr>`)}
     </tbody></table><div class="sp-16"></div><//>`;
 }
 
@@ -95,7 +95,7 @@ export function SheetPanel({ ws }) {
       ...options.map((k) => ({ label: tx(KINDS[k].label), hint: tx(KINDS[k].desc), on: k === kind, onClick: () => { setKind(ws, c, k); touchMeta(ws); bump((x) => x + 1); } })),
       ...(options.length === 1 ? [{ label: L('Este tipo no se puede cambiar', 'This type cannot be changed'), hint: L('Lo fija el dato que guarda la columna', 'It is set by the data the column holds'), off: true }] : []),
       { sep: true }, { head: L('Contenido', 'Content') },
-      { label: `${fmt(ck.filled)} ${L('con dato', 'filled')} · ${fmt(ck.empty)} ${L('vacías', 'empty')}`, hint: ck.distinct != null ? `${fmt(ck.distinct)} ${L('valores distintos', 'distinct values')}` : null, off: true },
+      { label: `${fmt(ck.filled)} ${L('con dato', 'filled')} | ${fmt(ck.empty)} ${L('vacías', 'empty')}`, hint: ck.distinct != null ? `${fmt(ck.distinct)} ${L('valores distintos', 'distinct values')}` : null, off: true },
       ...(ck.empty ? [{ label: L('Ver los registros sin dato', 'See the records without a value'), icon: 'eye', onClick: () => setState({ sheetFilter: { missing: c, label: L('Sin dato en ', 'No value in ') + tx(FIELD[c].label) } }) }] : []),
       ...(ck.bad.length ? [{ sep: true }, { head: L('No encajan con el tipo', 'They do not fit the type') },
         { label: L('Valores que ', 'Values that ') + tx(ck.why), icon: 'alert', hint: L('Ver esos registros', 'See those records'), right: html`<span class="num small">${fmt(ck.bad.length)}</span>`, onClick: () => setState({ sheetFilter: { ids: new Set(ck.bad), label: `${tx(FIELD[c].label)}, ${tx(ck.why)}` } }) },
@@ -177,6 +177,6 @@ export function SheetPanel({ ws }) {
         </div>`)}
       </div>
     </div>
-    <div class="tiny faint" style="margin-top:8px">${L('Doble clic para editar una celda · el icono de cada columna dice su tipo de dato y se pone en ámbar si hay valores que no encajan · los valores múltiples se separan con punto y coma · las celdas rayadas están vacías · ≠ indica que otra base de datos da un valor distinto.', 'Double-click to edit a cell · the icon of each column tells its data type and turns amber when values do not fit · multiple values are separated by semicolons · striped cells are empty · ≠ means another database gives a different value.')}</div>
+    <div class="tiny faint" style="margin-top:8px">${L('Doble clic para editar una celda | el icono de cada columna dice su tipo de dato y se pone en ámbar si hay valores que no encajan | los valores múltiples se separan con punto y coma | las celdas rayadas están vacías | ≠ indica que otra base de datos da un valor distinto.', 'Double-click to edit a cell | the icon of each column tells its data type and turns amber when values do not fit | multiple values are separated by semicolons | striped cells are empty | ≠ means another database gives a different value.')}</div>
   </div>`;
 }

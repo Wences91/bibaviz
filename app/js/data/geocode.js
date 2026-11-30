@@ -18,7 +18,7 @@ async function rorMatch(name) {
       const loc = hit?.organization?.locations?.[0]?.geonames_details;
       if (!loc || loc.lat == null) return null;
       const label = hit.organization.names?.find((n) => n.types?.includes('ror_display'))?.value || hit.organization.names?.[0]?.value || name;
-      return { lat: loc.lat, lng: loc.lng, cc: loc.country_code || '', src: 'ror', label: `${label} · ${loc.name || ''}`, ror: (hit.organization.id || '').replace('https://ror.org/', '') };
+      return { lat: loc.lat, lng: loc.lng, cc: loc.country_code || '', src: 'ror', label: `${label} | ${loc.name || ''}`, ror: (hit.organization.id || '').replace('https://ror.org/', '') };
     } catch (e) {
       if (/429|50\d/.test(String(e.message))) { await sleep(4000 * (attempt + 1)); continue; }
       return null;
@@ -49,7 +49,7 @@ export async function geocodeInstitutions(ws, names, { useOsm = false, onProgres
       const insts = await institutionsByRor(rors, { isCancelled });
       for (const inst of insts.values()) {
         const k = nk(inst.display_name || ''); const name = pending.get(k);
-        if (name && inst.geo?.latitude != null) { out[name] = { lat: inst.geo.latitude, lng: inst.geo.longitude, cc: inst.country_code || inst.geo.country_code || '', src: 'openalex', label: `${inst.display_name} · ${inst.geo.city || ''}` }; pending.delete(k); }
+        if (name && inst.geo?.latitude != null) { out[name] = { lat: inst.geo.latitude, lng: inst.geo.longitude, cc: inst.country_code || inst.geo.country_code || '', src: 'openalex', label: `${inst.display_name} | ${inst.geo.city || ''}` }; pending.delete(k); }
       }
     } catch { /* continue with the other services */ }
   }

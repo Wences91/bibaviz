@@ -34,14 +34,14 @@ export function makeContext(ws, view, lang, hooks = {}) {
     entities(level) { let e = cache.get(level); if (!e) cache.set(level, e = buildEntities(records, level, { lang, citeOrder, genderMap: ws.gender })); return e; },
   };
 }
-/** "Source: WoS, Scopus · 176 documents, 2018–2026" — every figure should say where it comes from. */
+/** "Source: WoS, Scopus. 176 documents, 2018–2026" — every figure should say where it comes from. */
 export function autoNote(ctx) {
   const dbs = [...new Set(ctx.records.flatMap((r) => r.db))].map((d) => DBS[d]?.name || d);
   const yr = yearRange(ctx.records); const n = ctx.records.length;
   const filtered = n !== ctx.ws.records.length;
   return ctx.lang === 'es'
-    ? `Fuente: ${dbs.join(', ')} · ${fmt(n)} documentos${filtered ? ` (de ${fmt(ctx.ws.records.length)})` : ''}${yr ? `, ${yr[0]}–${yr[1]}` : ''}`
-    : `Source: ${dbs.join(', ')} · ${fmt(n)} documents${filtered ? ` (of ${fmt(ctx.ws.records.length)})` : ''}${yr ? `, ${yr[0]}–${yr[1]}` : ''}`;
+    ? `Fuente: ${dbs.join(', ')}. ${fmt(n)} documentos${filtered ? ` (de ${fmt(ctx.ws.records.length)})` : ''}${yr ? `, ${yr[0]}–${yr[1]}` : ''}`
+    : `Source: ${dbs.join(', ')}. ${fmt(n)} documents${filtered ? ` (of ${fmt(ctx.ws.records.length)})` : ''}${yr ? `, ${yr[0]}–${yr[1]}` : ''}`;
 }
 
 /* ---------- defence against views that cannot be drawn ---------- */

@@ -11,7 +11,8 @@ import { importBatch } from '../data/workspace.js';
 import { overlap } from '../data/merge.js';
 import { DBS, DB_ORDER } from '../data/schema.js';
 import { findIssues } from '../data/issues.js';
-import { Modal, Choice, Note, Steps, DropZone, Acc } from './components.js';
+import { Modal, Choice, Note, Steps, DropZone } from './components.js';
+import { Brand, Formats } from './brands.js';
 import { OpenAlexSearch } from './openalex.js';
 
 export const DB_NOTES = {
@@ -24,24 +25,58 @@ export const DB_NOTES = {
 };
 export function DbPill({ db }) { return html`<span class=${'dbpill db-' + db}>${DBS[db]?.short || db}</span>`; }
 
-function HowToExport() {
-  return html`<div class="card" style="overflow:hidden"><${Acc} title=${L('¿Cómo exporto los datos de cada base?', 'How do I export data from each database?')} icon="help">
-    <div class="prose small">
-      <p><b>Web of Science.</b> ${L('Exportar → «Archivo delimitado por tabulaciones» o «Texto sin formato», eligiendo «Registro completo y referencias citadas». Máximo 500–1000 registros por archivo, aunque puedes añadir varios.', 'Export → "Tab delimited file" or "Plain text file", choosing "Full Record and Cited References". Up to 500–1000 records per file, though you can add several.')}</p>
-      <p><b>Scopus.</b> ${L('Exportar → CSV, marcando toda la información (citas, afiliaciones, resumen, palabras clave y referencias).', 'Export → CSV, ticking all the information (citation, affiliations, abstract, keywords and references).')}</p>
-      <p><b>OpenAlex.</b> ${L('En la web, Exportar → CSV. También admite JSON de la API, o puedes recuperarlos aquí mismo con «Buscar en OpenAlex».', 'On the website, Export → CSV. API JSON is also accepted, or you can retrieve them right here with "Search OpenAlex".')}</p>
-      <p><b>RIS / BibTeX.</b> ${L('Exportaciones de Zotero, Mendeley, Dialnet, Dimensions, PubMed… con metadatos básicos.', 'Exports from Zotero, Mendeley, Dimensions, PubMed… with basic metadata.')}</p>
-    </div><//></div>`;
+// How to get the file out of each database, as the steps to follow on its website. `say` is
+// what to do and `ui` the exact words of the button or option to look for there.
+const HOW = [
+  { id: 'wos', file: '.txt', steps: [
+    { say: { es: 'Haz la búsqueda', en: 'Run the search' } },
+    { say: { es: 'Pulsa', en: 'Press' }, ui: { es: 'Exportar', en: 'Export' } },
+    { say: { es: 'Elige', en: 'Choose' }, ui: { es: 'Archivo delimitado por tabulaciones', en: 'Tab delimited file' }, or: { es: 'Texto sin formato', en: 'Plain text file' } },
+    { say: { es: 'En el contenido,', en: 'As content,' }, ui: { es: 'Registro completo y referencias citadas', en: 'Full Record and Cited References' } },
+  ], note: { es: 'Cada archivo admite entre 500 y 1.000 registros. Si hay más, expórtalos por tramos y añade aquí todos los archivos.', en: 'Each file takes between 500 and 1,000 records. If there are more, export them in ranges and add all the files here.' } },
+  { id: 'scopus', file: '.csv', steps: [
+    { say: { es: 'Haz la búsqueda', en: 'Run the search' } },
+    { say: { es: 'Pulsa', en: 'Press' }, ui: { es: 'Exportar', en: 'Export' } },
+    { say: { es: 'Elige', en: 'Choose' }, ui: { es: 'CSV', en: 'CSV' } },
+    { say: { es: 'Marca toda la información', en: 'Tick all the information' }, ui: { es: 'Citas, afiliaciones, resumen, palabras clave y referencias', en: 'Citation, affiliations, abstract, keywords and references' } },
+  ], note: { es: 'Sin las referencias no se pueden hacer redes de citación, y sin las afiliaciones, ni mapas ni colaboración.', en: 'Without the references no citation networks can be built, and without affiliations, neither maps nor collaboration.' } },
+  { id: 'openalex', file: '.csv', steps: [
+    { say: { es: 'Haz la búsqueda en openalex.org', en: 'Run the search on openalex.org' } },
+    { say: { es: 'Pulsa', en: 'Press' }, ui: { es: 'Export', en: 'Export' } },
+    { say: { es: 'Elige', en: 'Choose' }, ui: { es: 'CSV', en: 'CSV' } },
+  ], note: { es: 'También se admite el JSON de su API. O sáltate la exportación y recupera los registros desde aquí con «Buscar en OpenAlex».', en: 'JSON from its API is accepted too. Or skip the export and retrieve the records from here with "Search OpenAlex".' } },
+  { id: 'ris', name: 'RIS, BibTeX', file: '.ris .bib', steps: [
+    { say: { es: 'En Zotero, Mendeley, Dialnet, Dimensions o PubMed, selecciona los registros', en: 'In Zotero, Mendeley, Dimensions or PubMed, select the records' } },
+    { say: { es: 'Expórtalos en', en: 'Export them as' }, ui: { es: 'RIS', en: 'RIS' }, or: { es: 'BibTeX', en: 'BibTeX' } },
+  ], note: { es: 'Son formatos de intercambio con metadatos básicos, sin citas ni referencias, así que no todo se puede analizar con ellos.', en: 'They are exchange formats with basic metadata, with no citations or references, so not everything can be analysed with them.' } },
+];
+/** The steps to export from each database, drawn as a path of numbered boxes. */
+export function HowToExport() {
+  return html`<div class="how">${HOW.map((h) => html`<div class="how-db" key=${h.id}>
+    <div class="how-head">${h.name ? html`<b>${h.name}</b>` : html`<${Brand} id=${h.id} />`}<span class="grow"></span><span class="tiny faint">${L('Archivo que obtienes', 'File you get')}</span><span class="dbpill">${h.file}</span></div>
+    <div class="how-steps">${h.steps.map((st, i) => html`<div class="how-pair" key=${i}>${i > 0 && html`<${Icon} name="arrowR" size=${14} cls="how-arrow" />`}<div class="how-step">
+      <span class="num">${i + 1}</span><span>${L(st.say.es, st.say.en)}${st.ui && html` <span class="how-ui">${L(st.ui.es, st.ui.en)}</span>`}${st.or && html` ${L('o', 'or')} <span class="how-ui">${L(st.or.es, st.or.en)}</span>`}</span></div></div>`)}</div>
+    <div class="tiny faint">${L(h.note.es, h.note.en)}</div>
+  </div>`)}</div>`;
 }
+function HowToModal() {
+  return html`<${Modal} size="wide" title=${L('Cómo exportar los datos de cada base', 'How to export the data from each database')}
+      subtitle=${L('Exporta siempre el registro completo. Lo que no se exporta no se puede analizar después.', 'Always export the full record. What is not exported cannot be analysed later.')}
+      footer=${html`<div class="grow"></div><button class="btn primary" onClick=${closeModal}>${L('Entendido', 'Got it')}</button>`}>
+    <${HowToExport} /><//>`;
+}
+/** Opens the export instructions on their own. */
+export const openHowTo = () => openModal(() => html`<${HowToModal} />`);
 
-function ImportFlow({ ws, initial = [], onDone }) {
+function ImportFlow({ ws, initial = [], onDone, search = false, query = '' }) {
   const [step, setStep] = useState(0);
   const [files, setFiles] = useState(initial);
   const [reading, setReading] = useState(false);
   const [useTitle, setUseTitle] = useState(ws.settings.useTitle);
   const [priority, setPriority] = useState(ws.settings.priority);
   const [result, setResult] = useState(null);
-  const [api, setApi] = useState(false);
+  const [api, setApi] = useState(search);   // the OpenAlex search, instead of the files
+  const [how, setHow] = useState(false);
   const good = files.filter((f) => !f.error);
   const incoming = good.reduce((s, f) => s + f.records.length, 0);
 
@@ -77,13 +112,15 @@ function ImportFlow({ ws, initial = [], onDone }) {
 
   let body;
   if (step === 0) {
-    body = api ? html`<${OpenAlexSearch} onCancel=${() => setApi(false)} onResult=${(f) => { setFiles((cur) => [...cur, f]); setApi(false); }} />` : html`
+    body = api ? html`<${OpenAlexSearch} initial=${query} onCancel=${() => setApi(false)} onResult=${(f) => { setFiles((cur) => [...cur, f]); setApi(false); }} />` : html`
       <${DropZone} onFiles=${addFiles} onPick=${async () => addFiles(await pickFiles({ multiple: true, accept: '.txt,.csv,.tsv,.ris,.bib,.json,.jsonl,.ciw' }))}
         title=${L('Suelta aquí tus archivos o haz clic para elegirlos', 'Drop your files here or click to choose them')}
-        text=${L('Web of Science, Scopus, OpenAlex, RIS o BibTeX. Puedes mezclar varias bases de datos y se combinarán en un único conjunto.', 'Web of Science, Scopus, OpenAlex, RIS or BibTeX. You can mix several databases and they will be combined into a single dataset.')} />
+        text=${html`<${Formats} /><br />${L('Puedes mezclar varias bases de datos y se combinarán en un único conjunto.', 'You can mix several databases and they will be combined into a single dataset.')}`} />
       <div class="sp-8"></div>
-      <div class="row"><span class="small muted">${L('¿No tienes archivo?', 'No file at hand?')}</span>
-        <button class="btn sm" onClick=${() => setApi(true)}><${Icon} name="search" size=${15} /> ${L('Buscar en OpenAlex', 'Search OpenAlex')}</button></div>
+      <div class="row wrap"><span class="small muted">${L('¿No tienes archivo?', 'No file at hand?')}</span>
+        <button class="btn sm" onClick=${() => setApi(true)}><${Icon} name="search" size=${15} /> ${L('Buscar en OpenAlex', 'Search OpenAlex')}</button>
+        <button class=${'btn sm' + (how ? ' primary' : '')} onClick=${() => setHow(!how)}><${Icon} name="help" size=${15} /> ${L('Cómo exportar de cada base', 'How to export from each database')}</button></div>
+      ${how && html`<div class="sp-16"></div><${HowToExport} />`}
       ${reading && html`<div class="sp-16"></div><div class="row"><div class="spinner"></div><span class="muted">${L('Leyendo archivos…', 'Reading files…')}</span></div>`}
       ${files.length > 0 && html`<div class="sp-16"></div><div class="card list">${files.map((f) => html`<div class="item" key=${f.name}>
         <${Icon} name=${f.error ? 'alert' : 'check'} style=${`color:${f.error ? 'var(--danger)' : 'var(--ok)'}`} />
@@ -91,7 +128,7 @@ function ImportFlow({ ws, initial = [], onDone }) {
           <div class="small muted">${f.error ? (f.format === 'unknown' ? L('No se reconoce el formato de este archivo.', 'The format of this file is not recognised.') : L('No se han podido leer registros', 'No records could be read') + (f.error !== 'empty' ? ` (${f.error})` : '.'))
             : html`${f.db && html`<${DbPill} db=${f.db} />`} ${fmt(f.records.length)} ${plural(f.records.length, 'registro', 'registros', 'record', 'records')}`}</div></div>
         <button class="btn ghost sm icon" onClick=${() => setFiles(files.filter((x) => x !== f))}><${Icon} name="x" size=${15} /></button></div>`)}</div>`}
-      <div class="sp-16"></div><${HowToExport} />`;
+`;
   } else if (step === 1 && preview) {
     const extra = preview.title.mergedTitle; const noDoi = preview.title.noDoi;
     body = html`
@@ -123,7 +160,7 @@ function ImportFlow({ ws, initial = [], onDone }) {
       <p class="muted small" style="margin:4px 0 14px">${L('Ordena las bases de datos. Para título, año, fuente, tipo documental, autores, afiliaciones, palabras clave de autor y acceso abierto se usa el dato de la primera; las siguientes solo rellenan huecos.', 'Order the databases. For title, year, source, document type, authors, affiliations, author keywords and open access, the value from the first one is used; the following ones only fill gaps.')}</p>
       <div class="card list">${present.map((d, i) => html`<div class="item" key=${d}>
         <span class="badge ${i === 0 ? 'teal' : ''}" style="min-width:26px;justify-content:center">${i + 1}</span>
-        <div class="grow"><div style="font-weight:620">${DBS[d].name}</div><div class="small muted">${L(DB_NOTES[d].es, DB_NOTES[d].en)}</div></div>
+        <div class="grow"><div style="font-weight:620"><${Brand} id=${d} /></div><div class="small muted">${L(DB_NOTES[d].es, DB_NOTES[d].en)}</div></div>
         <button class="btn ghost sm icon" disabled=${i === 0} onClick=${() => move(priority.indexOf(d), priority.indexOf(present[i - 1]) - priority.indexOf(d))}><${Icon} name="chevU" size=${15} /></button>
         <button class="btn ghost sm icon" disabled=${i === present.length - 1} onClick=${() => move(priority.indexOf(d), priority.indexOf(present[i + 1]) - priority.indexOf(d))}><${Icon} name="chevD" size=${15} /></button></div>`)}</div>
       <div class="sp-16"></div>
@@ -135,7 +172,7 @@ function ImportFlow({ ws, initial = [], onDone }) {
       <div class="tiles">
         <div class="tile"><div class="k">${L('Registros únicos', 'Unique records')}</div><div class="v num">${fmt(result.after)}</div></div>
         <div class="tile"><div class="k">${L('Nuevos', 'New')}</div><div class="v num">${fmt(result.added)}</div></div>
-        <div class="tile"><div class="k">${L('Duplicados fusionados', 'Duplicates merged')}</div><div class="v num">${fmt(result.mergedDoi + result.mergedTitle + (result.mergedId || 0))}</div><div class="s">${fmt(result.mergedDoi)} DOI · ${fmt(result.mergedTitle)} ${L('título', 'title')}${result.mergedId ? ` · ${fmt(result.mergedId)} ${L('ya estaban', 'already there')}` : ''}</div></div>
+        <div class="tile"><div class="k">${L('Duplicados fusionados', 'Duplicates merged')}</div><div class="v num">${fmt(result.mergedDoi + result.mergedTitle + (result.mergedId || 0))}</div><div class="s">${fmt(result.mergedDoi)} DOI, ${fmt(result.mergedTitle)} ${L('título', 'title')}${result.mergedId ? `, ${fmt(result.mergedId)} ${L('ya estaban', 'already there')}` : ''}</div></div>
       </div>
       ${ov.length > 1 && html`<div class="sp-24"></div><h3>${L('Solapamiento entre bases de datos', 'Overlap between databases')}</h3><div class="sp-8"></div>
         <div class="col" style="gap:7px">${ov.map((o) => html`<div class="row" key=${o.dbs.join('+')}>
@@ -153,15 +190,21 @@ function ImportFlow({ ws, initial = [], onDone }) {
       ${reading && step > 0 && html`<div class="spinner"></div>`}
       <button class="btn primary lg" disabled=${!good.length || reading} onClick=${next}>${step === lastStep - 1 ? L('Importar', 'Import') + ` ${fmt(incoming)}` : L('Continuar', 'Continue')} <${Icon} name="arrowR" size=${15} /></button>`;
 
-  return html`<${Modal} size="wide" eyebrow=${html`<${Steps} steps=${stepNames} current=${step} />`}
-    title=${[L('Importar datos', 'Import data'), L('Duplicados', 'Duplicates'), needPriority ? L('Prioridad entre bases de datos', 'Database priority') : L('Datos importados', 'Data imported'), L('Datos importados', 'Data imported')][step]}
+  return html`<${Modal} size="wide" eyebrow=${api ? null : html`<${Steps} steps=${stepNames} current=${step} />`}
+    title=${api ? html`${L('Buscar en', 'Search')} <${Brand} id="openalex" />` : [L('Importar datos', 'Import data'), L('Duplicados', 'Duplicates'), needPriority ? L('Prioridad entre bases de datos', 'Database priority') : L('Datos importados', 'Data imported'), L('Datos importados', 'Data imported')][step]}
+    subtitle=${api ? L('Recupera los registros desde aquí, sin pasar por su web. Después se importan como cualquier otro archivo.', 'Retrieve the records from here, without going through its website. They are then imported like any other file.') : null}
     footer=${footer}>${body}<div class="sp-8"></div><//>`;
 }
 
-/** Opens the import assistant on a workspace. onDone receives the merge statistics. */
-export function openImport(ws, { files = [], onDone } = {}) {
-  openModal(() => html`<${ImportFlow} ws=${ws} initial=${files} onDone=${(stats) => { afterDataChange(ws, true); onDone?.(stats); }} />`);
+/**
+ * Opens the import assistant on a workspace. onDone receives the merge statistics. With
+ * `search` it opens straight on the OpenAlex search, with `query` already written in it.
+ */
+export function openImport(ws, { files = [], onDone, search = false, query = '' } = {}) {
+  openModal(() => html`<${ImportFlow} ws=${ws} initial=${files} search=${search} query=${query} onDone=${(stats) => { afterDataChange(ws, true); onDone?.(stats); }} />`);
 }
+/** Opens the OpenAlex search on its own. */
+export const openSearch = (ws, opts = {}) => openImport(ws, { ...opts, search: true });
 
 /** Warns once per project that visualisations are linked to the data. */
 export function afterDataChange(ws, fromImport = false) {

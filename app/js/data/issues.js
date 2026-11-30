@@ -53,7 +53,7 @@ export function findIssues(ws, { now = new Date() } = {}) {
   /* citations coverage when databases are mixed */
   const citeFields = [['wos', 'citesWos'], ['scopus', 'citesScopus'], ['openalex', 'citesOpenalex']].filter(([d]) => dbs.includes(d));
   if (citeFields.length > 1) {
-    const cov = citeFields.map(([d, f]) => `${DBS[d].short} ${p(recs.filter((r) => r[f] != null).length, total)} %`).join(' · ');
+    const cov = citeFields.map(([d, f]) => `${DBS[d].short} ${p(recs.filter((r) => r[f] != null).length, total)} %`).join(' | ');
     add({ id: 'cites-mixed', severity: 'mid', n: total,
       title: { es: 'Las citas proceden de bases de datos distintas', en: 'Citations come from different databases' },
       detail: { es: `Cobertura de citas — ${cov}. Los recuentos no son comparables entre bases (OpenAlex y Scopus suelen dar más citas que WoS). Para comparar documentos usa las citas de una sola base; el indicador «Citas» combina por prioridad y solo es orientativo.`, en: `Citation coverage — ${cov}. Counts are not comparable across databases (OpenAlex and Scopus usually report more citations than WoS). To compare documents use citations from a single database; the "Citations" indicator combines them by priority and is only indicative.` } });

@@ -6,6 +6,11 @@ import { openalexWork } from './parsers.js';
 
 const BASE = 'https://api.openalex.org';
 export const OA_TYPES = ['article', 'review', 'book-chapter', 'book', 'preprint', 'dissertation', 'dataset', 'report', 'editorial', 'letter'];
+/** Where the terms are looked for, with the parameter of the API for each. */
+export const OA_SCOPES = { tak: 'search.title_abstract_keywords', ta: 'search.title_and_abstract', title: 'search.title', full: 'search' };
+/** Types of source, as OpenAlex names them (the type of the primary source of each work). */
+export const OA_SOURCE_TYPES = ['journal', 'conference', 'repository', 'book series', 'ebook platform', 'other'];
+const shortId = (x) => String(x?.id || x || '').replace(/^https?:\/\/openalex\.org\//, '');
 export const getApiKey = () => prefs.get('openalexKey', '') || '';
 export const setApiKey = (k) => prefs.set('openalexKey', (k || '').trim());
 
@@ -22,15 +27,42 @@ async function call(path, params) {
   }
 }
 
-/** Builds the query-string parameters for a works search. */
-export function searchParams({ text = '', scope = 'tak', yearFrom, yearTo, types = [], lang = '' }) {
+/**
+ * Builds the query-string parameters for a works search. Everything given is combined (AND):
+ * terms looked for in `scope`, people (`authors`) and topics already resolved to their OpenAlex
+ * identifiers, period, document types, types of source, language, and whether the source must be
+ * on the CWTS core list or in DOAJ. With `topicMain` a topic counts only when it is the main one.
+ */
+export function searchParams({ text = '', scope = 'tak', yearFrom, yearTo, types = [], lang = '', authors = [], topics = [], topicMain = false, sourceTypes = [], core = false, doaj = false }) {
   const p = {}; const f = [];
-  if (text.trim()) p[scope === 'full' ? 'search' : 'search.title_abstract_keywords'] = text.trim();
+  if (text.trim()) p[OA_SCOPES[scope] || OA_SCOPES.tak] = text.trim();
+  if (authors.length) f.push('authorships.author.id:' + authors.map(shortId).join('|'));
+  if (topics.length) f.push((topicMain ? 'primary_topic.id:' : 'topics.id:') + topics.map(shortId).join('|'));
   if (yearFrom || yearTo) f.push(`publication_year:${yearFrom || 1500}-${yearTo || 2100}`);
   if (types.length) f.push('type:' + types.join('|'));
+  if (sourceTypes.length) f.push('primary_location.source.type:' + sourceTypes.join('|'));
+  if (core) f.push('primary_location.source.is_core:true');
+  if (doaj) f.push('primary_location.source.is_in_doaj:true');
   if (lang) f.push('language:' + lang);
   if (f.length) p.filter = f.join(',');
   return p;
+}
+/** Is there anything to search for? Terms, a person or a topic. */
+export const hasQuery = (q) => (q.text || '').trim().length > 1 || (q.authors || []).length > 0 || (q.topics || []).length > 0;
+/** The query as it is sent, in one line, to keep in the decisions log. */
+export function describeQuery(query) {
+  return Object.entries(searchParams(query)).map(([k, v]) => `${k}=${v}`).join(' & ');
+}
+/** People whose name matches: [{ id, name, hint, works }], the most productive first as OpenAlex returns them. */
+export async function findAuthors(name) {
+  const res = await call('/authors', { search: name.trim(), per_page: 8, select: 'id,display_name,orcid,works_count,last_known_institutions' });
+  return (res.results || []).map((a) => ({ id: shortId(a.id), name: a.display_name, works: a.works_count, orcid: (a.orcid || '').replace(/^https?:\/\/orcid\.org\//, ''),
+    hint: (a.last_known_institutions || []).slice(0, 2).map((i) => i.display_name + (i.country_code ? ` (${i.country_code})` : '')).join(', ') }));
+}
+/** Topics of the OpenAlex classification that match a text: [{ id, name, hint, works }]. */
+export async function findTopics(text) {
+  const res = await call('/topics', { search: text.trim(), per_page: 8, select: 'id,display_name,subfield,field,works_count' });
+  return (res.results || []).map((t) => ({ id: shortId(t.id), name: t.display_name, works: t.works_count, hint: [t.subfield?.display_name, t.field?.display_name].filter(Boolean).join(', ') }));
 }
 /** How many works a search returns (one cheap request). */
 export async function countWorks(query) {

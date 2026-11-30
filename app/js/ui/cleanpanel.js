@@ -15,13 +15,24 @@ import { Note, Empty, Choice } from './components.js';
 import { PaneHead } from './datapanels.js';
 import { DbPill, afterDataChange } from './importflow.js';
 
+// [id, icon, name, what it does, what depends on it]
 const TOOLS = [
-  ['authors', 'user', { es: 'Autores', en: 'Authors' }, { es: 'Une las distintas formas de escribir el nombre de una misma persona.', en: 'Joins the different ways of writing one person\'s name.' }],
-  ['institutions', 'building', { es: 'Instituciones', en: 'Institutions' }, { es: 'Unifica abreviaturas, idiomas y variantes de cada institución.', en: 'Unifies abbreviations, languages and variants of each institution.' }],
-  ['keywords', 'tag', { es: 'Palabras clave', en: 'Keywords' }, { es: 'Junta singulares y plurales, guiones y variantes del mismo término.', en: 'Joins singulars and plurals, hyphens and variants of the same term.' }],
-  ['sources', 'book', { es: 'Fuentes', en: 'Sources' }, { es: 'Detecta revistas escritas de más de una forma.', en: 'Finds journals written in more than one way.' }],
-  ['types', 'filter', { es: 'Tipos y periodo', en: 'Types & period' }, { es: 'Decide qué tipos documentales, qué tipos de fuente y qué años entran en el análisis.', en: 'Decide which document types, source types and years enter the analysis.' }],
-  ['versions', 'copy', { es: 'Posibles versiones', en: 'Possible versions' }, { es: 'Revisa trabajos con el mismo título que no se fusionaron solos.', en: 'Review works with the same title that were not merged automatically.' }],
+  ['authors', 'user', { es: 'Autores', en: 'Authors' }, { es: 'Une las distintas formas de escribir el nombre de una misma persona, como «García, J.» y «García, Juan».', en: 'Joins the different ways of writing one person\'s name, such as "García, J." and "García, Juan".' }, { es: 'De ello dependen los recuentos por autor y las redes de coautoría.', en: 'Counts per author and co-authorship networks depend on it.' }],
+  ['institutions', 'building', { es: 'Instituciones', en: 'Institutions' }, { es: 'Unifica siglas, idiomas y variantes de cada institución, como «UGR» y «Universidad de Granada».', en: 'Unifies acronyms, languages and variants of each institution, such as "UGR" and "Universidad de Granada".' }, { es: 'Afecta a las comparativas, a los mapas y a las redes de colaboración.', en: 'It affects comparisons, maps and collaboration networks.' }],
+  ['keywords', 'tag', { es: 'Palabras clave', en: 'Keywords' }, { es: 'Junta singulares y plurales, guiones y variantes del mismo término.', en: 'Joins singulars and plurals, hyphens and variants of the same term.' }, { es: 'Conviene hacerlo antes de cualquier mapa temático.', en: 'Worth doing before any thematic map.' }],
+  ['sources', 'book', { es: 'Fuentes', en: 'Sources' }, { es: 'Detecta revistas escritas de más de una forma, completas y abreviadas.', en: 'Finds journals written in more than one way, in full and abbreviated.' }, { es: 'De ello dependen los recuentos por revista.', en: 'Counts per journal depend on it.' }],
+  ['types', 'filter', { es: 'Tipos y periodo', en: 'Types & period' }, { es: 'Decide qué tipos documentales, qué tipos de fuente y qué años entran en el análisis, quedándote con lo que marques o eliminándolo.', en: 'Decide which document types, source types and years enter the analysis, keeping what you tick or removing it.' }, { es: 'Es donde se quita buena parte del ruido de OpenAlex.', en: 'It is where a good part of the noise of OpenAlex is removed.' }],
+  ['versions', 'copy', { es: 'Posibles versiones', en: 'Possible versions' }, { es: 'Revisa trabajos con el mismo título que no se fusionaron solos, como un preprint y su artículo.', en: 'Review works with the same title that were not merged automatically, such as a preprint and its article.' }, { es: 'Tú decides si cuentan como un trabajo o como dos.', en: 'You decide whether they count as one work or two.' }],
+];
+// The tools by what they do to the dataset: a normalisation changes how something is written
+// and removes nothing; a filter sets records aside; a review of versions settles what is one work.
+const TOOL_GROUPS = [
+  { ids: ['authors', 'institutions', 'keywords', 'sources'], label: { es: 'Normalizar', en: 'Normalise' },
+    text: { es: 'Unifican las distintas formas de escribir lo mismo. No quitan ningún registro. Cambian cómo se cuenta, porque cada variante sin unificar cuenta como un autor, una institución o un término distinto.', en: 'They unify the different ways of writing the same thing. They remove no record. They change how things are counted, because each variant left as it is counts as a different author, institution or term.' } },
+  { ids: ['types'], label: { es: 'Filtrar', en: 'Filter' },
+    text: { es: 'Apartan del conjunto lo que no quieres analizar. No borran nada, y cada filtro queda arriba, en «Activo ahora», y se puede quitar cuando quieras.', en: 'They set aside what you do not want to analyse. They delete nothing, and each filter stays at the top, under "Active now", and can be removed whenever you like.' } },
+  { ids: ['versions'], label: { es: 'Revisar duplicados', en: 'Review duplicates' },
+    text: { es: 'Lo que la importación no pudo decidir sola. Afecta a los recuentos de producción.', en: 'What the import could not settle on its own. It affects output counts.' } },
 ];
 const FIELD_OF = { authors: 'authors', institutions: 'institutions', sources: 'source' };
 
@@ -55,9 +66,9 @@ function VariantTool({ ws, tool }) {
       <div class="row" style="align-items:flex-start;gap:12px">
         <div class="grow" style="min-width:0">
           <div class="row wrap" style="gap:6px">${g.variants.map((v) => { const isOff = off[id + '|' + v.value]; const isT = v.value === target; return html`<button key=${v.value} class=${'btn sm' + (isT ? ' primary' : '')} style=${isOff ? 'opacity:.4;text-decoration:line-through' : null}
-            title=${isT ? L('Forma preferida', 'Preferred form') : L('Clic para usar como forma preferida · Mayús+clic para excluir del grupo', 'Click to use as preferred form · Shift+click to leave out of the group')}
+            title=${isT ? L('Forma preferida', 'Preferred form') : L('Clic para usar como forma preferida. Mayús+clic para excluir del grupo.', 'Click to use as preferred form. Shift+click to leave out of the group.')}
             onClick=${(e) => (e.shiftKey ? setOff({ ...off, [id + '|' + v.value]: !isOff }) : setCanon({ ...canon, [id]: v.value }))}>${v.value} <span class="num" style="opacity:.65">${fmt(v.n)}</span></button>`; })}</div>
-          <div class="tiny faint" style="margin-top:6px">${g.field === 'kwAuthor' ? L('Palabras clave de autor', 'Author keywords') + ' · ' : g.field === 'kwIndex' ? L('Palabras clave indexadas', 'Index keywords') + ' · ' : ''}→ ${target}</div>
+          <div class="tiny faint" style="margin-top:6px">${g.field === 'kwAuthor' ? L('Palabras clave de autor', 'Author keywords') + '  ' : g.field === 'kwIndex' ? L('Palabras clave indexadas', 'Index keywords') + '  ' : ''}→ ${target}</div>
         </div>
         <span class=${'badge ' + (g.confidence === 'high' ? 'green' : 'warn')}>${g.confidence === 'high' ? L('Seguro', 'Safe') : L('A revisar', 'To review')}</span>
         <button class="btn sm" onClick=${() => apply([g])}>${L('Unificar', 'Unify')}</button>
@@ -105,7 +116,7 @@ function TypesTool({ ws }) {
     const T = new Map(); const S = new Map(); const bump = (m, k, k2) => { let e = m.get(k); if (!e) m.set(k, e = { n: 0, by: new Map() }); e.n++; e.by.set(k2, (e.by.get(k2) || 0) + 1); };
     for (const r of ws.records) { bump(T, r.type || '', r.sourceType || ''); bump(S, r.sourceType || '', r.type || ''); }
     const typeName = (k) => (k ? (DOC_TYPES[k]?.[lang] || k) : L('Sin tipo', 'No type')); const kindName = (k) => (k ? (SOURCE_TYPES[k]?.[lang] || k) : L('Sin tipo de fuente', 'No source type'));
-    const mix = (by, name) => [...by.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, n]) => `${name(k)} ${fmt(n)}`).join(' · ');
+    const mix = (by, name) => [...by.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, n]) => `${name(k)} ${fmt(n)}`).join(' | ');
     return {
       types: [...T.entries()].sort((x, y) => y[1].n - x[1].n).map(([k, e]) => ({ key: k, name: typeName(k), n: e.n, minor: !!k && !DOC_TYPES[k]?.citable, tag: k && !DOC_TYPES[k]?.citable ? L('menor', 'minor') : null, sub: mix(e.by, kindName) })),
       kinds: [...S.entries()].sort((x, y) => y[1].n - x[1].n).map(([k, e]) => ({ key: k, name: kindName(k), n: e.n, sub: mix(e.by, typeName) })),
@@ -156,7 +167,7 @@ function VersionsTool({ ws }) {
   const pairs = useMemo(() => { const d = findDuplicates(ws.records, { useDoi: true, useTitle: true }); const kept = new Set(ws.flags.keptPairs || []); return d.conflicts.map(([i, j]) => [ws.records[i], ws.records[j]]).filter(([a, b]) => !kept.has(a.id + '|' + b.id)); }, [ws.dataVersion, (ws.flags.keptPairs || []).length]);
   if (!pairs.length) return html`<${Note}>${L('No quedan posibles versiones por revisar.', 'No possible versions left to review.')}<//>`;
   const card = (r) => html`<div class="grow" style="min-width:0;flex-basis:0"><div style="font-weight:600" class="small">${r.title}</div>
-    <div class="tiny muted" style="margin-top:3px">${r.db.map((d) => html`<${DbPill} db=${d} />`)} ${r.year ?? '—'} · ${DOC_TYPES[r.type]?.[lang] || r.type || '—'} · ${r.source || '—'}</div><div class="tiny faint">${r.doi || L('sin DOI', 'no DOI')}</div></div>`;
+    <div class="tiny muted" style="margin-top:3px">${r.db.map((d) => html`<${DbPill} db=${d} />`)} ${r.year ?? '—'}<span class="pipe"></span>${DOC_TYPES[r.type]?.[lang] || r.type || '—'}<span class="pipe"></span>${r.source || '—'}</div><div class="tiny faint">${r.doi || L('sin DOI', 'no DOI')}</div></div>`;
   const done = (msg) => { afterDataChange(ws); toast(msg); };
   return html`<div>
     <${Note} kind="plain">${L('Estos pares comparten título pero difieren en DOI, tipo o fuente. Suelen ser un preprint y su artículo, una comunicación y el artículo posterior, o un conjunto de datos asociado. Decide si cuentan como un trabajo o como dos, porque de ello dependen los recuentos de producción.', 'These pairs share a title but differ in DOI, type or source. They are usually a preprint and its article, a conference paper and the later article, or a companion dataset. Decide whether they count as one work or two, because output counts depend on it.')}<//>
@@ -184,11 +195,11 @@ function ActiveCleaning({ ws, list }) {
   const back = (x) => { const n = restoreRemoved(ws, x.id); if (n) { afterDataChange(ws); toast(L(`Filtro retirado, ${fmt(n)} registros recuperados`, `Filter taken away, ${fmt(n)} records back`)); } };
   return html`<div class="card active-clean" style="margin-bottom:18px">
     <div class="row" style="padding:11px 14px;gap:10px"><${Icon} name="filter" size=${16} style="color:var(--ink-3)" /><h3 class="grow">${L('Activo ahora', 'Active now')}</h3>
-      ${list.length > 0 && html`<span class="small muted">${removed > 0 ? L(`${fmt(removed)} registros fuera del conjunto`, `${fmt(removed)} records out of the dataset`) + ' · ' : ''}${fmt(ws.records.length)} ${L('dentro', 'in')}</span>`}</div>
+      ${list.length > 0 && html`<span class="small muted">${removed > 0 ? html`${L(`${fmt(removed)} registros fuera del conjunto`, `${fmt(removed)} records out of the dataset`)}<span class="pipe"></span>` : ''}${fmt(ws.records.length)} ${L('dentro', 'in')}</span>`}</div>
     ${list.length === 0 ? html`<div class="small muted" style="padding:0 14px 13px 40px">${L('Ningún filtro ni regla de limpieza. El conjunto está tal como se importó.', 'No cleaning filter or rule. The dataset is as it was imported.')}</div>`
       : html`<div class="list" style="border-top:1px solid var(--line)">${list.map((x) => (x.kind === 'filter' ? html`<div class="item" key=${x.id}>
           <div class="grow" style="min-width:0"><div class="ellipsis" style="font-weight:560" title=${tx(x.label)}>${tx(x.label)}</div>
-            <div class="tiny faint">${L('Filtro', 'Filter')} · ${x.at.slice(0, 10)}</div></div>
+            <div class="tiny faint">${L('Filtro', 'Filter')}, ${x.at.slice(0, 10)}</div></div>
           <span class="num small" style="color:var(--danger)">−${fmt(x.n)}</span>
           <button class="btn sm" disabled=${!canRestore(ws, x.id)} onClick=${() => back(x)}
             title=${canRestore(ws, x.id) ? L('Devuelve estos registros al conjunto', 'Puts these records back into the dataset') : L('Se aplicó con una versión anterior, que no guardaba los registros apartados. Para recuperarlos usa Restablecer, en Fuentes.', 'It was applied with an earlier version, which did not keep the records set aside. To get them back use Reset, under Sources.')}><${Icon} name="x" size=${13} /> ${L('Quitar filtro', 'Remove filter')}</button>
@@ -212,9 +223,12 @@ export function CleanPanel({ ws }) {
       ${ws.undo.length > 0 && html`<button class="btn" onClick=${undo}><${Icon} name="undo" size=${15} /> ${L('Deshacer', 'Undo')}</button>`}
     <//>
     ${(!tool || mine.length > 0) && html`<${ActiveCleaning} ws=${ws} list=${mine} />`}
-    ${!tool ? html`<div class="grid c3">${TOOLS.map(([id, icon, label, desc]) => html`<${Choice} key=${id} title=${tx(label)} text=${tx(desc)} artHeight=${64}
-        tag=${counts[id] ? html`<span class="badge teal">${fmt(counts[id])} ${id === 'types' || id === 'versions' ? (counts[id] === 1 ? L('filtro activo', 'active filter') : L('filtros activos', 'active filters')) : L('reglas activas', 'active rules')}</span>` : null}
-        art=${html`<${Icon} name=${icon} size=${30} style="color:var(--teal-ink)" />`} onClick=${() => setState({ cleanTool: id })} />`)}</div>`
+    ${!tool ? TOOL_GROUPS.map((grp) => html`<div class="tool-group" key=${grp.ids[0]}>
+        <div class="tool-group-head"><h3>${tx(grp.label)}</h3><p>${tx(grp.text)}</p></div>
+        <div class=${'grid ' + (grp.ids.length > 2 ? 'c4' : 'c2')}>${TOOLS.filter((t) => grp.ids.includes(t[0])).map(([id, icon, label, desc, why]) => html`<${Choice} key=${id} row=${grp.ids.length <= 2} title=${tx(label)} text=${tx(desc)} artHeight=${grp.ids.length > 2 ? 56 : null}
+          tag=${counts[id] ? html`<span class="badge teal">${fmt(counts[id])} ${id === 'types' || id === 'versions' ? (counts[id] === 1 ? L('filtro activo', 'active filter') : L('filtros activos', 'active filters')) : L('reglas activas', 'active rules')}</span>` : null}
+          art=${html`<${Icon} name=${icon} size=${28} style="color:var(--teal-ink)" />`} onClick=${() => setState({ cleanTool: id })}><div class="small faint">${tx(why)}</div><//>`)}</div>
+      </div>`)
       : tool === 'types' ? html`<${TypesTool} ws=${ws} />` : tool === 'versions' ? html`<${VersionsTool} ws=${ws} />` : html`<${VariantTool} key=${tool} ws=${ws} tool=${tool} />`}
   </div>`;
 }

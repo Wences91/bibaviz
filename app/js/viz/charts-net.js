@@ -54,7 +54,7 @@ export function network(st, view, ctx) {
   const byGender = overlay && om === 'gender' && !agg; const gOf = (n) => ctx.ws.gender?.[n.key]?.g || 'U';
   const colorOf = (n) => (byGender ? genderColor(gOf(n)) : overlay ? (n[om] == null ? NEUTRAL : fn(ot(n[om]))) : cScale(n.cluster));
   const maxOcc = d3.max(net.nodes, sizeOf) || 1;
-  const rScale = d3.scaleSqrt().domain([0, maxOcc]).range([3.2, Math.max(9, Math.min(agg ? 30 : 20, st.w / (agg ? 34 : 52), 0.34 * Math.sqrt((st.w * st.h) / net.nodes.length)))]);
+  const rScale = d3.scaleSqrt().domain([0, maxOcc]).range([3.2 * th.k, Math.max(9, Math.min(agg ? 30 : 20, st.w / (agg ? 34 : 52), 0.34 * Math.sqrt((st.w * st.h) / net.nodes.length))) * th.k]);
   const occTitle = net.sizeLabel ? net.sizeLabel[lang] : tr(lang, 'Documentos', 'Documents');
   const sizeTitle = sizeBy !== 'occ' ? CENTRALITY[sizeBy].label[lang] : agg ? (net.agg.nodeAgg === 'count' ? tr(lang, 'Elementos agregados', 'Items aggregated') : `${occTitle} (${NODE_AGG[net.agg.nodeAgg][lang].toLowerCase()})`) : occTitle;
   const sizeFmt = sizeBy === 'occ' ? null : fmtOf(sizeBy);
@@ -145,7 +145,7 @@ export function network(st, view, ctx) {
   // labels stay inside the plot, so that none is cut at its edge, and clear of every node
   const placed = placeLabels(pts.filter((p) => ls.keys.has(p.n.key)), { x: plot.x + 2, y: plot.y + 2, w: plot.w - 4, h: plot.h - 4 }, th, { force: ls.force, maxW: 150, avoid: [...pts, ...titled] });
   const labelSel = g.append('g').attr('font-size', th.mark).attr('fill', INK).style('pointer-events', 'none').selectAll('text').data(placed).join('text')
-    .attr('x', (d) => d.lx).attr('y', (d) => d.ly).attr('text-anchor', (d) => d.anchor).attr('font-weight', (d) => (sizeOf(d.n) >= maxOcc * 0.35 ? 650 : 500))
+    .attr('x', (d) => d.lx).attr('y', (d) => d.ly).attr('text-anchor', (d) => d.anchor).attr('font-weight', (d) => (sizeOf(d.n) >= maxOcc * 0.35 ? Math.max(540, th.wMark) : th.wMark))
     .attr('stroke', SURFACE).attr('stroke-width', 3).attr('stroke-linejoin', 'round').attr('paint-order', 'stroke').text((d) => d.text);
   const titleSel = g.append('g').attr('font-size', tSize).attr('font-weight', 700).attr('text-anchor', 'middle').style('pointer-events', 'none').selectAll('text').data(titled).join('text')
     .attr('fill', (d) => { if (overlay) return INK; const c = d3.color(cScale(d.c.id)); return String(dark ? c.brighter(0.7) : c.darker(1.1)); })
@@ -196,7 +196,7 @@ export function network(st, view, ctx) {
   const cenRows = (n) => Object.keys(CENTRALITY).map((id) => [CENTRALITY[id].label[lang], fmtOf(id)(n[id])]);
   nodeSel.style('cursor', 'pointer')
     .on('mousemove', (e, d) => showTip(e, agg
-      ? { title: names[net.clusters[d.n.cluster]?.key] || tr(lang, 'Clúster', 'Cluster') + ' ' + (d.n.cluster + 1), sub: d.n.top.join(' · ') + (d.n.members > d.n.top.length ? ' …' : ''),
+      ? { title: names[net.clusters[d.n.cluster]?.key] || tr(lang, 'Clúster', 'Cluster') + ' ' + (d.n.cluster + 1), sub: d.n.top.join(' | ') + (d.n.members > d.n.top.length ? ' …' : ''),
         rows: [[tr(lang, 'Elementos agregados', 'Items aggregated'), fmt(d.n.members)], [`${occTitle} (${NODE_AGG[net.agg.nodeAgg === 'count' ? 'sum' : net.agg.nodeAgg][lang].toLowerCase()})`, fmt(net.agg.nodeAgg === 'count' ? d.n.total : d.n.occ, 1)], [tr(lang, 'Peso de los enlaces internos', 'Weight of internal links'), fmt(d.n.internal, 1)], ...cenRows(d.n)] }
       : { title: d.n.title || d.n.name, sub: d.n.title ? d.n.name : level, rows: [[occTitle, fmt(d.n.occ)], ...(net.directed && d.n.out != null ? [[tr(lang, 'Documentos del conjunto que cita', 'Documents of the dataset it cites'), fmt(d.n.out)]] : []), ...cenRows(d.n), ...(d.n.meanYear != null ? [[tr(lang, 'Año medio', 'Mean year'), d.n.meanYear.toFixed(1)]] : []), [tr(lang, 'Clúster', 'Cluster'), fitText(net.clusters[d.n.cluster] ? cName(net.clusters[d.n.cluster]) : '', 220, 12)]] }))
     .on('mouseenter', (e, d) => emphasise(d.i)).on('mouseleave', () => { hideTip(); emphasise(null); })
@@ -242,7 +242,7 @@ export function clusterScatter(st, view, ctx) {
   const units = net.nodes.filter((n) => n[X] != null && n[Y] != null).map((n) => ({ n, c: net.clusters[n.cluster], name: names[net.clusters[n.cluster]?.key] || n.name }));
   if (!units.length) return emptyMessage(st, tr(lang, 'Ningún clúster tiene esos dos indicadores', 'No cluster has those two indicators'));
   const cScale = colorScale(net.clusters.map((c) => c.id), view); const fx = clusterFmt(X); const fy = clusterFmt(Y);
-  const sMax = S ? d3.max(units, (u) => u.n[S] || 0) || 1 : 1; const rScale = S ? d3.scaleSqrt().domain([0, sMax]).range([4, Math.max(11, Math.min(30, st.w / 34))]) : () => 7;
+  const sMax = S ? d3.max(units, (u) => u.n[S] || 0) || 1 : 1; const rScale = S ? d3.scaleSqrt().domain([0, sMax]).range([4 * th.k, Math.max(11, Math.min(30, st.w / 34)) * th.k]) : () => 7 * th.k;
   const key = S ? sizeKey(st.svg, th, { right: st.w - st.pad, bottom: st.h - 13, title: tr(lang, 'Tamaño', 'Size'), sub: lc(label(S)), scale: rScale, values: [...d3.ticks(0, sMax, 4), sMax], fmt: clusterFmt(S) }) : { w: 0, h: 0 };
   const y = numScale(units.map((u) => u.n[Y]), [0, 1], { zero: Y !== 'meanYear' }); const yt = y.ticks(5);
   const left = st.pad + yLabelWidth(yt.map(fy), th) + 8; const top = st.top + th.label + 18; const right = st.w - st.pad - 6;
@@ -262,7 +262,7 @@ export function clusterScatter(st, view, ctx) {
   const pts = units.map((u) => ({ ...u, x: x(u.n[X]), y: y(u.n[Y]), r: rScale(S ? u.n[S] || 0 : 0), text: u.name, priority: u.n.members })).sort((a, b) => b.r - a.r);
   const dots = g.append('g').selectAll('circle').data(pts).join('circle').attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('r', (d) => d.r)
     .attr('fill', (d) => cScale(d.n.cluster)).attr('fill-opacity', 0.86).attr('stroke', SURFACE).attr('stroke-width', 1.5);
-  hover(dots, (d) => ({ title: d.name, sub: d.n.top.join(' · ') + (d.n.members > d.n.top.length ? ' …' : ''),
+  hover(dots, (d) => ({ title: d.name, sub: d.n.top.join(' | ') + (d.n.members > d.n.top.length ? ' …' : ''),
     rows: [...new Set([X, Y, S, 'members'].filter(Boolean))].map((id) => [label(id), clusterFmt(id)(d.n[id])]) }));
   const mode = o.labels || 'auto'; const shown = mode === 'none' ? [] : pts;
   drawLabels(g, placeLabels(shown, { x: left, y: top - 6, w: right - left + 14, h: bottom - top + 6 }, th, { force: mode === 'all', maxW: 200 }), th);

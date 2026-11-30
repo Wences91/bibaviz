@@ -86,12 +86,21 @@ export function Icon({ name, size = 18, stroke = 1.7, style, cls = '' }) {
 /**
  * The Bib-a-Viz mark: two nodes for eyes, the right one smaller and a little higher, and one
  * curved edge that links them without touching them. Its two arrowheads are the corners of the
- * smile. The edge takes the text colour, so it follows the day and night themes.
+ * smile and sit right under the centre of each eye; the edge is thicker under the large node
+ * and thinner under the small one. The edge takes the text colour, so it follows the day and
+ * night themes. The paths come from scripts/logo.mjs, which also draws the favicon and the
+ * application icon with the same strokes. With `intro` the mark can be animated (see app.css):
+ * the eyes open with a blink and the smile is drawn from one arrowhead to the other.
  */
-export function Logo({ size = 22 }) {
-  return html`<svg width=${size} height=${size} viewBox="0 0 32 32" aria-hidden="true">
-    <path d="M6.4 18C7.2 31.1 25.7 30.4 26 15.3M4.3 20.6L6.4 18L8.8 20.3M23.7 17.8L26 15.3L28.2 17.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="8.9" cy="9.5" r="5.4" fill="#008ea2"/><circle cx="24" cy="7.9" r="4" fill="#e2674a"/>
+const SMILE = 'M7.55 18.37L7.55 19.15L7.59 19.94L7.67 20.69L7.81 21.42L7.98 22.11L8.2 22.77L8.46 23.39L8.75 23.98L9.09 24.53L9.45 25.05L9.85 25.52L10.28 25.95L10.73 26.35L11.21 26.7L11.7 27.02L12.22 27.29L12.75 27.52L13.29 27.71L13.84 27.85L14.4 27.96L14.97 28.03L15.54 28.06L16.11 28.05L16.68 27.99L17.25 27.9L17.81 27.77L18.37 27.6L18.91 27.39L19.45 27.15L19.97 26.86L20.48 26.54L20.97 26.18L21.44 25.78L21.89 25.34L22.31 24.87L22.71 24.36L23.09 23.81L23.43 23.23L23.74 22.62L24.02 21.96L24.26 21.28L24.47 20.56L24.63 19.81L24.76 19.02L24.85 18.2L24.89 17.35L24.89 16.46L24.85 15.57L23.15 15.63L23.17 16.49L23.15 17.28L23.09 18.04L23 18.76L22.87 19.44L22.7 20.09L22.51 20.69L22.29 21.26L22.04 21.8L21.77 22.29L21.47 22.76L21.16 23.18L20.83 23.58L20.48 23.94L20.11 24.27L19.73 24.56L19.35 24.83L18.95 25.06L18.54 25.26L18.13 25.43L17.71 25.57L17.29 25.68L16.87 25.76L16.45 25.81L16.03 25.83L15.61 25.82L15.2 25.78L14.79 25.71L14.4 25.62L14.01 25.5L13.64 25.35L13.28 25.17L12.93 24.97L12.6 24.74L12.29 24.48L11.99 24.2L11.71 23.89L11.45 23.55L11.21 23.19L10.99 22.79L10.8 22.37L10.63 21.91L10.48 21.42L10.37 20.9L10.29 20.34L10.24 19.75L10.22 19.13L10.25 18.43Z';
+const SPINE = 'M8.9 18.4C8.3 30.5 24.9 29.9 24 15.6';
+export function Logo({ size = 22, intro = false }) {
+  return html`<svg class=${'logo' + (intro ? ' logo-intro' : '')} width=${size} height=${size} viewBox="0 0 32 32" aria-hidden="true">
+    ${intro && html`<mask id="logo-draw" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32"><path class="lg-draw" d=${SPINE} pathLength="1" fill="none" stroke="#fff" stroke-width="4"/></mask>`}
+    <path class="lg-smile" d=${SMILE} fill="currentColor" mask=${intro ? 'url(#logo-draw)' : null}/>
+    <path class="lg-tip a" d="M11.05 21.04L8.9 18.4L6.5 20.81" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="lg-tip b" d="M26.14 17.7L24 15.6L22.14 17.95" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle class="lg-eye a" cx="8.9" cy="9.5" r="5.4" fill="#008ea2"/><circle class="lg-eye b" cx="24" cy="7.9" r="4" fill="#e2674a"/>
   </svg>`;
 }
 /** The name as it is written: the middle "-a-" lighter, so it reads "from Bib to Viz". */

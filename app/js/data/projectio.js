@@ -25,13 +25,15 @@ function manifestOf(ws) {
   };
 }
 function readme(ws) {
-  const lines = [`# ${ws.name}`, '', '> Proyecto de Bib-a-Viz · Bib-a-Viz project', ''];
-  if (ws.question) lines.push('## Pregunta de investigación · Research question', '', ws.question, '');
-  if (USES[ws.use]) lines.push('## Finalidad declarada · Declared purpose', '', `${USES[ws.use].label.es} · ${USES[ws.use].label.en}`, '');
-  lines.push('## Fuentes · Sources', '');
+  const lines = [`# ${ws.name}`, '', '> Proyecto de Bib-a-Viz | Bib-a-Viz project', ''];
+  if (ws.question) lines.push('## Tema del análisis | Topic of the analysis', '', ws.question, '');
+  if (USES[ws.use]) lines.push('## Finalidad declarada | Declared purpose', '', `${USES[ws.use].label.es} | ${USES[ws.use].label.en}`, '');
+  lines.push('## Fuentes | Sources', '');
   for (const s of ws.sources) lines.push(`- \`${s.name}\` — ${DBS[s.db]?.name || s.db}, ${s.records} registros/records (${s.at.slice(0, 10)})`);
-  lines.push('', `En total, **${ws.records.length}** registros únicos · **${ws.records.length}** unique records in total.`, '', '## Registro de decisiones · Decisions log', '');
-  for (const l of ws.log) lines.push(`- ${l.at.slice(0, 16).replace('T', ' ')} — ${l.es}`);
+  lines.push('', `En total, **${ws.records.length}** registros únicos | **${ws.records.length}** unique records in total.`, '', '## Registro de decisiones | Decisions log', '',
+    '| Cuándo | Decisión | Registros en el conjunto |', '|---|---|---:|');
+  // the last column says how many records were left in the dataset after each decision
+  for (const l of ws.log) lines.push(`| ${l.at.slice(0, 16).replace('T', ' ')} | ${String(l.es).replace(/\|/g, '\\|').replace(/\n/g, ' ')} | ${l.n ?? '—'} |`);
   lines.push('', '---', 'Generado automáticamente por Bib-a-Viz. No edites `data/records.jsonl` a mano mientras el proyecto esté abierto.', '');
   return lines.join('\n');
 }

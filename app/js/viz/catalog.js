@@ -397,14 +397,18 @@ export function blankView(v) {
   v.proposal = { level: v.level, enc: { ...v.enc } };
   if (slots.some((s) => s.kind === 'level')) v.level = null;
   for (const s of slots) if (s.kind !== 'level') v.enc[s.id] = null;
+  // the columns of a table are its indicators: they are chosen too, never placed beforehand
+  if (v.type === 'tableRank') { v.proposal.columns = v.opts.columns || []; v.opts.columns = []; }
   return v;
 }
-/** Is every required slot of the view filled? Returns the first missing slot or null. */
-export function missingSlot(view) {
-  for (const s of TYPES[view.type].slots) {
-    if (!s.required) continue;
-    if (s.kind === 'level' ? !view.level : !view.enc[s.id]) return s;
-  }
-  return null;
+/** The columns of the indicators table, as one more thing a figure may lack. */
+export const COLUMNS_SLOT = { id: 'columns', kind: 'columns', required: true, label: { es: 'Columnas', en: 'Columns' } };
+/** The required slots of a view that are still empty, in the order of the chart. */
+export function missingSlots(view) {
+  const out = TYPES[view.type].slots.filter((s) => s.required && (s.kind === 'level' ? !view.level : !view.enc[s.id]));
+  if (view.type === 'tableRank' && view.proposal && !(view.opts.columns || []).length) out.push(COLUMNS_SLOT);
+  return out;
 }
+/** Is every required slot of the view filled? Returns the first missing slot or null. */
+export const missingSlot = (view) => missingSlots(view)[0] || null;
 export { LEVELS };

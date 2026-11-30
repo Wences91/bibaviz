@@ -10,7 +10,7 @@ import { saveFile, joinPath, appVersion, prefs } from '../core/platform.js';
 import { touchView, yearRange, filterCount } from '../data/workspace.js';
 import { LEVELS, MAIN_LEVELS, SPLIT_LEVELS, MEASURES, DOC_MEASURES, DIMS, DIMENSIONS, levelCoverage } from '../data/entities.js';
 import { DOC_TYPES, DBS } from '../data/schema.js';
-import { FAMILIES, TYPES, typesOf, profile, availability, familyAvailability, coverageOf, familyCoverage, newView, blankView, missingSlot } from '../viz/catalog.js';
+import { FAMILIES, TYPES, typesOf, profile, availability, familyAvailability, coverageOf, familyCoverage, newView, blankView, missingSlot, missingSlots } from '../viz/catalog.js';
 import { PALETTES, RAMPS, paletteColors, rampFn, palette as viewPalette, setChartMode, isGenderKey } from '../viz/theme.js';
 import { makeContext, renderView } from '../viz/render.js';
 import { svgString, svgToPng, hideTip } from '../viz/frame.js';
@@ -149,21 +149,24 @@ function Chip({ opt }) {
     <span class="ty">${opt.kind === 'measure' ? '#' : opt.kind === 'dim' ? 'Aa' : html`<${Icon} name=${LEVELS[opt.id]?.icon || NET_LEVELS[opt.id]?.icon || 'layers'} size=${13} />`}</span><span class="ellipsis">${opt.label}</span>
     ${opt.cov != null && opt.cov < 0.995 && html`<${Cov} value=${opt.cov} />`}</div>`;
 }
+/** What Bib-a-Viz proposes for a zone, when the figure brings a proposal and it can be used now. */
+const suggestionFor = (view, slot, options) => { const id = slot.kind === 'level' ? view.proposal?.level : view.proposal?.enc?.[slot.id]; return id && options.some((o) => o.id === id && !o.off) ? id : null; };
 function Shelf({ slot, view, options, onAssign, compact }) {
   const [over, setOver] = useState(false);
   const value = slotValue(view, slot); const accepts = dragging && options.some((o) => o.id === dragging.id && !o.off);
-  const item = (o) => ({ label: o.label, hint: o.tip, on: o.id === value, off: o.off, right: o.cov != null && (o.kind === 'level' || o.off) ? html`<${Cov} value=${o.cov} />` : null, onClick: () => onAssign(slot, o.id) });
+  const hint = suggestionFor(view, slot, options);
+  const item = (o) => ({ label: o.label, hint: o.tip, on: o.id === value, off: o.off, right: html`${o.id === hint && o.id !== value && html`<span class="badge box">${L('sugerido', 'suggested')}</span>`}${o.cov != null && (o.kind === 'level' || o.off) ? html`<${Cov} value=${o.cov} />` : null}`, onClick: () => onAssign(slot, o.id) });
   const menu = (e) => openMenu(e.currentTarget, [
     ...options.filter((o) => o.kind !== 'measure').map(item),
     ...Object.entries(DIMENSIONS).flatMap(([d, D]) => { const list = options.filter((o) => o.kind === 'measure' && o.dim === d); return list.length ? [{ head: tx(D.label) }, ...list.map(item)] : []; }),
-    ...(value && !slot.required ? [{ sep: true }, { label: L('Quitar', 'Remove'), icon: 'x', onClick: () => onAssign(slot, null) }] : []),
+    ...(value ? [{ sep: true }, { label: L('Quitar', 'Remove'), icon: 'x', onClick: () => onAssign(slot, null) }] : []),
   ], { width: 330 });
   return html`<div data-help=${slot.kind === 'level' ? 'b-shelves' : null} class=${'shelf' + (value ? ' full' : '') + (over && accepts ? ' over' : '') + (!value && slot.required ? ' need' : '') + (state.dragKind && accepts && !over ? ' hint' : '')}
       onClick=${menu} onDragOver=${(e) => { if (accepts) { e.preventDefault(); setOver(true); } }} onDragLeave=${() => setOver(false)}
       onDrop=${(e) => { e.preventDefault(); setOver(false); if (accepts) onAssign(slot, dragging.id); }}>
     <span class="lab">${tx(slot.label)}</span>
     ${value ? html`<span class="val ellipsis">${fieldLabel(value)}</span>` : html`<span class="ellipsis">${compact ? L('elige', 'choose') : L('arrastra aquí o haz clic', 'drag here or click')}</span>`}
-    ${value && !slot.required ? html`<span class="clear" onClick=${(e) => { e.stopPropagation(); onAssign(slot, null); }}><${Icon} name="x" size=${13} /></span>` : html`<${Icon} name="chevD" size=${12} style="margin-left:auto;color:var(--ink-3)" />`}
+    ${value ? html`<span class="clear" title=${L('Quitar', 'Remove')} onClick=${(e) => { e.stopPropagation(); onAssign(slot, null); }}><${Icon} name="x" size=${13} /></span>` : html`<${Icon} name="chevD" size=${12} style="margin-left:auto;color:var(--ink-3)" />`}
   </div>`;
 }
 
@@ -182,9 +185,14 @@ function RampMenu({ view, set }) {
   return html`<button class="btn sm" onClick=${(e) => openMenu(e.currentTarget, Object.entries(RAMPS).map(([id, r]) => ({ label: html`<span class="row" style="gap:10px"><span class="swatches" style=${grad(rampFn(id))}></span>${tx(r.label)}</span>`, hint: r.credit || null, on: id === (view.opts.seq || 'teal'), onClick: () => set('seq', id) })), { right: true, width: 300 })}>
     <span class="swatches" style=${'width:64px;' + grad(rampFn(view.opts.seq))}></span></button>`;
 }
-function MultiPick({ label, options, value, onChange }) {
-  const open = (e) => openMenu(e.currentTarget, options.map(([id, name]) => ({ label: name, on: value.includes(id), keep: true, onClick: () => { onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]); } })), { right: true });
-  return html`<button class="btn sm" onClick=${open}>${value.length ? `${value.length} ${L('elegidos', 'chosen')}` : label} <${Icon} name="chevD" size=${12} /></button>`;
+/** A menu to tick any number of values. It stays open and is drawn again with each change, so that several can be ticked in a row. */
+export function MultiPick({ label, options, value, onChange }) {
+  const show = (anchor, cur) => openMenu(anchor, [
+    ...options.map(([id, name]) => ({ label: name, icon: cur.includes(id) ? 'boxOn' : 'boxOff', keep: true, onClick: () => { const next = cur.includes(id) ? cur.filter((x) => x !== id) : options.map(([k]) => k).filter((k) => k === id || cur.includes(k)); onChange(next); show(anchor, next); } })),
+    ...(cur.length ? [{ sep: true }, { label: L('Quitar todos', 'Clear all'), icon: 'x', keep: true, onClick: () => { onChange([]); show(anchor, []); } }] : []),
+  ], { right: true, width: 250 });
+  const names = value.map((id) => options.find(([k]) => k === id)?.[1]).filter(Boolean);
+  return html`<button class="btn sm" style="max-width:158px" title=${names.join(', ') || null} onClick=${(e) => show(e.currentTarget, value)}><span class="ellipsis">${value.length === 0 ? label : value.length === 1 ? names[0] : `${value.length} ${L('elegidos', 'chosen')}`}</span> <${Icon} name="chevD" size=${12} /></button>`;
 }
 
 const HAS = (view, ...types) => types.includes(view.type);
@@ -233,7 +241,7 @@ function OptionsPanel({ ws, view, p, update, annotate, setAnnotate, lastOut }) {
       ${HAS(view, 'scatter', 'boxplot', 'density', 'dumbbell') && html`<${Opt} label=${L('Eje X logarítmico', 'Logarithmic X axis')}><${Switch} on=${!!o.logX} onChange=${(v) => set('logX', v)} /><//>`}
       ${HAS(view, 'scatter', 'timeLine', 'histogram') && html`<${Opt} label=${L('Eje Y logarítmico', 'Logarithmic Y axis')}><${Switch} on=${!!o.logY} onChange=${(v) => set('logY', v)} /><//>`}
       ${HAS(view, 'scatter', 'timeLine') && html`<${Opt} label=${L('Empezar los ejes en cero', 'Start axes at zero')}><${Switch} on=${o.zero !== false} onChange=${(v) => set('zero', v)} /><//>`}
-      ${refAxes.map((axis) => { const r = refs.find((x) => x.axis === axis); return html`<div class="field" key=${axis}><span>${L('Línea de referencia', 'Reference line')} · ${axis === 'x' ? (t === 'scatter' ? L('eje X', 'X axis') : L('indicador', 'indicator')) : L('eje Y', 'Y axis')}</span>
+      ${refAxes.map((axis) => { const r = refs.find((x) => x.axis === axis); return html`<div class="field" key=${axis}><span>${L('Línea de referencia', 'Reference line')} | ${axis === 'x' ? (t === 'scatter' ? L('eje X', 'X axis') : L('indicador', 'indicator')) : L('eje Y', 'Y axis')}</span>
         <div class="row" style="gap:6px"><${Seg} value=${r?.kind || 'none'} onChange=${(k) => (k === 'none' ? update((x) => { x.opts.refLines = refs.filter((q) => q.axis !== axis); }) : addRef(axis, k))}
           options=${[['none', L('No', 'None')], ['mean', L('Media', 'Mean')], ['median', L('Mediana', 'Median')], ['value', L('Valor', 'Value')]]} />
           ${r?.kind === 'value' && html`<${Num} value=${r.value} min=${-1e9} max=${1e9} step=${0.1} w=${70} onCommit=${(v) => update((x) => { x.opts.refLines = refs.map((q) => (q.axis === axis ? { ...q, value: v ?? 0 } : q)); })} />`}</div>
@@ -243,20 +251,25 @@ function OptionsPanel({ ws, view, p, update, annotate, setAnnotate, lastOut }) {
     ${t !== 'pictogram' && html`<${Acc} title=${L('Etiquetas', 'Labels')} icon="tag">
       <${Seg} value=${o.labels || 'auto'} onChange=${(v) => set('labels', v)} options=${[['auto', L('Automáticas', 'Automatic')], ['all', L('Todas', 'All')], ['none', L('Ninguna', 'None')], ...(HAS(view, 'scatter') || fam === 'network' || HAS(view, 'mapBubbles', 'mapPoints') ? [['manual', L('A mano', 'Manual')]] : [])]} />
       ${(HAS(view, 'scatter') || fam === 'network' || HAS(view, 'mapBubbles', 'mapPoints')) && html`<span class="small muted">${L('Haz clic en un punto para poner o quitar su etiqueta.', 'Click a point to add or remove its label.')}${o.labels === 'manual' ? ` (${(o.manualLabels || []).length})` : ''}</span>`}
+      <${Opt} label=${L('En negrita', 'In bold')} tip=${L('Las etiquetas van en letra normal para que no compitan con los títulos ni con los nombres de los clústeres.', 'Labels are set in regular weight so that they do not compete with the titles or with the names of the clusters.')}><${Switch} on=${!!o.labelBold} onChange=${(v) => set('labelBold', v)} /><//>
     <//>`}
     <${Acc} title=${L('Estilo', 'Style')} icon="palette">
       ${!HAS(view, 'timeHeat', 'heatmap', 'mapChoro', 'lorenz', 'upset', 'tableRank') && !(t === 'pictogram' && isGenderKey(view.enc.color)) && html`<${Opt} label=${L('Paleta', 'Palette')}><${PaletteMenu} view=${view} set=${set} update=${update} /><//>
         ${o.palette === 'custom' && html`<div class="row wrap" style="gap:5px">${(o.customPalette || []).map((c, i) => html`<input type="color" key=${i} value=${c} title=${L('Color', 'Colour') + ' ' + (i + 1)} onChange=${(e) => update((x) => { x.opts.customPalette = x.opts.customPalette.map((q, k) => (k === i ? e.target.value : q)); })} />`)}</div>`}`}
       ${usesRamp && html`<${Opt} label=${L('Degradado', 'Colour ramp')}><${RampMenu} view=${view} set=${set} /><//>`}
       <${Opt} label=${L('Tamaño del texto', 'Text size')}><input type="range" min="0.8" max="1.6" step="0.05" value=${o.textScale || 1} style="width:120px" onInput=${(e) => set('textScale', +e.target.value)} /><//>
+      ${(HAS(view, 'scatter', 'lollipop', 'dumbbell', 'slope', 'timeLine', 'timeBump', 'mapBubbles', 'mapPoints', 'mapFlows') || fam === 'network') && html`<${Opt} label=${fam === 'network' ? L('Tamaño de los nodos', 'Node size') : HAS(view, 'mapBubbles') ? L('Tamaño de las burbujas', 'Bubble size') : L('Tamaño de los puntos', 'Point size')}
+        tip=${L('Agranda o reduce todos a la vez. La proporción entre ellos, que es lo que lleva el dato, no cambia.', 'Makes them all larger or smaller at once. The proportion between them, which is what carries the data, does not change.')}><input type="range" min="0.5" max="2" step="0.05" value=${o.markScale || 1} style="width:120px" onInput=${(e) => set('markScale', +e.target.value)} /><//>`}
       ${!HAS(view, 'treemap', 'upset', 'tableRank', 'timeBump', 'timeStream', 'slope', 'barShare', 'pictogram') && fam !== 'network' && fam !== 'map' && html`<${Opt} label=${L('Rejilla', 'Grid')}><${Switch} on=${o.grid !== false} onChange=${(v) => set('grid', v)} /><//>`}
       ${t === 'timeLine' && html`<${Opt} label=${L('Puntos', 'Points')}><${Switch} on=${o.points !== false} onChange=${(v) => set('points', v)} /><//><${Opt} label=${L('Líneas suavizadas', 'Smoothed lines')}><${Switch} on=${!!o.smooth} onChange=${(v) => set('smooth', v)} /><//>`}
     <//>
     <${Acc} title=${L('Títulos y fuente', 'Titles & source')} icon="text">
       <label class="field"><span>${L('Título', 'Title')}</span><${LazyInput} cls="input sm" value=${o.title || ''} placeholder=${L('Di qué muestra la figura', 'Say what the figure shows')} onCommit=${(v) => set('title', v)} /></label>
+      <${Opt} label=${L('Título en negrita', 'Title in bold')}><${Switch} on=${o.titleBold !== false} onChange=${(v) => set('titleBold', v)} /><//>
       <label class="field"><span>${L('Subtítulo', 'Subtitle')}</span><${LazyInput} cls="input sm" value=${o.subtitle || ''} placeholder=${L('Unidad, periodo, criterio…', 'Unit, period, criterion…')} onCommit=${(v) => set('subtitle', v)} /></label>
       <${Opt} label=${L('Nota de fuente automática', 'Automatic source note')}><${Switch} on=${o.autoNote !== false} onChange=${(v) => set('autoNote', v)} /><//>
       <label class="field"><span>${L('Nota propia', 'Custom note')}</span><${LazyInput} cls="input sm" value=${o.note || ''} placeholder=${L('Sustituye a la automática', 'Replaces the automatic one')} onCommit=${(v) => set('note', v)} /></label>
+      <${Opt} label=${L('Fuente en negrita', 'Source in bold')}><${Switch} on=${!!o.noteBold} onChange=${(v) => set('noteBold', v)} /><//>
     <//>
     ${!HAS(view, 'tableRank', 'pictogram') && html`<${Acc} title=${L('Anotaciones', 'Annotations')} icon="note" badge=${(o.annotations || []).length || null} open=${annotate}>
       <button class=${'btn sm' + (annotate ? ' primary' : '')} onClick=${() => setAnnotate(!annotate)}><${Icon} name="cursor" size=${14} /> ${annotate ? L('Haz clic en el gráfico…', 'Click on the chart…') : L('Señalar un punto del gráfico', 'Point at a spot on the chart')}</button>
@@ -283,10 +296,10 @@ function NetworkOptions({ ws, view, set, lastOut, update }) {
     ${['netCitation', 'netCocit', 'netCoupling'].includes(t) && refSources(ws).length > 1 && html`<${Opt} label=${L('Referencias de', 'References from')} tip=${L('Qué bases aportan las referencias citadas. Al cambiarlas verás cuánto cubre cada una y cuánto se solapan.', 'Which databases supply the cited references. On changing them you will see how much each one covers and how much they overlap.')}>
       <span class="row" style="gap:8px"><b class="small">${(info?.refDbs || []).map((d) => DBS[d]?.short).join(' + ') || '—'}</b><button class="btn sm" onClick=${() => openRefs(ws, view, { onDone: () => update(() => {}) })}>${L('Cambiar…', 'Change…')}</button></span><//>`}
     <${Opt} label=${L('Solo la componente principal', 'Main component only')} tip=${L('Deja el mayor grupo de nodos enlazados entre sí y retira los grupos sueltos y los nodos sin enlaces. Los clústeres, la disposición y las centralidades se calculan entonces sobre esa parte. Indícalo al presentar la figura.', 'Keeps the largest group of nodes linked to one another and removes loose groups and nodes with no links. Clusters, layout and centrality are then computed on that part. Report it with the figure.')}><${Switch} on=${!!o.giant} onChange=${(v) => update((x) => { x.opts.giant = v; x.opts.positions = null; })} /><//>
-    ${info && html`<div class="small muted">${fmt(info.nodes)} ${L('nodos', 'nodes')} · ${fmt(info.links)} ${L('enlaces', 'links')}${info.giant && info.dropped
-      ? L(` · componente principal, quedan fuera ${fmt(info.dropped)} nodos de otras ${fmt(info.components - 1)}`, ` · main component, ${fmt(info.dropped)} nodes of ${fmt(info.components - 1)} others left out`)
-      : info.components > 1 ? ` · ${fmt(info.components)} ${L('componentes sin enlaces entre sí', 'components with no links between them')}` : info.components === 1 ? ` · ${L('una sola componente', 'a single component')}` : ''}${
-      info.refDbs?.length ? ` · ${L('referencias de', 'references from')} ${info.refDbs.map((d) => DBS[d]?.short).join(', ')}` : ''}</div>`}`;
+    ${info && html`<div class="small muted">${fmt(info.nodes)} ${L('nodos', 'nodes')} | ${fmt(info.links)} ${L('enlaces', 'links')}${info.giant && info.dropped
+      ? L(` | componente principal, quedan fuera ${fmt(info.dropped)} nodos de otras ${fmt(info.components - 1)}`, ` | main component, ${fmt(info.dropped)} nodes of ${fmt(info.components - 1)} others left out`)
+      : info.components > 1 ? ` | ${fmt(info.components)} ${L('componentes sin enlaces entre sí', 'components with no links between them')}` : info.components === 1 ? ` | ${L('una sola componente', 'a single component')}` : ''}${
+      info.refDbs?.length ? ` | ${L('referencias de', 'references from')} ${info.refDbs.map((d) => DBS[d]?.short).join(', ')}` : ''}</div>`}`;
 }
 /** A slider for the usual range and a box to type any value between min and top. */
 function Slide({ value, onCommit, min = 0, max = 3, top = max, step = 0.05, fallback = 1, unit = '' }) {
@@ -312,7 +325,7 @@ function NetworkSections({ view, set, lastOut, update, p }) {
       <${Opt} label=${L('Resolución', 'Resolution')} tip=${L('Cuanto más alta, más clústeres y más pequeños. Con 1 se obtiene la modularidad estándar y con 0, un clúster por cada componente de la red. El deslizador llega a 3 y en la casilla puedes escribir cualquier valor entre 0 y 10.', 'The higher, the more and smaller the clusters. 1 gives standard modularity and 0, one cluster per component of the network. The slider goes up to 3 and the box takes any value between 0 and 10.')}><${Slide} value=${o.resolution ?? 1} max=${3} top=${10} onCommit=${(v) => set('resolution', v)} /><//>
       <${Opt} label=${L('Tamaño mínimo', 'Minimum size')} tip=${L('Los clústeres con menos elementos se fusionan con el vecino con el que están más enlazados. Es un paso posterior, ajeno al algoritmo; los que no tienen enlaces con el resto se mantienen.', 'Clusters with fewer items are merged into the neighbour they are most linked to. This is a later step, not part of the algorithm; those with no links to the rest are kept.')}><${Num} value=${o.minCluster ?? info?.minCluster ?? 1} onCommit=${(v) => set('minCluster', v)} max=${500} /><//>
       <${Opt} label=${L('Arranques aleatorios', 'Random starts')} tip=${L('El algoritmo parte de un orden al azar; se repite este número de veces y se conserva la mejor partición.', 'The algorithm starts from a random order; it is repeated this many times and the best partition is kept.')}><${Num} value=${o.starts || 10} onCommit=${(v) => set('starts', v || 10)} max=${50} /><//>
-      ${info && html`<div class="small" title=${L('Modularidad estándar de la partición (resolución 1, pesos originales de los enlaces), sea cual sea la función optimizada. Por encima de 0,3 suele indicar estructura de comunidades clara.', 'Standard modularity of the partition (resolution 1, original link weights), whatever function was optimised. Above 0.3 usually indicates clear community structure.')}><b class="num">Q = ${fmt(info.modularity, 3)}</b> <span class="muted">· ${L('modularidad', 'modularity')} · ${fmt(info.clusters)} ${L('clústeres', 'clusters')}${info.merged ? ` · ${fmt(info.merged)} ${info.merged === 1 ? L('fusionado por tamaño', 'merged by size') : L('fusionados por tamaño', 'merged by size')}` : ''}</span></div>`}
+      ${info && html`<div class="small" title=${L('Modularidad estándar de la partición (resolución 1, pesos originales de los enlaces), sea cual sea la función optimizada. Por encima de 0,3 suele indicar estructura de comunidades clara.', 'Standard modularity of the partition (resolution 1, original link weights), whatever function was optimised. Above 0.3 usually indicates clear community structure.')}><b class="num">Q = ${fmt(info.modularity, 3)}</b> <span class="muted">${L('modularidad', 'modularity')} | ${fmt(info.clusters)} ${L('clústeres', 'clusters')}${info.merged ? ` | ${fmt(info.merged)} ${info.merged === 1 ? L('fusionado por tamaño', 'merged by size') : L('fusionados por tamaño', 'merged by size')}` : ''}</span></div>`}
       ${!clusters && html`<${Opt} label=${L('Nombres sobre el mapa', 'Names on the map')} tip=${L('Escribe el nombre de cada clúster en medio de sus nodos.', 'Writes the name of each cluster in the middle of its nodes.')}><${Switch} on=${!!o.clusterLabels} onChange=${(v) => set('clusterLabels', v)} /><//>`}
       <${ClusterNames} view=${view} list=${lastOut?.clusters || []} update=${update} />
     <//>
@@ -324,7 +337,7 @@ function NetworkSections({ view, set, lastOut, update, p }) {
         return html`<${Opt} key=${k} label=${label} tip=${tx(CLUSTER_MEASURES[cur]?.tip) || null}><select class="select sm" style="max-width:170px" value=${cur} onChange=${(e) => set(k, e.target.value)}>
           ${Object.entries(CLUSTER_MEASURES).map(([id, m]) => html`<option value=${id}>${m.label[lang]}</option>`)}${k === 'clusterSize' && html`<option value="none">${L('Todos iguales', 'All the same')}</option>`}</select><//>`; })}
       ${scatter && html`<span class="small muted">${L('Con centralidad y densidad es el diagrama estratégico del análisis de palabras asociadas (Callon, Courtial y Laville, 1991). Las líneas discontinuas son las medianas.', 'With centrality and density it is the strategic diagram of co-word analysis (Callon, Courtial & Laville, 1991). The dashed lines are the medians.')}</span>`}
-      ${info?.aggregated && html`<div class="small muted">${fmt(info.shownNodes)} ${L('clústeres', 'clusters')}${scatter ? '' : ` · ${fmt(info.shownLinks)} ${L('enlaces entre clústeres', 'links between clusters')}`}</div>`}
+      ${info?.aggregated && html`<div class="small muted">${fmt(info.shownNodes)} ${L('clústeres', 'clusters')}${scatter ? '' : ` | ${fmt(info.shownLinks)} ${L('enlaces entre clústeres', 'links between clusters')}`}</div>`}
     <//>`}
     ${!scatter && html`    <${Acc} title=${L('Disposición', 'Layout')} icon="network">
       <${Opt} label=${L('Algoritmo', 'Algorithm')}><select class="select sm" value=${layout} onChange=${(e) => move('layout', e.target.value)}>${Object.entries(LAYOUTS).map(([id, l]) => html`<option value=${id}>${l.label[lang]}</option>`)}</select><//>
@@ -423,7 +436,15 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
     } else v.enc[slot.id] = id;
   });
   const changeType = (e) => openMenu(e.currentTarget, typesOf(view.family).map((x) => { const a = availability(x.id, p); return { label: tx(x.label), hint: a.ok ? null : tx(a.why), off: !a.ok, on: x.id === view.type,
-    onClick: () => update((v) => { const fresh = newView(x.id, p); v.type = x.id; v.enc = { ...fresh.enc, ...Object.fromEntries(Object.entries(v.enc).filter(([k, val]) => val && k in fresh.enc)) }; v.level = v.level && slotOptions({ kind: 'level' }, { ...v, type: x.id }, ws, p, lang).some((o) => o.id === v.level && !o.off) ? v.level : fresh.level; v.opts = { ...fresh.opts, ...v.opts, positions: null }; }) }; }), { width: 300 });
+    onClick: () => update((v) => {
+      // the new chart keeps what was already chosen and still fits; nothing else is placed, only proposed
+      const fresh = blankView(newView(x.id, p)); const had = { ...v.enc }; const hadColumns = v.opts.columns;
+      v.type = x.id; v.proposal = fresh.proposal;
+      v.level = v.level && slotOptions({ kind: 'level' }, { ...v, type: x.id }, ws, p, lang).some((o) => o.id === v.level && !o.off) ? v.level : fresh.level;
+      v.enc = { ...fresh.enc };
+      for (const s of TYPES[x.id].slots) if (s.kind !== 'level' && had[s.id] && slotOptions(s, v, ws, p, lang).some((o) => o.id === had[s.id] && !o.off)) v.enc[s.id] = had[s.id];
+      v.opts = { ...fresh.opts, ...v.opts, positions: null }; if (x.id === 'tableRank') v.opts.columns = hadColumns?.length ? hadColumns : [];
+    }) }; }), { width: 300 });
   const addAnnotation = ({ fx, fy }) => { update((v) => { v.opts.annotations = [...(v.opts.annotations || []), { id: 'a' + Date.now().toString(36), fx, fy, tx: Math.min(0.8, fx + 0.06), ty: Math.max(0.06, fy - 0.12), text: L('Nota', 'Note') }]; }); setAnnotate(false); setOptsOpen(true); };
   const exportAs = async (kind, asSeen = false) => {
     if (!canvas.current?.svg) return;
@@ -459,7 +480,7 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
   const toNormalised = () => update((v) => { if (!useNormalised(v, TYPES[v.type].slots, accepts)) v.opts.rawCitesOk = true; });
   const keepRaw = () => update((v) => { v.opts.rawCitesOk = true; });
 
-  const missing = missingSlot(view); const needLevel = missing?.kind === 'level'; const unitClusters = isClusterUnit(view.opts);
+  const lacking = missingSlots(view); const missing = lacking[0] || null; const needLevel = lacking.some((s) => s.kind === 'level'); const unitClusters = isClusterUnit(view.opts);
   const levelSlot = t.slots.find((s) => s.kind === 'level');
   const place = (where) => t.slots.filter((s) => s.place === where && s.kind !== 'level');
   const [dim, setDim] = useState(null); const [shut, setShut] = useState({});
@@ -473,19 +494,23 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
   const dims = Object.entries(DIMENSIONS).map(([id, D]) => { const all = lists.meas.filter((o) => o.dim === id); return { id, D, n: all.filter((o) => !o.off).length, any: all.length > 0 }; });
   const shown = dim ? lists.meas.filter((o) => o.dim === dim) : lists.meas;
   const Sect = (id, title, n, body) => html`<div class="f-sect"><button class="f-head" onClick=${() => setShut({ ...shut, [id]: !shut[id] })}><${Icon} name=${shut[id] ? 'chevR' : 'chevD'} size=${12} /><span class="grow">${title}</span>${n != null && html`<span class="num">${n}</span>`}</button>${!shut[id] && body}</div>`;
+  const proposedColumns = (view.proposal?.columns || []).filter((id) => MEASURES[id] && measureOk(id, p));
   const fill = () => update((v) => {
     const pr = v.proposal || {}; const free = (sl) => slotOptions(sl, v, ws, p, lang).filter((o) => !o.off);
     if (levelSlot && !v.level) { const ok = free(levelSlot); v.level = ok.some((o) => o.id === pr.level) ? pr.level : ok[0]?.id || null; }
     for (const sl of TYPES[v.type].slots) { if (sl.kind === 'level' || v.enc[sl.id]) continue; const ok = free(sl); const want = pr.enc?.[sl.id]; if (ok.some((o) => o.id === want)) v.enc[sl.id] = want; else if (sl.required) v.enc[sl.id] = ok[0]?.id || null; }
+    if (v.type === 'tableRank' && !(v.opts.columns || []).length) v.opts.columns = proposedColumns.length ? proposedColumns : ['docs'];
   });
+  // what is proposed for each zone that is still empty: shown, and placed only if the user asks
+  const proposals = t.slots.filter((sl) => !slotValue(view, sl)).map((sl) => ({ sl, id: suggestionFor(view, sl, optsOf(sl)) })).filter((x) => x.id);
   // a field dropped on the figure goes to the first zone that still needs it, or replaces what a zone holds
   const dropOn = (opt) => {
     const fits = t.slots.filter((sl) => optsOf(sl).some((o) => o.id === opt.id && !o.off)); if (!fits.length) return;
     assign(fits.find((sl) => sl.required && !slotValue(view, sl)) || fits.find((sl) => !slotValue(view, sl)) || fits[0], opt.id);
   };
   const [dropOver, setDropOver] = useState(false);
-  const lacking = t.slots.filter((sl) => sl.required && !slotValue(view, sl));
-  const untouched = !view.level && !Object.values(view.enc || {}).some(Boolean);
+  const untouched = !view.level && !Object.values(view.enc || {}).some(Boolean) && !(view.opts.columns || []).length;
+  const needColumns = lacking.some((s) => s.kind === 'columns');
 
   return html`<div class="builder grow">
     ${hasFields && html`<aside class="b-fields" data-help="b-fields">
@@ -544,9 +569,17 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
           ${missing && html`<div class=${'blank' + (dropOver ? ' over' : '')}>
             <div class="blank-art"><${Art} name=${t.art} w=${330} /></div>
             <h2>${untouched ? L('Esta figura está vacía', 'This figure is empty') : L('A esta figura le falta algo', 'This figure is missing something')}</h2>
-            <p>${L('Arrastra un campo desde la izquierda y suéltalo aquí o en una de las zonas marcadas. También puedes hacer clic en una zona para elegir.', 'Drag a field from the left and drop it here or on one of the marked zones. You can also click a zone to choose.')}</p>
+            <p>${L('Decide qué quieres medir, a qué nivel y con qué indicador. Arrastra cada campo desde la izquierda y suéltalo aquí o en una de las zonas marcadas, o haz clic en una zona para elegir.', 'Decide what you want to measure, at which level and with which indicator. Drag each field from the left and drop it here or on one of the marked zones, or click a zone to choose.')}</p>
             <div class="row wrap" style="justify-content:center;gap:6px"><span class="small muted">${L('Falta', 'Missing')}</span>${lacking.map((sl) => html`<span key=${sl.id + sl.kind} class="need-tag">${tx(sl.label)}</span>`)}</div>
-            <button class="btn sm" style="margin-top:16px" onClick=${fill} title=${L('Coloca en las zonas vacías lo que Bib-a-Viz propone para estos datos', 'Puts on the empty zones what Bib-a-Viz proposes for these data')}><${Icon} name="sparkle" size=${14} /> ${L('Rellenar con una propuesta', 'Fill with a proposal')}</button>
+            ${needColumns && html`<div style="margin-top:12px"><${MultiPick} label=${L('Elegir las columnas', 'Choose the columns')} options=${Object.entries(MEASURES).filter(([id]) => measureOk(id, p)).map(([id, m]) => [id, m.label[lang]])} value=${view.opts.columns || []} onChange=${(v) => update((x) => { x.opts.columns = v; })} /></div>`}
+            ${(proposals.length > 0 || (needColumns && proposedColumns.length > 0)) && html`<div class="suggest">
+              <div class="small muted">${L('Encajan bien con estos datos. Son sugerencias y no se colocan solas.', 'These fit the data well. They are suggestions and are not placed on their own.')}</div>
+              <div class="row wrap" style="justify-content:center;gap:6px;margin-top:8px">
+                ${proposals.map(({ sl, id }) => html`<button key=${sl.id + sl.kind} class="btn sm" onClick=${() => assign(sl, id)} title=${L('Colocar esta sugerencia', 'Place this suggestion')}><span class="faint">${tx(sl.label)}</span> ${fieldLabel(id)}</button>`)}
+                ${needColumns && proposedColumns.length > 0 && html`<button class="btn sm" onClick=${() => update((x) => { x.opts.columns = proposedColumns; })} title=${proposedColumns.map((id) => fieldLabel(id)).join(', ')}><span class="faint">${L('Columnas', 'Columns')}</span> ${fieldLabel(proposedColumns[0])}${proposedColumns.length > 1 ? L(` y ${proposedColumns.length - 1} más`, ` and ${proposedColumns.length - 1} more`) : ''}</button>`}
+              </div>
+              ${proposals.length + (needColumns ? 1 : 0) > 1 && html`<a class="small" style="display:inline-block;margin-top:10px" onClick=${fill}>${L('Colocarlas todas', 'Place them all')}</a>`}
+            </div>`}
           </div>`}
           ${!missing && dropOver && html`<div class="drop-veil">${L('Suelta para colocar el campo. Sustituye al que haya en su zona.', 'Drop to place the field. It replaces the one in its zone.')}</div>`}
         </div>

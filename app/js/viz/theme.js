@@ -78,12 +78,17 @@ export function colorScale(keys, view, levelOrDim = null) {
 
 export const SERIF = '"Source Serif 4", Charter, "Iowan Old Style", Cambria, Georgia, serif';
 export function typography(view) {
-  const s = view.opts?.textScale || 1;
+  const o = view.opts || {}; const s = o.textScale || 1;
   return {
     font: '"Helvetica Neue", Helvetica, Arial, sans-serif', s,
     // titles are set in Source Serif 4 (bundled); the rest of a figure stays in the sans
     serif: SERIF,
     tick: 11 * s, label: 12 * s, legend: 11.5 * s, title: 17 * s, subtitle: 12 * s, mark: 10.5 * s, note: 10.5 * s,
+    // weights. The names written next to the marks are regular, lighter than the titles of the
+    // clusters and of the axes; the title, the source note and those names can be set bold or not
+    wTitle: o.titleBold === false ? 430 : 620, wNote: o.noteBold ? 620 : 400, wMark: o.labelBold ? 620 : 400,
+    // scale of points, bubbles and nodes, next to the scale of the text
+    k: Math.max(0.4, Math.min(2.5, o.markScale || 1)),
   };
 }
 /** White or dark text for a label printed inside a coloured fill. */

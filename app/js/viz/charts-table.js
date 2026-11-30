@@ -46,7 +46,7 @@ export function tableRank(st, view, ctx) {
     if (i > 0) g.append('line').attr('x1', pad).attr('x2', right).attr('y1', y).attr('y2', y).attr('stroke', GRID);
     g.append('text').attr('x', pad + rankW - 12).attr('y', mid).attr('text-anchor', 'end').attr('font-size', th.tick).attr('fill', INK3).text(i + 1);
     const name = unitLabel(e, ctx, view);
-    g.append('text').attr('x', pad + rankW).attr('y', mid).attr('font-size', th.tick + 0.5).attr('font-weight', 500).attr('fill', INK).text(fitText(view.level === 'documents' ? e.name : name, nameW - 14, th.tick + 0.5, 500))
+    g.append('text').attr('x', pad + rankW).attr('y', mid).attr('font-size', th.tick + 0.5).attr('font-weight', th.wMark > 500 ? th.wMark : 500).attr('fill', INK).text(fitText(view.level === 'documents' ? e.name : name, nameW - 14, th.tick + 0.5, 500))
       .on('mousemove', (ev) => showTip(ev, { title: e.name, sub: view.level === 'documents' ? e.sub : null, rows: columns.map((c) => [measureLabel(c, lang), measureFormat(c)(e[c])]) })).on('mouseleave', hideTip);
     if (spark && y0 != null && y1 > y0) {
       const counts = new Array(y1 - y0 + 1).fill(0); for (const ri of e.recs) { const yr = ctx.records[ri].year; if (yr != null) counts[yr - y0]++; }

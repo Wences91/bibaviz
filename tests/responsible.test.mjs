@@ -42,7 +42,7 @@ test('the statement is complete in both languages and honest about its gaps', ()
     if (p.status !== 'yes') assert.ok(p.gap, p.ref + ' says what is left out');
   }
   assert.ok(R.PRINCIPLES.some((p) => p.status === 'no'), 'what is not covered is said');
-  assert.deepEqual(Object.keys(R.USES), ['study', 'report', 'assess']);
+  assert.deepEqual(Object.keys(R.USES), ['explore', 'study', 'report', 'assess']);
 });
 
 test('people and raw citations are recognised on a view', () => {

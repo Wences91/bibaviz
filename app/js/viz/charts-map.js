@@ -2,7 +2,7 @@
 // institutions at their coordinates (after geocoding in Data → Enrich).
 import { allCountries, countryName } from '../data/countries.js';
 import { ramp, palette, NEUTRAL, INK, INK2, SURFACE, LAND } from './theme.js';
-import { legendRow, showTip, hideTip, emptyMessage, placeLabels, drawLabels, labelSet, measureFormat, measureLabel } from './frame.js';
+import { legendRow, sizeKey, showTip, hideTip, emptyMessage, placeLabels, drawLabels, labelSet, measureFormat, measureLabel } from './frame.js';
 import { fmt } from '../core/util.js';
 
 const d3 = window.d3; const topojson = window.topojson;
@@ -73,13 +73,14 @@ export function mapChoro(st, view, ctx) {
 export function mapBubbles(st, view, ctx) {
   const { th, lang } = st; const S = view.enc.size || 'docs'; const C = view.enc.color;
   const units = countryUnits(view, ctx, S).filter((e) => e[S] > 0); if (!units.length) return emptyMessage(st, tr(lang, 'No hay datos de país', 'No country data'));
-  const rScale = d3.scaleSqrt().domain([0, d3.max(units, (e) => e[S])]).range([2.5, Math.max(14, Math.min(38, st.w / 26))]);
+  const rScale = d3.scaleSqrt().domain([0, d3.max(units, (e) => e[S])]).range([2.5 * th.k, Math.max(14, Math.min(38, st.w / 26)) * th.k]);
   const fn = ramp(view); const cv = C ? units.map((e) => e[C]).filter((v) => v != null) : []; const cLo = d3.min(cv) ?? 0; const cHi = d3.max(cv) ?? 1;
   const ct = d3.scaleLinear().domain([cLo, cHi === cLo ? cLo + 1 : cHi]).range([0.15, 1]); const col = palette(view)[0];
-  const sizes = d3.ticks(0, d3.max(units, (e) => e[S]), 3).filter((v) => v > 0);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'size', title: measureLabel(S, lang), scale: rScale, values: sizes.length > 2 ? [sizes[0], sizes[sizes.length - 1]] : sizes, fmt: measureFormat(S, true) },
-    C ? { type: 'ramp', title: measureLabel(C, lang), fn: (x) => fn(0.15 + x * 0.85), domain: [cLo, cHi], fmt: measureFormat(C, true) } : null]);
+  const sMax = d3.max(units, (e) => e[S]);
+  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [
+    C ? { type: 'ramp', title: tr(lang, 'Color', 'Colour'), sub: measureLabel(C, lang).toLowerCase(), fn: (x) => fn(0.15 + x * 0.85), domain: [cLo, cHi], fmt: measureFormat(C, true) } : null]);
   const m = baseMap(st, view, ctx, lh, units.map((e) => e.key)); if (!m) return {};
+  const drawKey = () => sizeKey(st.svg, th, { right: m.plot.x + m.plot.w - 10, bottom: m.plot.y + m.plot.h - 10, title: tr(lang, 'Tamaño', 'Size'), sub: measureLabel(S, lang).toLowerCase(), scale: rScale, values: [...d3.ticks(0, sMax, 4), sMax], fmt: measureFormat(S, true), backing: true });
   const cen = centroids();
   const pts = units.map((e) => { const p = cen.has(e.key) ? m.proj(cen.get(e.key)) : null; return p ? { e, x: p[0], y: p[1], r: rScale(e[S]), text: e.name, priority: e[S] } : null; }).filter(Boolean).sort((a, b) => b.r - a.r);
   m.g.append('g').selectAll('circle').data(pts).join('circle').attr('class', 'keep').attr('cx', (d) => d.x).attr('cy', (d) => d.y).attr('r', (d) => d.r)
@@ -87,6 +88,7 @@ export function mapBubbles(st, view, ctx) {
     .on('mousemove', (e, d) => showTip(e, tipFor(d.e, [S, C], lang))).on('mouseleave', hideTip).on('click', (e, d) => ctx.onPick?.(d.e.key));
   const ls = labelSet(view, [...pts].sort((a, b) => b.priority - a.priority), (p) => p.e.key, 10);
   drawLabels(m.g, placeLabels(pts.filter((p) => ls.keys.has(p.e.key)), { x: m.plot.x, y: m.plot.y, w: m.plot.w, h: m.plot.h }, th, { force: ls.force }), th);
+  drawKey();
   return { plot: m.plot, shown: pts.length };
 }
 
@@ -99,10 +101,11 @@ export function mapFlows(st, view, ctx) {
   if (!links.length) return emptyMessage(st, tr(lang, 'No hay colaboraciones entre países con ese mínimo', 'No collaborations between countries at that minimum'));
   const units = new Map(ctx.entities('countries').map((e) => [e.key, e])); const involved = [...new Set(links.flatMap((l) => [l.a, l.b]))];
   const pal = palette(view); const wScale = d3.scaleSqrt().domain([0, links[0].n]).range([0.6, 7]);
-  const rScale = d3.scaleSqrt().domain([0, d3.max(involved, (c) => units.get(c)?.docs || 1)]).range([2.5, 13]);
+  const rScale = d3.scaleSqrt().domain([0, d3.max(involved, (c) => units.get(c)?.docs || 1)]).range([2.5 * th.k, 13 * th.k]);
   const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'line', items: [{ name: tr(lang, `Documentos en colaboración (máx. ${fmt(links[0].n)})`, `Co-authored documents (max. ${fmt(links[0].n)})`), color: pal[1] }] },
-    { type: 'cat', items: [{ name: tr(lang, 'País (tamaño = documentos)', 'Country (size = documents)'), color: pal[0] }] }]);
+    { type: 'cat', items: [{ name: tr(lang, 'País', 'Country'), color: pal[0] }] }]);
   const m = baseMap(st, view, ctx, lh, involved); if (!m) return {};
+  const maxDocs = d3.max(involved, (c) => units.get(c)?.docs || 1);
   const cen = centroids(); const pos = new Map(involved.filter((c) => cen.has(c)).map((c) => [c, m.proj(cen.get(c))]));
   const arc = (l) => { const p = pos.get(l.a); const q = pos.get(l.b); if (!p || !q) return null; const dx = q[0] - p[0]; const dy = q[1] - p[1]; const d = Math.hypot(dx, dy); const bend = Math.min(0.3, 40 / (d || 1) + 0.12); return `M${p[0]},${p[1]}Q${(p[0] + q[0]) / 2 + dy * bend * (dx > 0 ? 1 : -1)},${(p[1] + q[1]) / 2 - Math.abs(dx) * bend} ${q[0]},${q[1]}`; };
   m.g.append('g').attr('fill', 'none').selectAll('path').data(links.filter((l) => pos.has(l.a) && pos.has(l.b)).reverse()).join('path').attr('d', arc).attr('stroke', pal[1]).attr('stroke-opacity', 0.5).attr('stroke-width', (l) => wScale(l.n)).attr('stroke-linecap', 'round').attr('vector-effect', 'non-scaling-stroke').style('cursor', 'pointer')
@@ -112,6 +115,7 @@ export function mapFlows(st, view, ctx) {
     .on('mousemove', (e, d) => showTip(e, tipFor(d.e, ['intl'], lang))).on('mouseleave', hideTip);
   const ls = labelSet(view, [...pts].sort((a, b) => b.priority - a.priority), (p) => p.e.key, 10);
   drawLabels(m.g, placeLabels(pts.filter((p) => ls.keys.has(p.e.key)), { x: m.plot.x, y: m.plot.y, w: m.plot.w, h: m.plot.h }, th, { force: ls.force }), th);
+  sizeKey(st.svg, th, { right: m.plot.x + m.plot.w - 10, bottom: m.plot.y + m.plot.h - 10, title: tr(lang, 'Tamaño', 'Size'), sub: tr(lang, 'documentos', 'documents'), scale: rScale, values: [...d3.ticks(0, maxDocs, 4), maxDocs], fmt: measureFormat('docs', true), backing: true });
   return { plot: m.plot, shown: links.length };
 }
 
@@ -125,9 +129,9 @@ export function mapPoints(st, view, ctx) {
   const { th, lang } = st; const S = view.enc.size || 'docs';
   const list = geocodedInstitutions(ctx).filter((d) => d.e[S] != null && d.e.docs >= (view.opts.minDocs || 0)).sort((a, b) => b.e[S] - a.e[S]).slice(0, view.opts.topN && view.opts.topN > 15 ? view.opts.topN : 300);
   if (!list.length) return emptyMessage(st, tr(lang, 'Geolocaliza antes las instituciones en Datos → Enriquecer', 'Geocode the institutions first under Data → Enrich'));
-  const rScale = d3.scaleSqrt().domain([0, d3.max(list, (d) => d.e[S]) || 1]).range([2.5, Math.max(12, Math.min(30, st.w / 34))]); const col = palette(view)[1];
-  const sizes = d3.ticks(0, d3.max(list, (d) => d.e[S]), 3).filter((v) => v > 0);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'size', title: measureLabel(S, lang), scale: rScale, values: sizes.length > 2 ? [sizes[0], sizes[sizes.length - 1]] : sizes, fmt: measureFormat(S, true) }]);
+  const sMax = d3.max(list, (d) => d.e[S]) || 1;
+  const rScale = d3.scaleSqrt().domain([0, sMax]).range([2.5 * th.k, Math.max(12, Math.min(30, st.w / 34)) * th.k]); const col = palette(view)[1];
+  const lh = 0;
   const codes = [...new Set(list.map((d) => d.cc).filter(Boolean))];
   const m = baseMap(st, view, ctx, lh, codes); if (!m) return {};
   const pts = list.map((d) => { const p = m.proj([d.lng, d.lat]); return p ? { e: d.e, x: p[0], y: p[1], r: rScale(d.e[S]), text: d.e.name, priority: d.e[S] } : null; }).filter(Boolean).sort((a, b) => b.r - a.r);
@@ -135,6 +139,7 @@ export function mapPoints(st, view, ctx) {
     .on('mousemove', (e, d) => showTip(e, tipFor(d.e, [S, 'cites'], lang))).on('mouseleave', hideTip).on('click', (e, d) => ctx.onPick?.(d.e.key));
   const ls = labelSet(view, [...pts].sort((a, b) => b.priority - a.priority), (p) => p.e.key, 10);
   drawLabels(m.g, placeLabels(pts.filter((p) => ls.keys.has(p.e.key)), { x: m.plot.x, y: m.plot.y, w: m.plot.w, h: m.plot.h }, th, { force: ls.force }), th);
+  sizeKey(st.svg, th, { right: m.plot.x + m.plot.w - 10, bottom: m.plot.y + m.plot.h - 10, title: tr(lang, 'Tamaño', 'Size'), sub: measureLabel(S, lang).toLowerCase(), scale: rScale, values: [...d3.ticks(0, sMax, 4), sMax], fmt: measureFormat(S, true), backing: true });
   return { plot: m.plot, shown: pts.length };
 }
 export { INK, INK2 };

@@ -97,7 +97,7 @@ export function aggregateClusters(nodes, links, membership, nClusters, { nodeAgg
   const out = groups.map((members, c) => {
     const top = [...members].sort((p, q) => q.occ - p.occ || String(p.name).localeCompare(String(q.name)));
     const node = { i: c, key: 'cluster:' + (top[0]?.key ?? c), cluster: c, members: members.length, top: top.slice(0, 5).map((m) => m.name),
-      name: top.slice(0, 2).map((m) => m.name).join(' · ') + (members.length > 2 ? ` +${members.length - 2}` : ''),
+      name: top.slice(0, 2).map((m) => m.name).join(' | ') + (members.length > 2 ? ` +${members.length - 2}` : ''),
       occ: AGG[nodeAgg](members.map((m) => m.occ)), total: sum(members.map((m) => m.occ)), internal: internal[c], ys: 0, yn: 0, cs: 0, cn: 0 };
     for (const m of members) { node.ys += m.ys || 0; node.yn += m.yn || 0; node.cs += m.cs || 0; node.cn += m.cn || 0; }
     return node;

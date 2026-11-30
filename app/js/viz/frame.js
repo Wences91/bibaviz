@@ -60,8 +60,8 @@ export function stage(el, view, w, h, lang, defaults = {}) {
   const pad = 22; let top = pad;
   const title = view.opts.title || defaults.title || ''; const subtitle = view.opts.subtitle ?? defaults.subtitle ?? '';
   if (title) {
-    const lines = wrapText(title, w - pad * 2, th.title, 620, 2, th.serif);
-    lines.forEach((l, i) => svg.append('text').attr('x', pad).attr('y', top + th.title * 0.85 + i * th.title * 1.25).attr('font-family', th.serif).attr('font-size', th.title).attr('font-weight', 620).attr('fill', INK).text(l));
+    const lines = wrapText(title, w - pad * 2, th.title, th.wTitle, 2, th.serif);
+    lines.forEach((l, i) => svg.append('text').attr('x', pad).attr('y', top + th.title * 0.85 + i * th.title * 1.25).attr('font-family', th.serif).attr('font-size', th.title).attr('font-weight', th.wTitle).attr('fill', INK).text(l));
     top += lines.length * th.title * 1.25 + 3;
   }
   if (subtitle) {
@@ -73,8 +73,8 @@ export function stage(el, view, w, h, lang, defaults = {}) {
   let bottom = 14;
   const note = view.opts.note || defaults.note || '';
   if (note) {
-    const lines = wrapText(note, w - pad * 2 - (defaults.noteRoom || 0), th.note, 400, 2);   // noteRoom: space kept at the right for a key
-    lines.forEach((l, i) => svg.append('text').attr('x', pad).attr('y', h - 12 - (lines.length - 1 - i) * th.note * 1.35).attr('font-size', th.note).attr('fill', INK3).text(l));
+    const lines = wrapText(note, w - pad * 2 - (defaults.noteRoom || 0), th.note, th.wNote, 2);   // noteRoom: space kept at the right for a key
+    lines.forEach((l, i) => svg.append('text').attr('x', pad).attr('y', h - 12 - (lines.length - 1 - i) * th.note * 1.35).attr('font-size', th.note).attr('font-weight', th.wNote).attr('fill', th.wNote > 500 ? INK2 : INK3).text(l));
     bottom = 14 + lines.length * th.note * 1.35 + 6;
   }
   return { svg, th, w, h, top, bottom, pad, lang };
@@ -101,8 +101,8 @@ export function legendRow(svg, th, x, y, maxW, parts, { align = 'left' } = {}) {
   for (const p of parts) {
     if (!p) continue;
     // size and ramp keys are kept in one piece: if they do not fit, the whole key wraps
-    let need = 60;
-    if (p.type === 'size') need = p.values.reduce((s, v) => s + p.scale(v) * 2 + 16 + textWidth((p.fmt || fmtCompact)(v), th.legend), 0);
+    let need = 60; const nest = p.type === 'size' ? nested(p, th) : null;
+    if (nest) need = nest.w;
     else if (p.type === 'ramp') need = 200;
     if (p.title) {
       const tw = textWidth(p.title, th.legend, 600);
@@ -122,17 +122,17 @@ export function legendRow(svg, th, x, y, maxW, parts, { align = 'left' } = {}) {
         g.append('text').attr('x', cx + mw + 6).attr('y', cy + th.legend).text(name);
         cx += mw + 6 + tw + 16;
       }
-    } else if (p.type === 'size') {
-      const vals = p.values; const rmax = Math.max(...vals.map((v) => p.scale(v)));
+    } else if (nest) {
       if (!p.title && cx > x && cx + need > x + maxW) newLine();
-      rowH = Math.max(rowH, rmax * 2 + 6);
-      for (const v of vals) {
-        const r = p.scale(v); const label = (p.fmt || fmtCompact)(v);
-        g.append('circle').attr('cx', cx + r).attr('cy', cy + Math.max(lh / 2, rmax)).attr('r', r).attr('fill', 'none').attr('stroke', INK3).attr('stroke-width', 1);
-        g.append('text').attr('x', cx + r * 2 + 4).attr('y', cy + Math.max(lh / 2, rmax) + th.legend * 0.35).text(label);
-        cx += r * 2 + 4 + textWidth(label, th.legend) + 12;
-      }
-      cx += 6;
+      rowH = Math.max(rowH, nest.rmax * 2 + 8);
+      const base = cy + Math.max(lh - 3, nest.rmax * 2 + 2); const mid = cx + nest.rmax;
+      nest.keep.forEach((v, i) => {
+        const r = p.scale(v); const top = base - 2 * r;
+        g.append('circle').attr('cx', mid).attr('cy', base - r).attr('r', r).attr('fill', 'none').attr('stroke', INK3).attr('stroke-width', 1);
+        g.append('line').attr('x1', mid).attr('x2', mid + nest.rmax + 5).attr('y1', top).attr('y2', top).attr('stroke', INK3).attr('stroke-width', 0.6);
+        g.append('text').attr('x', mid + nest.rmax + 9).attr('y', top + th.legend * 0.35).text(nest.labels[i]);
+      });
+      cx += nest.w + 6;
     } else if (p.type === 'ramp') {
       const bw = 110; const f = p.fmt || fmtCompact;
       const a = f(p.domain[0]); const b = f(p.domain[1]); const aw = textWidth(a, th.legend);
@@ -150,18 +150,30 @@ export function legendRow(svg, th, x, y, maxW, parts, { align = 'left' } = {}) {
   endLine();
   return parts.filter(Boolean).length ? cy - y + rowH + 4 : 0;
 }
+/** From the largest down, the values of a key of sizes whose figures do not run into the one above. */
+function sizeSteps(values, scale, th) {
+  const vals = [...new Set(values)].filter((v) => v > 0).sort((a, b) => b - a); const keep = []; let lastTop = -Infinity;
+  for (const v of vals) { const top = -2 * scale(v); if (top - lastTop >= th.legend * 1.08) { keep.push(v); lastTop = top; } }
+  return keep;
+}
+/** What a key of sizes drawn inside a row of legends needs: the values kept, their labels and its width. */
+function nested(p, th) {
+  const keep = sizeSteps(p.values, p.scale, th); if (!keep.length) return null;
+  const rmax = p.scale(keep[0]); const labels = keep.map((v) => (p.fmt || fmtCompact)(v));
+  return { keep, labels, rmax, w: 2 * rmax + 9 + Math.max(...labels.map((l) => textWidth(l, th.legend))) };
+}
 /**
  * Key of the sizes: circles one inside the other, standing on the same line, with their
- * values at the right, placed with its right and bottom edges at (right, bottom).
+ * values at the right, placed with its right and bottom edges at (right, bottom). With
+ * `backing` it sits on a plate of the surface colour, to be read over a map.
  * Returns { w, h }, the room it takes.
  */
-export function sizeKey(svg, th, { right, bottom, title, sub = '', scale, values, fmt = fmtCompact }) {
+export function sizeKey(svg, th, { right, bottom, title, sub = '', scale, values, fmt = fmtCompact, backing = false }) {
+  const keep = sizeSteps(values, scale, th); if (!keep.length) return { w: 0, h: 0 };
   const g = svg.append('g').attr('class', 'legend size-key').attr('font-size', th.legend).attr('fill', INK2);
-  const vals = [...new Set(values)].filter((v) => v > 0).sort((a, b) => b - a); if (!vals.length) return { w: 0, h: 0 };
-  // from the largest down, the values whose figures do not run into the one above
-  const keep = []; let lastTop = -Infinity;
-  for (const v of vals) { const top = -2 * scale(v); if (top - lastTop >= th.legend * 1.08) { keep.push(v); lastTop = top; } }
   const rmax = scale(keep[0]); const labels = keep.map((v) => fmt(v)); const lw = Math.max(...labels.map((l) => textWidth(l, th.legend)));
+  if (backing) { const bw = Math.max(2 * rmax + lw + 9, textWidth(title, th.legend, 600) + textWidth(' ' + sub, th.legend)) + 16; const bh = 2 * rmax + 9 + th.legend + 12;
+    g.append('rect').attr('x', right - bw + 8).attr('y', bottom - bh + 6).attr('width', bw).attr('height', bh).attr('fill', SURFACE).attr('fill-opacity', 0.86); }
   const cx = right - lw - 9 - rmax;
   keep.forEach((v, i) => {
     const r = scale(v); const top = bottom - 2 * r;
@@ -256,7 +268,7 @@ export function placeLabels(points, bounds, th, { force = false, maxW = 170, avo
   const sorted = [...points].sort((a, b) => (b.priority || 0) - (a.priority || 0));
   const h = th.mark * 1.2;
   for (const p of sorted) {
-    const text = fitText(p.text, maxW, th.mark); const w = textWidth(text, th.mark, 500) + 2; const o = p.r + 4;
+    const text = fitText(p.text, maxW, th.mark, th.wMark); const w = textWidth(text, th.mark, th.wMark) + 2; const o = p.r + 4;
     const options = [
       { lx: p.x + o, ly: p.y + h * 0.3, anchor: 'start', bx: p.x + o, by: p.y - h / 2 },
       { lx: p.x - o, ly: p.y + h * 0.3, anchor: 'end', bx: p.x - o - w, by: p.y - h / 2 },
@@ -281,7 +293,7 @@ export function placeLabels(points, bounds, th, { force = false, maxW = 170, avo
   return placed;
 }
 export function drawLabels(g, placed, th) {
-  const sel = g.append('g').attr('class', 'labels').attr('font-size', th.mark).attr('font-weight', 500).attr('fill', INK).style('pointer-events', 'none');
+  const sel = g.append('g').attr('class', 'labels').attr('font-size', th.mark).attr('font-weight', th.wMark).attr('fill', INK).style('pointer-events', 'none');
   for (const p of placed) {
     sel.append('text').attr('x', p.lx).attr('y', p.ly).attr('text-anchor', p.anchor).attr('stroke', SURFACE).attr('stroke-width', 3).attr('stroke-linejoin', 'round').attr('paint-order', 'stroke').text(p.text);
   }

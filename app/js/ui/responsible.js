@@ -6,11 +6,12 @@ import { L, tx } from '../core/i18n.js';
 import { openModal } from '../core/store.js';
 import { openExternal } from '../core/platform.js';
 import { Modal } from './components.js';
+import { Brand } from './brands.js';
 import { PRINCIPLES, SOURCES, STATEMENT, STATUS } from '../data/responsible.js';
 
 export function ResponsibleModal() {
-  const link = (s) => html`<a onClick=${() => openExternal(s.url)}>${s.name}</a>`;
-  return html`<${Modal} size="wide" title=${L('Uso responsable', 'Responsible use')} subtitle=${L('Bib-a-Viz ante DORA y CoARA', 'Bib-a-Viz in the light of DORA and CoARA')}>
+  const link = (s) => html`<a onClick=${() => openExternal(s.url)} style="text-decoration:none"><${Brand} id=${s.name.toLowerCase()} /></a>`;
+  return html`<${Modal} size="wide" title=${L('Uso responsable', 'Responsible use')} subtitle=${html`${L('Bib-a-Viz ante', 'Bib-a-Viz in the light of')} <${Brand} id="dora" /> ${L('y', 'and')} <${Brand} id="coara" />`}>
     <p class="muted" style="margin:0 0 6px">${tx(STATEMENT)}</p>
     <p class="small muted" style="margin:0 0 16px">${L('Los números remiten a las recomendaciones de', 'Numbers refer to the recommendations of')} ${link(SOURCES.dora)} ${L('y a los compromisos de', 'and to the commitments of')} ${link(SOURCES.coara)}.</p>
     <div class="rules">${PRINCIPLES.map((p) => html`<div class="rule" key=${p.ref}>

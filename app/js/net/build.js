@@ -375,7 +375,7 @@ export function computeNetwork(view, ctx) {
   // communities are named after their two most prominent members, and known by the first
   const clusters = Array.from({ length: cl.nClusters }, (_, c) => {
     const members = net.nodes.filter((_, i) => cl.membership[i] === c).sort((p, q) => q.occ - p.occ || String(p.name).localeCompare(String(q.name)));
-    return { id: c, key: members[0]?.key ?? String(c), size: members.length, name: members.slice(0, 2).map((m) => m.name).join(' · '), ext: ext[c], dens: members.length ? inside[c] / members.length : 0 };
+    return { id: c, key: members[0]?.key ?? String(c), size: members.length, name: members.slice(0, 2).map((m) => m.name).join(' | '), ext: ext[c], dens: members.length ? inside[c] / members.length : 0 };
   });
   if (agg) for (const nd of nodes) { nd.ext = clusters[nd.cluster].ext; nd.dens = clusters[nd.cluster].dens; }
   const out = { ...net, nodes, links, clusters, modularity: cl.modularity, merged: cl.merged, algorithm, minCluster: minSize, layout: lyOpts.layout, method, aggregated: !!agg, agg, base: { nodes: n, links: net.links.length } };

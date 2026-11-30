@@ -1,5 +1,5 @@
 // Start screen: the three ways of working.
-import { html, useState, useEffect } from '../core/ui.js';
+import { html, useState, useEffect, useLayoutEffect, useRef } from '../core/ui.js';
 import { openModal, closeModal, toast } from '../core/store.js';
 import { L } from '../core/i18n.js';
 import { Icon, Logo, Wordmark } from '../core/icons.js';
@@ -7,6 +7,8 @@ import { openResponsible } from './responsible.js';
 import { isDesktop, recentProjects, pickProjectFolder, listBrowserProjects, baseName, forgetProject } from '../core/platform.js';
 import { Choice, Modal, Note, focusNow } from './components.js';
 import { Art } from './art.js';
+import { BetaBadge } from './beta.js';
+import { Brand, Formats, Pipe } from './brands.js';
 import { createProject, openProjectDir, openProjectDialog, startQuick, startGuided } from './session.js';
 import { isProject } from '../data/projectio.js';
 
@@ -61,11 +63,24 @@ function ProjectStart() {
   <//>`;
 }
 
+// The welcome plays once, the first time the start screen shows after the application opens.
+let welcomed = false;
+const WELCOME_MS = 4700;
+
 export function Home() {
-  return html`<main class="page home"><div class="page-inner">
+  const [intro, setIntro] = useState(() => !welcomed && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  const mark = useRef(null);
+  useLayoutEffect(() => {
+    welcomed = true; if (!intro) return undefined;
+    // the mark starts in the middle of the window and then settles into its place
+    const el = mark.current; const page = el.closest('.page').getBoundingClientRect(); const r = el.getBoundingClientRect();
+    el.style.setProperty('--iy', Math.round(page.top + page.height / 2 - (r.top + r.height / 2)) + 'px');
+    const t = setTimeout(() => setIntro(false), WELCOME_MS); return () => clearTimeout(t);
+  }, []);
+  return html`<main class=${'page home' + (intro ? ' intro' : '')} onMouseDown=${intro ? () => setIntro(false) : null}><div class="page-inner">
     <div class="hero">
-      <${Logo} size=${96} />
-      <h1><${Wordmark} /> <span class="badge box" style="vertical-align:middle;margin-left:6px">beta</span></h1>
+      <div class="mark" ref=${mark}><${Logo} size=${104} intro=${intro} /></div>
+      <h1><${Wordmark} /> <${BetaBadge} /></h1>
       <div class="ask-big">${L('¿Qué quieres hacer?', 'What do you want to do?')}</div>
     </div>
     <div class="grid c3">
@@ -79,10 +94,10 @@ export function Home() {
         text=${L('A tiro hecho. Importa los datos, haz una limpieza mínima, elige una visualización y expórtala. Sin crear un proyecto.', 'Straight to the point. Import data, do a minimal clean-up, pick one visualisation and export it. No project needed.')}
         onClick=${startQuick} />
     </div>
-    <div class="foot row wrap" style="gap:8px 26px">
-      <span>Web of Science · Scopus · OpenAlex · RIS · BibTeX</span>
+    <div class="foot row wrap" style="gap:8px 30px">
+      <span><${Formats} /></span>
       <span>${L('Tus datos no salen de tu ordenador', 'Your data never leaves your computer')}</span>
-      <a onClick=${openResponsible} style="color:inherit">${L('Conforme a DORA y CoARA', 'In line with DORA and CoARA')}</a>
+      <a onClick=${openResponsible} style="color:inherit">${L('Conforme a', 'In line with')} <${Brand} id="dora" /> ${L('y', 'and')} <${Brand} id="coara" /></a>
       <span>${L('Ideada por Wenceslao Arroyo-Machado, elaborada guiando a Claude (Fable 5.2). Código abierto.', 'Conceived by Wenceslao Arroyo-Machado, built by guiding Claude (Fable 5.2). Open source.')}</span>
     </div>
   </div></main>`;

@@ -26,7 +26,7 @@ export const PRINCIPLES = [
   { ref: 'DORA 1', status: 'yes',
     asks: { es: 'No usar métricas de revista, como el factor de impacto, para valorar artículos o personas.', en: 'Do not use journal-based metrics, such as the impact factor, to judge articles or people.' },
     does: { es: 'No calcula ni importa métricas de revista (factor de impacto, cuartiles, SJR, CiteScore). Una revista puede describirse como una unidad más, por lo que publica y lo que se cita dentro del conjunto, pero su valor no se traslada a sus artículos ni a quien los firma.', en: 'It neither computes nor imports journal metrics (impact factor, quartiles, SJR, CiteScore). A journal can be described as one more unit, by what it publishes and how it is cited within the dataset, but its value is never passed on to its articles or their authors.' } },
-  { ref: 'DORA 3 · 5', status: 'part',
+  { ref: 'DORA 3, 5', status: 'part',
     asks: { es: 'Considerar todos los resultados de investigación, también datos y software, y medidas de impacto variadas, incluidas las cualitativas.', en: 'Consider all research outputs, datasets and software included, and a broad range of impact measures, qualitative ones among them.' },
     does: { es: 'Trabaja con todos los tipos documentales que traen las bases de datos y permite describirlos por separado.', en: 'It works with every document type the databases carry and lets you describe them separately.' },
     gap: { es: 'Solo ve lo que está indexado y solo mide citas. No recoge la influencia en políticas o en la práctica ni ningún indicador cualitativo.', en: 'It only sees what is indexed and only measures citations. It captures neither influence on policy or practice nor any qualitative indicator.' } },
@@ -44,7 +44,7 @@ export const PRINCIPLES = [
     asks: { es: 'Tener en cuenta el tipo de documento y el área al usar, agregar o comparar indicadores.', en: 'Account for document types and subject areas when metrics are used, aggregated or compared.' },
     does: { es: 'Avisa cuando se comparan unidades con citas en bruto y propone antes el FWCI y el percentil de OpenAlex, normalizados por campo, año y tipo. Permite filtrar y desglosar por tipo documental.', en: 'It warns when units are compared on raw citations and first offers the OpenAlex FWCI and percentile, normalised by field, year and type. It lets you filter and break down by document type.' },
     gap: { es: 'Si el conjunto no tiene esos indicadores, las citas siguen sin normalizar y la figura lo advierte.', en: 'If the dataset lacks those indicators, citations stay unnormalised and the figure says so.' } },
-  { ref: 'DORA 15 · 17 · 18', status: 'part',
+  { ref: 'DORA 15, 17, 18', status: 'part',
     asks: { es: 'Valorar por el contenido científico y no por indicadores de publicación, y promover buenas prácticas.', en: 'Assess on scientific content rather than publication metrics, and promote good practice.' },
     does: { es: 'Cuando la unidad de análisis son personas, una nota fija recuerda que la figura describe un conjunto y no evalúa a nadie. El análisis guiado pregunta para qué se va a usar el resultado.', en: 'When the unit of analysis is people, a fixed note recalls that the figure describes a set and assesses no one. The guided analysis asks what the result will be used for.' },
     gap: { es: 'No puede impedir un mal uso de las figuras una vez exportadas.', en: 'It cannot prevent misuse of the figures once exported.' } },
@@ -66,12 +66,49 @@ export const PRINCIPLES = [
 ];
 
 /* ---------- what the analysis is for ---------- */
+// The method is the same and holds in every case. What changes with the purpose is what must be
+// looked after when the figures are read and shown: `care` says it in a line on each option,
+// and `note` at length once the option is chosen.
 export const USES = {
-  study: { label: { es: 'Conocer un campo o un tema', en: 'Understand a field or a topic' }, desc: { es: 'Estado de la cuestión, tesis, artículo o proyecto.', en: 'State of the art, thesis, paper or project.' } },
-  report: { label: { es: 'Describir la actividad de una institución o un grupo', en: 'Describe the activity of an institution or a group' }, desc: { es: 'Memorias, informes y seguimiento.', en: 'Annual reports, briefings and monitoring.' },
+  explore: { label: { es: 'Explorar y localizar qué leer', en: 'Explore and find what to read' },
+    desc: { es: 'Para ti. Orientarte en un tema y dar con los trabajos, los autores o las revistas por los que empezar.', en: 'For yourself. Finding your way around a topic and the works, authors or journals to start with.' },
+    care: { es: 'Lo más citado no es por fuerza lo mejor ni lo más reciente.', en: 'The most cited is not necessarily the best or the most recent.' },
+    note: { es: 'Es un uso tan válido como cualquier otro, y no pide justificar nada. Ten presente que las citas tardan años en acumularse, así que los trabajos recientes quedan abajo aunque sean los que buscas, y que lo que ves depende de la base de datos y de tu búsqueda.', en: 'It is as valid a use as any other, and nothing needs justifying. Keep in mind that citations take years to build up, so recent works rank low even when they are the ones you are after, and that what you see depends on the database and on your search.' } },
+  study: { label: { es: 'Conocer un campo o un tema', en: 'Understand a field or a topic' },
+    desc: { es: 'Estado de la cuestión, tesis, artículo o proyecto, donde las figuras apoyan lo que argumentas.', en: 'State of the art, thesis, paper or project, where figures back what you argue.' },
+    care: { es: 'Que responda a una pregunta. Describir quién publica más no es un resultado.', en: 'It should answer a question. Describing who publishes most is not a result.' },
+    note: { es: 'Si va a publicarse, lo que lo sostiene es la pregunta, no el número de figuras. Un trabajo que solo cuenta quién publica más, en qué revistas y con qué palabras clave es lo que se llama bibliometría pop. Elige las pocas figuras que respondan a lo que preguntas, interprétalas y declara la fuente, la búsqueda y sus límites.', en: 'If it is going to be published, what holds it up is the question, not the number of figures. A paper that only tells who publishes most, in which journals and with which keywords is what is called pop bibliometrics. Choose the few figures that answer what you ask, interpret them, and state the source, the search and their limits.' } },
+  report: { label: { es: 'Describir la actividad de una institución o un grupo', en: 'Describe the activity of an institution or a group' },
+    desc: { es: 'Memorias, informes y seguimiento de lo que hace una unidad a lo largo del tiempo.', en: 'Annual reports, briefings and monitoring of what a unit does over time.' },
+    care: { es: 'Un informe describe. No lo conviertas en una clasificación de personas.', en: 'A report describes. Do not turn it into a ranking of people.' },
     note: { es: 'Un informe describe. Si sus cifras van a usarse para decidir sobre personas o equipos, trátalo como una evaluación.', en: 'A report describes. If its figures are going to be used to decide about people or teams, treat it as an assessment.' } },
-  assess: { label: { es: 'Apoyar una evaluación', en: 'Support an assessment' }, desc: { es: 'De personas, equipos, proyectos u organizaciones.', en: 'Of people, teams, projects or organisations.' },
+  assess: { label: { es: 'Apoyar una evaluación', en: 'Support an assessment' },
+    desc: { es: 'De personas, equipos, proyectos u organizaciones, como un elemento más entre los que se valoran.', en: 'Of people, teams, projects or organisations, as one more element among those considered.' },
+    care: { es: 'Los indicadores acompañan al juicio experto y no deciden por sí solos.', en: 'Indicators accompany expert judgement and do not decide on their own.' },
     note: { es: 'Los indicadores acompañan al juicio experto y no lo sustituyen. Bib-a-Viz describe conjuntos de publicaciones y no mide la calidad de un trabajo ni de una persona. No ofrece métricas de revista ni índice h, y lo recordará en cada figura. Deja marcada la ficha de método al exportar, para que quien evalúe vea de dónde sale cada dato.', en: 'Indicators accompany expert judgement and do not replace it. Bib-a-Viz describes sets of publications and measures the quality of neither a work nor a person. It offers no journal metrics and no h-index, and every figure will say so. Keep the method note ticked when exporting, so whoever assesses can see where every number comes from.' } },
+};
+
+/* ---------- the notice that opens a guided analysis ---------- */
+// Any use is fine, down to finding what to read. What bibliometrics does not hold up is two
+// misuses: publishing descriptions with no question behind them, and deciding on indicators.
+export const NOTICE = {
+  lead: { es: 'Un análisis bibliométrico sirve para muchas cosas y todas valen, desde conocer un campo o preparar un informe hasta localizar qué leer. Para qué lo uses es cosa tuya.', en: 'A bibliometric analysis is good for many things and all of them are fine, from understanding a field or preparing a report to finding what to read. What you use it for is up to you.' },
+  turn: { es: 'Lo que no sostiene son dos malos usos.', en: 'What it does not hold up is two misuses.' },
+  points: [
+    { title: { es: 'Publicar descripciones sin pregunta', en: 'Publishing descriptions with no question' },
+      text: { es: 'Contar quién publica más, en qué revistas y con qué palabras clave, y presentarlo como resultado, es lo que se conoce como bibliometría pop. Describir es el punto de partida, no la conclusión.', en: 'Counting who publishes most, in which journals and with which keywords, and presenting it as a result, is what is known as pop bibliometrics. Describing is the starting point, not the conclusion.' } },
+    { title: { es: 'Decidir a partir de indicadores', en: 'Deciding on indicators' },
+      text: { es: 'Un indicador describe un conjunto de publicaciones. No mide la calidad de un trabajo ni el mérito de una persona, y no debe fundamentar por sí solo una contratación, una promoción o una financiación.', en: 'An indicator describes a set of publications. It measures neither the quality of a work nor the merit of a person, and must not on its own ground a hiring, a promotion or a funding decision.' } },
+  ],
+  // what each declaration says about it, in a line
+  dora: { es: 'pide no usar métricas de revista para valorar artículos ni personas, ni en decisiones de contratación, promoción o financiación.', en: 'asks not to use journal-based metrics to judge articles or people, nor in hiring, promotion or funding decisions.' },
+  coara: { es: 'compromete a basar la evaluación en el juicio cualitativo, con la revisión por pares en el centro y los indicadores como apoyo.', en: 'commits to basing assessment on qualitative judgement, with peer review at the centre and indicators as support.' },
+  refs: [
+    ['Arroyo-Machado, W. (2026). Bibliometría con cabeza: análisis riguroso vs. bibliometría pop. Taller #YosigoUGR. HackMD.', 'https://hackmd.io/@Wences/bibliometria_pop'],
+    ['Arroyo-Machado, W. (2025). Minimalismo bibliométrico: contra el abuso y la banalización de las métricas. Anuario ThinkEPI, 19, e19a06.', 'https://doi.org/10.3145/thinkepi.2025.e19a06'],
+    [SOURCES.dora.title + '.', SOURCES.dora.url],
+    [SOURCES.coara.title + '.', SOURCES.coara.url],
+  ],
 };
 
 export const PEOPLE_NOTE = {

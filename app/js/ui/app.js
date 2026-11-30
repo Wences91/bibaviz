@@ -14,6 +14,7 @@ import { AboutModal } from './about.js';
 import { leaveWorkspace } from './session.js';
 import { StatusBar } from './statusbar.js';
 import { TourHost, helpItems } from './tour.js';
+import { BetaBadge } from './beta.js';
 
 function TopBar() {
   const ws = state.ws;
@@ -24,7 +25,7 @@ function TopBar() {
   const flow = state.screen === 'guided' ? guidedFlow() : state.screen === 'quick' ? quickFlow() : null;
   return html`<header class="topbar">
     <a class="brand" onClick=${() => leaveWorkspace()} title=${L('Inicio', 'Home')}><${Logo} size=${20} /> <${Wordmark} /></a>
-    <span class="badge box" title=${L('Esta versión beta puede contener errores y cambiar. Contrasta los resultados antes de publicarlos.', 'This beta version may contain errors and change. Check results before publishing them.')}>beta</span>
+    <${BetaBadge} />
     ${where && html`<div class="crumbs"><span class="sep">/</span><span>${where}</span>
       ${flow && html`<span class="sep">/</span><span data-help="steps"><${Steps} steps=${flow.names} current=${flow.current} canGo=${flow.canGo} onGo=${flow.go} /></span>`}
       ${ws?.name && html`<span class="sep">/</span><b class="ellipsis" style="max-width:320px">${ws.name}</b>`}

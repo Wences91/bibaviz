@@ -36,14 +36,14 @@ function RefsModal({ ws, view, creating, onDone }) {
       <div class="tile"><div class="k">${L('En varias bases', 'In several databases')}</div><div class="v num">${fmt(ov.several)}</div><div class="s">${L('sus listas se solapan', 'their lists overlap')}</div></div>
       <div class="tile"><div class="k">${L('En una sola', 'In a single one')}</div><div class="v num">${fmt(ov.single)}</div><div class="s">${L('no se solapan', 'no overlap')}</div></div>
       <div class="tile"><div class="k">${L('Referencias repetidas', 'Repeated references')}</div><div class="v num">${fmt(ov.repeated)}</div><div class="s">${L('si las listas se mezclaran sin más', 'if lists were simply put together')}</div></div>
-      ${citation && html`<div class="tile"><div class="k">${L('Citas entre documentos', 'Citations between documents')}</div><div class="v num">${fmt(ov.links.all)}</div><div class="s">${fmt(ov.links.shared)} ${L('las ven varias bases', 'seen by several databases')} · ${fmt(ov.links.single)} ${L('solo una', 'by one only')}</div></div>`}
+      ${citation && html`<div class="tile"><div class="k">${L('Citas entre documentos', 'Citations between documents')}</div><div class="v num">${fmt(ov.links.all)}</div><div class="s">${fmt(ov.links.shared)} ${L('las ven varias bases', 'seen by several databases')} | ${fmt(ov.links.single)} ${L('solo una', 'by one only')}</div></div>`}
     </div>
     <div class="sp-16"></div>
     <table class="t"><thead><tr><th style="width:34px"></th><th>${L('Base de datos', 'Database')}</th><th class="r">${L('Documentos con referencias', 'Documents with references')}</th><th class="r">${L('Solo en esta base', 'Only in this one')}</th><th class="r">${L('Referencias', 'References')}</th>${citation && html`<th class="r">${L('Citas que encuentra', 'Citations it finds')}</th>`}</tr></thead>
       <tbody>${REF_DBS.map((d) => { const s = ov.dbs[d]; const off = !s.docs; return html`<tr key=${d} style=${off ? 'opacity:.5' : null}>
         <td><input type="checkbox" checked=${chosen.includes(d)} disabled=${off} onChange=${() => toggle(d)} aria-label=${DBS[d].name} /></td>
         <td><b>${DBS[d].name}</b>${off ? html` <span class="small muted">${L('sin referencias en estos datos', 'no references in these data')}</span>` : chosen.length > 1 && chosen[0] === d && !citation ? html` <span class="small muted">${L('la primera que se lee', 'read first')}</span>` : ''}</td>
-        <td class="r">${fmt(s.docs)} · ${share(s.docs)}</td><td class="r">${fmt(s.only)}</td><td class="r">${fmt(s.refs)}</td>${citation && html`<td class="r">${fmt(ov.links.by[d])}</td>`}</tr>`; })}</tbody></table>
+        <td class="r">${fmt(s.docs)} | ${share(s.docs)}</td><td class="r">${fmt(s.only)}</td><td class="r">${fmt(s.refs)}</td>${citation && html`<td class="r">${fmt(ov.links.by[d])}</td>`}</tr>`; })}</tbody></table>
     <div class="sp-16"></div>
     ${citation
       ? html`<${Note}>${L('Con todas las bases sale la red más completa. Elige una sola si quieres ceñirte a lo que esa base recoge.', 'All databases together give the most complete network. Choose a single one to keep to what that database holds.')}<//>`

@@ -81,8 +81,8 @@ export function scatter(st, view, ctx) {
     enc = { kind: 'ref', of: (e) => (above(e) ? pal[0] : pal[1]), legend: { type: 'cat', items: [
       { name: tr(lang, 'Por encima de la referencia', 'Above the reference'), color: pal[0] }, { name: tr(lang, 'Por debajo', 'Below'), color: pal[1] }] } };
   }
-  const sv = S ? units.map((e) => e[S] || 0) : []; const rScale = S ? d3.scaleSqrt().domain([0, d3.max(sv) || 1]).range([3, Math.max(9, Math.min(24, st.w / 42))]) : () => 5.5;
-  const sizeLegend = S ? { type: 'size', title: measureLabel(S, lang), scale: rScale, values: niceSizes(d3.max(sv) || 1), fmt: measureFormat(S, true) } : null;
+  const sv = S ? units.map((e) => e[S] || 0) : []; const rScale = S ? d3.scaleSqrt().domain([0, d3.max(sv) || 1]).range([3 * th.k, Math.max(9, Math.min(24, st.w / 42)) * th.k]) : () => 5.5 * th.k;
+  const sizeLegend = S ? { type: 'size', title: tr(lang, 'Tamaño', 'Size'), sub: measureLabel(S, lang).toLowerCase(), scale: rScale, values: [...niceSizes(d3.max(sv) || 1), d3.max(sv) || 1], fmt: measureFormat(S, true) } : null;
   const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [enc.legend, sizeLegend]);
   const y = numScale(units.map((e) => e[Y]), [0, 1], { log: !!view.opts.logY, zero: view.opts.zero !== false && !/Year|year/.test(Y) });
   const yt = view.opts.logY ? logTicks(y) : y.ticks(5);
@@ -142,7 +142,7 @@ function ranking(st, view, ctx, bars) {
       mark = g.append('path').attr('d', `M${left},${cy - bh / 2}h${Math.max(0, w - 3)}q3,0 3,3v${bh - 6}q0,3 -3,3h${-Math.max(0, w - 3)}Z`).attr('fill', col);
     } else {
       g.append('line').attr('x1', left).attr('x2', px).attr('y1', cy).attr('y2', cy).attr('stroke', NEUTRAL).attr('stroke-width', 1.6);
-      mark = g.append('circle').attr('cx', px).attr('cy', cy).attr('r', Math.min(6.5, y.bandwidth() / 1.6)).attr('fill', col).attr('stroke', SURFACE).attr('stroke-width', 1.5);
+      mark = g.append('circle').attr('cx', px).attr('cy', cy).attr('r', Math.min(6.5, y.bandwidth() / 1.6) * th.k).attr('fill', col).attr('stroke', SURFACE).attr('stroke-width', 1.5);
     }
     hover(mark.datum(e), (d) => ({ title: d.name, rows: tipRows(d, [M, 'docs', view.enc.color], lang) }));
     if (view.opts.labels !== 'none') g.append('text').attr('x', px + (bars ? 6 : 11)).attr('y', cy + th.mark * 0.36).attr('font-size', th.mark).attr('font-weight', 600).attr('fill', INK).text(f(e[M]));
@@ -177,8 +177,8 @@ export function dumbbell(st, view, ctx) {
     const cy = y(e.key) + y.bandwidth() / 2;
     g.append('text').attr('x', left - 10).attr('y', cy + th.tick * 0.35).attr('text-anchor', 'end').attr('font-size', th.tick).attr('fill', INK).text(fitText(names[i], labelW, th.tick)).append('title').text(e.name);
     g.append('line').attr('x1', x(e[A])).attr('x2', x(e[B])).attr('y1', cy).attr('y2', cy).attr('stroke', NEUTRAL).attr('stroke-width', 2.4).attr('stroke-linecap', 'round');
-    for (const [m, c] of [[A, pal[0]], [B, pal[1]]]) hover(g.append('circle').attr('cx', x(e[m])).attr('cy', cy).attr('r', Math.min(6.5, y.bandwidth() / 1.6)).attr('fill', c).attr('stroke', SURFACE).attr('stroke-width', 1.5).datum(e), (d) => ({ title: d.name, rows: tipRows(d, [A, B, 'docs'], lang) }));
-    if (view.opts.labels !== 'none') { const hi = Math.max(e[A], e[B]); g.append('text').attr('x', x(hi) + 11).attr('y', cy + th.mark * 0.36).attr('font-size', th.mark).attr('fill', INK2).text(`${f(e[A])} · ${f(e[B])}`); }
+    for (const [m, c] of [[A, pal[0]], [B, pal[1]]]) hover(g.append('circle').attr('cx', x(e[m])).attr('cy', cy).attr('r', Math.min(6.5, y.bandwidth() / 1.6) * th.k).attr('fill', c).attr('stroke', SURFACE).attr('stroke-width', 1.5).datum(e), (d) => ({ title: d.name, rows: tipRows(d, [A, B, 'docs'], lang) }));
+    if (view.opts.labels !== 'none') { const hi = Math.max(e[A], e[B]); g.append('text').attr('x', x(hi) + 11).attr('y', cy + th.mark * 0.36).attr('font-size', th.mark).attr('fill', INK2).text(`${f(e[A])} | ${f(e[B])}`); }
   });
   return { plot: { x: left, y: top, w: right - left, h: base - top }, shown: units.length };
 }
@@ -241,7 +241,7 @@ export function slope(st, view, ctx) {
   if (!rows.length) return emptyMessage(st, tr(lang, 'No hay unidades con datos en este nivel', 'No units with data at this level'));
   const f = measureFormat(M, true); const pal = palette(view);
   const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'line', title: measureLabel(M, lang), items: [{ name: tr(lang, 'Sube', 'Rises'), color: pal[0] }, { name: tr(lang, 'Baja', 'Falls'), color: pal[1] }] }]);
-  const nameW = Math.min(st.w * 0.3, Math.max(...rows.map((r) => textWidth(r.e.name, th.mark, 500))) + 50);
+  const nameW = Math.min(st.w * 0.3, Math.max(...rows.map((r) => textWidth(r.e.name, th.mark, th.wMark))) + 50);
   const left = st.pad + nameW; const right = st.w - st.pad - nameW; const top = st.top + lh + th.label + 16; const bottom = st.h - st.bottom - 12;
   const y = numScale(rows.flatMap((r) => [r.a, r.b]), [bottom, top], { zero: false, pad: 0.06 });
   const g = st.svg.append('g');
@@ -258,8 +258,8 @@ export function slope(st, view, ctx) {
   for (const r of rows) {
     const col = r.b > r.a ? pal[0] : r.b < r.a ? pal[1] : NEUTRAL; const ya = y(r.a); const yb = y(r.b);
     hover(g.append('line').attr('x1', left).attr('x2', right).attr('y1', ya).attr('y2', yb).attr('stroke', col).attr('stroke-width', 2.2).attr('stroke-linecap', 'round').datum(r), (d) => ({ title: d.e.name, rows: [[`${y0}–${cut}`, f(d.a)], [`${cut + 1}–${y1}`, f(d.b)]] }));
-    g.append('circle').attr('cx', left).attr('cy', ya).attr('r', 4).attr('fill', col).attr('stroke', SURFACE).attr('stroke-width', 1.5);
-    g.append('circle').attr('cx', right).attr('cy', yb).attr('r', 4).attr('fill', col).attr('stroke', SURFACE).attr('stroke-width', 1.5);
+    g.append('circle').attr('cx', left).attr('cy', ya).attr('r', 4 * th.k).attr('fill', col).attr('stroke', SURFACE).attr('stroke-width', 1.5);
+    g.append('circle').attr('cx', right).attr('cy', yb).attr('r', 4 * th.k).attr('fill', col).attr('stroke', SURFACE).attr('stroke-width', 1.5);
     g.append('text').attr('x', left - 10).attr('y', la.get(r) + th.mark * 0.35).attr('text-anchor', 'end').attr('font-size', th.mark).attr('fill', INK).text(`${fitText(r.e.name, nameW - 56, th.mark)}  ${f(r.a)}`);
     g.append('text').attr('x', right + 10).attr('y', lb.get(r) + th.mark * 0.35).attr('font-size', th.mark).attr('fill', INK).text(`${f(r.b)}  ${fitText(r.e.name, nameW - 56, th.mark)}`);
   }

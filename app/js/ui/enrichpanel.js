@@ -83,7 +83,7 @@ function GeoCard({ ws }) {
     <div class="row"><${Icon} name="pin" size=${20} style="color:var(--coral-ink)" /><h3 class="grow">${L('Geolocalizar instituciones', 'Geocode institutions')}</h3><span class="badge">${fmt(located.length)} / ${fmt(insts.length)}</span></div>
     <p class="small muted" style="margin:6px 0 14px">${L('Obtiene las coordenadas de cada institución para situarla en el mapa («Instituciones en el mapa»). Primero se consulta OpenAlex y el registro ROR de organizaciones de investigación; lo que no aparezca puede buscarse en OpenStreetMap.', 'Gets the coordinates of each institution to place it on the map ("Institutions on the map"). OpenAlex and the ROR registry of research organisations are queried first; whatever is missing can be searched in OpenStreetMap.')}</p>
     <${Opt} label=${L('Buscar el resto en OpenStreetMap (más lento y menos preciso)', 'Search the rest in OpenStreetMap (slower, less precise)')}><${Switch} on=${osm} onChange=${setOsm} /><//>
-    ${located.length > 0 && html`<div class="small muted" style="margin-top:10px">${L('Ubicadas con', 'Located with')} OpenAlex ${fmt(bySrc('openalex'))} · ROR ${fmt(bySrc('ror'))} · OpenStreetMap ${fmt(bySrc('osm'))}</div>`}
+    ${located.length > 0 && html`<div class="small muted" style="margin-top:10px">${L('Ubicadas con', 'Located with')} OpenAlex ${fmt(bySrc('openalex'))} | ROR ${fmt(bySrc('ror'))} | OpenStreetMap ${fmt(bySrc('osm'))}</div>`}
     ${busy ? html`<${Progress} busy=${busy} label=${{ openalex: 'OpenAlex', ror: 'ROR', osm: 'OpenStreetMap' }[stage] || L('Consultando', 'Querying')} onStop=${() => { stop.current = true; }} />`
       : html`<div class="row" style="margin-top:14px"><div class="grow"></div><button class="btn primary" disabled=${!pending.length} onClick=${run}>${L('Geolocalizar', 'Geocode')} ${fmt(pending.length)} ${L('instituciones', 'institutions')}</button></div>`}
     <div class="tiny faint" style="margin-top:10px">${L('Unifica antes las variantes de nombre en Limpieza, porque cada variante se consulta por separado. Solo se envían los nombres de las instituciones.', 'Unify name variants under Cleaning first, because each variant is queried separately. Only institution names are sent.')}</div>
@@ -141,7 +141,7 @@ function ShareBar({ title, c }) {
     <div class="row small" style="margin-bottom:5px"><b>${title}</b><span class="grow"></span><span class="muted num">${fmt(total)}</span></div>
     <div style="display:flex;height:12px;gap:2px">${['F', 'M', 'U'].map((k) => c[k] > 0 && html`<i key=${k} title=${GENDER[k][state.lang]} style=${`flex:${c[k]} 0 0;min-width:2px;background:${genderColor(k)}`}></i>`)}</div>
     <div class="row wrap small" style="gap:4px 16px;margin-top:6px">${['F', 'M', 'U'].map((k) => html`<span key=${k} class="row" style="gap:6px"><i style=${`width:9px;height:9px;background:${genderColor(k)}`}></i>${GENDER[k][state.lang]} <b class="num">${pc(c[k])} %</b> <span class="muted num">${fmt(c[k])}</span></span>`)}</div>
-    ${known > 0 && html`<div class="tiny faint" style="margin-top:4px">${L('Entre los determinados,', 'Among the determined,')} ${pc(c.F, known)} % ${L('mujeres', 'women')} · ${pc(c.M, known)} % ${L('hombres', 'men')}</div>`}
+    ${known > 0 && html`<div class="tiny faint" style="margin-top:4px">${L('Entre los determinados,', 'Among the determined,')} ${pc(c.F, known)} % ${L('mujeres', 'women')} | ${pc(c.M, known)} % ${L('hombres', 'men')}</div>`}
   </div>`;
 }
 function GenderReview({ ws, list }) {
@@ -157,7 +157,7 @@ function GenderReview({ ws, list }) {
       ${rows.slice(0, 150).map(([a, n]) => { const v = ws.gender[a]; const g = v?.g || 'U'; return html`<tr key=${a}>
         <td><span class="row" style="gap:8px"><i style=${`width:9px;height:9px;flex:none;background:${genderColor(g)}`}></i><span class="ellipsis">${a}</span></span></td>
         <td class="num muted" style="width:54px;text-align:right" title=${L('Documentos', 'Documents')}>${fmt(n)}</td>
-        <td class="small muted" style="width:190px">${v ? SOURCES[v.s]?.[lang] : L('Sin inferir todavía', 'Not inferred yet')}${v && v.g !== 'U' && v.s !== 'm' ? ` · ${Math.round(v.p * 100)} %` : ''}</td>
+        <td class="small muted" style="width:190px">${v ? SOURCES[v.s]?.[lang] : L('Sin inferir todavía', 'Not inferred yet')}${v && v.g !== 'U' && v.s !== 'm' ? ` | ${Math.round(v.p * 100)} %` : ''}</td>
         <td style="width:210px;text-align:right"><${Seg} value=${g} onChange=${(x) => pick(a, x)} options=${[['F', GENDER.F.one[lang]], ['M', GENDER.M.one[lang]], ['U', '?']]} /></td></tr>`; })}
       ${!rows.length && html`<tr><td class="muted small" style="padding:14px">${L('Ningún autor en este grupo.', 'No authors in this group.')}</td></tr>`}
     </tbody></table></div>
@@ -189,7 +189,7 @@ function GenderCard({ ws }) {
     setBusy(null);
   };
   const clear = () => { clearGender(ws); afterDataChange(ws); setReview(false); };
-  const srcLine = Object.entries(SOURCES).filter(([k]) => st.by[k]).map(([k, l]) => `${l[lang]} ${fmt(st.by[k])}`).join(' · ');
+  const srcLine = Object.entries(SOURCES).filter(([k]) => st.by[k]).map(([k, l]) => `${l[lang]} ${fmt(st.by[k])}`).join(' | ');
   return html`<div class="card pad" style="grid-column:1 / -1">
     <div class="row"><${Icon} name="user" size=${20} /><h3 class="grow">${L('Inferir el género de los autores', 'Infer the gender of authors')}</h3>
       <span class="badge">${has ? `${fmt(st.authors.F + st.authors.M)} / ${fmt(list.length)}` : `${fmt(list.length)} ${L('autores', 'authors')}`}</span></div>

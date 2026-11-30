@@ -10,6 +10,22 @@ const dots = (pts, fill, r = 3) => pts.map(([x, y, rr]) => html`<circle cx=${x} 
 const net = (nodes, links) => html`${links.map(([a, b]) => html`<path d=${`M${nodes[a][0]} ${nodes[a][1]}L${nodes[b][0]} ${nodes[b][1]}`} stroke=${AX} stroke-width="1.1"/>`)}
   ${nodes.map(([x, y, r, c]) => html`<circle cx=${x} cy=${y} r=${r} fill=${c} stroke=${PAPER} stroke-width="1.3"/>`)}`;
 
+// A world map that reads as one at a glance: the outline of a projection with its equator and a
+// meridian, and the continents on it. `shade` gives each continent its own depth of colour
+// (North America, South America, Europe, Africa, Asia, Oceania), as a choropleth does.
+const LANDS = [
+  'M13 20l6-5 10-3 9 1 7-3 6 3-3 5-6 2-2 5-5 3-3 5-4 2-2-4-5-3-3-6-5-2zM50 8l7-2 1 5-5 2z',
+  'M30 35l4 4 7 1 5 5-2 8-4 7-3 6-2-6-2-8-2-7-2-6z',
+  'M58 16l4-3 6-1 4 3-2 4-4 1-3 3-4-1-2-3z',
+  'M58 26l6-2 7 2 4 5-2 7-3 8-3 7-3-1-2-8-4-8-2-6z',
+  'M72 13l8-3 12-1 11 3 5 5-4 5-5 2-2 6-4 3-4-3-4 3-3-4-5-1-3-6-3-4zM93 37l3-1 1 3-3 1zM99 39l3 0 0 3-3 0z',
+  'M95 48l7-3 7 3-1 7-7 2-6-3zM113 57l2-1 1 3-2 1z',
+];
+const world = (shade = null) => html`<ellipse cx="60" cy="38" rx="55" ry="33" fill=${PAPER} stroke=${SOFT} stroke-width="1.1"/>
+  <path d="M5 38h110M60 5v66M60 5c-22 12-22 54 0 66M60 5c22 12 22 54 0 66" stroke=${SOFT} stroke-width=".8"/>
+  ${LANDS.map((d, i) => html`<path d=${d} fill=${shade ? T : AX} fill-opacity=${shade ? shade[i] : 0.7} stroke=${shade ? T : AX} stroke-opacity=${shade ? shade[i] : 0.7} stroke-width="1.6" stroke-linejoin="round"/>`)}`;
+const bubbles = (list) => list.map(([x, y, r]) => html`<circle cx=${x} cy=${y} r=${r} fill=${T} fill-opacity=".82" stroke=${PAPER} stroke-width="1.3"/>`);
+
 export const ART = {
   /* modes */
   guided: () => svg(html`<path d="M16 58C34 58 30 34 48 34s14 16 30 14 14-28 28-30" stroke=${SOFT} stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round"/>
@@ -32,9 +48,7 @@ export const ART = {
     <path d="M50 18v44" stroke=${C} stroke-width="1.400" stroke-dasharray="3 3"/>`),
   network: () => svg(net([[30, 30, 7, T], [52, 18, 4, T], [48, 46, 5, T], [22, 54, 3.500, T], [80, 36, 8, C], [98, 22, 4, C], [96, 54, 5, C], [68, 60, 3.500, O], [66, 16, 3, O]],
     [[0, 1], [0, 2], [0, 3], [1, 2], [2, 4], [4, 5], [4, 6], [4, 7], [1, 8], [8, 4], [5, 6], [2, 7]])),
-  map: () => svg(html`<path d="M12 30c6-10 20-14 30-10s10 8 20 6 14-10 26-6 18 10 20 18-6 14-16 16-16-4-26-2-14 8-26 6-22-8-26-14-4-10-2-14z" fill=${SOFT}/>
-    <path d="M30 26c6-4 14-3 18 2s2 12-4 14-14 0-16-6 0-8 2-10z" fill=${T} fill-opacity=".85"/><path d="M62 30c6-2 12 0 14 6s-2 10-8 10-10-4-10-9 2-6 4-7z" fill=${T} fill-opacity=".45"/>
-    <path d="M86 36c5-2 11 1 12 6s-3 9-8 9-8-3-8-8 2-6 4-7z" fill=${T} fill-opacity=".25"/>${dots([[40, 34, 3]], C)}${dots([[68, 38, 2.400]], C)}`),
+  map: () => svg(html`${world()}${bubbles([[30, 23, 8.5], [64, 18, 6], [91, 21, 5], [66, 37, 3.4], [40, 50, 3.4], [102, 51, 2.6]])}`),
   table: () => svg(html`<rect x="16" y="12" width="88" height="52" rx="6" fill=${PAPER} stroke=${SOFT} stroke-width="1.300"/><path d="M16 24h88M16 37h88M16 50h88" stroke=${SOFT} stroke-width="1.200"/>
     <rect x="22" y="16.500" width="20" height="3.200" rx="1.600" fill=${INK} fill-opacity=".55"/><rect x="62" y="16.500" width="12" height="3.200" rx="1.600" fill=${INK} fill-opacity=".55"/>
     ${[28.500, 41.500, 54.500].map((y, i) => html`<rect x="22" y=${y} width=${[26, 20, 23][i]} height="3.200" rx="1.600" fill=${AX}/><rect x="62" y=${y - 1} width=${[36, 24, 14][i]} height="5.200" rx="2.600" fill=${T} fill-opacity=${[1, 0.7, 0.45][i]}/>`)}`),
@@ -82,13 +96,10 @@ export const ART = {
   netCoupling: () => svg(html`<path d="M30 22l30 40M90 22L60 62" stroke=${AX} stroke-width="1.200"/><path d="M30 22h60" stroke=${C} stroke-width="2.600" stroke-dasharray="1 5" stroke-linecap="round"/>${dots([[60, 62, 5.500]], AX)}${dots([[30, 22, 8], [90, 22, 8]], C)}`),
 
   /* map types */
-  mapChoro: () => ART.map(),
-  mapBubbles: () => svg(html`<path d="M12 30c6-10 20-14 30-10s10 8 20 6 14-10 26-6 18 10 20 18-6 14-16 16-16-4-26-2-14 8-26 6-22-8-26-14-4-10-2-14z" fill=${SOFT}/>
-    ${[[38, 34, 11, T], [70, 38, 7, T], [92, 44, 4.500, T], [56, 52, 3.500, T]].map(([x, y, r, c]) => html`<circle cx=${x} cy=${y} r=${r} fill=${c} fill-opacity=".8" stroke=${PAPER} stroke-width="1.300"/>`)}`),
-  mapFlows: () => svg(html`<path d="M12 30c6-10 20-14 30-10s10 8 20 6 14-10 26-6 18 10 20 18-6 14-16 16-16-4-26-2-14 8-26 6-22-8-26-14-4-10-2-14z" fill=${SOFT}/>
-    <path d="M36 36c10-22 44-22 56 6" stroke=${C} stroke-width="2.400" stroke-linecap="round"/><path d="M36 36c8-10 24-10 32 4" stroke=${C} stroke-width="1.500" stroke-linecap="round"/><path d="M68 40c8 10 18 10 24 2" stroke=${C} stroke-width="1.200" stroke-linecap="round"/>${dots([[36, 36, 5], [68, 40, 4], [92, 42, 4]], T)}`),
-  mapPoints: () => svg(html`<path d="M12 30c6-10 20-14 30-10s10 8 20 6 14-10 26-6 18 10 20 18-6 14-16 16-16-4-26-2-14 8-26 6-22-8-26-14-4-10-2-14z" fill=${SOFT}/>
-    ${dots([[30, 30, 3], [36, 38, 4.500], [44, 32, 2.500], [62, 36, 3.500], [70, 44, 2.500], [88, 40, 4], [96, 48, 2.500], [54, 54, 2.500]], C)}`),
+  mapChoro: () => svg(html`${world([0.9, 0.3, 0.62, 0.2, 0.48, 0.75])}`),
+  mapBubbles: () => ART.map(),
+  mapFlows: () => svg(html`${world()}<path d="M30 23C42 2 80 0 91 21" stroke=${C} stroke-width="2.400" stroke-linecap="round"/><path d="M30 23c10-13 26-15 34-5" stroke=${C} stroke-width="1.500" stroke-linecap="round"/><path d="M64 18c8-8 20-7 27 3" stroke=${C} stroke-width="1.200" stroke-linecap="round"/><path d="M64 18c7 6 6 14 2 19" stroke=${C} stroke-width="1" stroke-linecap="round"/>${dots([[30, 23, 5], [64, 18, 4], [91, 21, 4], [66, 37, 3]], T)}`),
+  mapPoints: () => svg(html`${world()}${dots([[24, 20, 2.6], [31, 25, 3.6], [37, 22, 2.2], [61, 17, 3.2], [66, 15, 2.2], [68, 20, 2.4], [88, 20, 2.4], [96, 24, 3.4], [41, 51, 2.2], [67, 40, 2.2], [102, 51, 2.4]], C)}`),
 
   tableRank: () => ART.table(),
 };

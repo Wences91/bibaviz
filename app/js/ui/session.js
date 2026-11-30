@@ -26,7 +26,7 @@ async function doSave(target) {
 }
 /** Saves whatever is pending and resolves when nothing is being written (used before closing). */
 export async function flushSaves() { await doSave(); while (inFlight) await inFlight; }
-function setSaveLabel(text) { const el = document.getElementById('save-state'); if (el) el.textContent = '· ' + text; }
+function setSaveLabel(text) { const el = document.getElementById('save-state'); if (el) el.textContent = text; }
 export const scheduleSave = debounce(() => doSave(), 900);
 export const saveNow = () => doSave();
 
@@ -64,7 +64,8 @@ export async function openProjectDialog() {
 }
 
 export function startQuick() { enterWorkspace(newWorkspace('quick', ''), 'quick'); setState({ quickStep: 0 }); }
-export function startGuided() { setState({ ws: newWorkspace('guided', ''), screen: 'guided', guidedStep: 0, tab: 'data' }); }
+/** A guided analysis opens with its notice (see GuidedNotice in guided.js). */
+export function startGuided() { setState({ ws: newWorkspace('guided', ''), screen: 'guided', guidedStep: 0, tab: 'data', guidedNotice: true }); }
 
 /** Turns a quick visualisation or guided analysis into a project stored in a folder. */
 export async function convertToProject(name, parentDir) {

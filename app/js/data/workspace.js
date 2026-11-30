@@ -36,7 +36,8 @@ export function touchData(ws) {
 }
 export function touchMeta(ws) { ws.modified = new Date().toISOString(); ws.dirty.meta = true; }
 export function touchView(ws, view) { view.rev = (view.rev || 0) + 1; ws.dirty.views.add(view.id); ws.dirty.meta = true; }
-export function logAction(ws, es, en) { ws.log.push({ at: new Date().toISOString(), es, en }); ws.dirty.meta = true; }
+/** Adds a line to the decisions log, with how many records the dataset holds once it is done. */
+export function logAction(ws, es, en) { ws.log.push({ at: new Date().toISOString(), es, en, n: ws.records.length }); ws.dirty.meta = true; }
 export function recordById(ws, id) {
   if (!ws._byId) ws._byId = new Map(ws.records.map((r) => [r.id, r]));
   return ws._byId.get(id);
@@ -56,9 +57,11 @@ export function importBatch(ws, files, { useDoi = ws.settings.useDoi, useTitle =
   for (const f of files) ws.sources.push({ id: uid('s'), name: f.name, db: f.db, format: f.format, records: f.records.length, at: new Date().toISOString(), raw: f.raw || null });
   applyAllRules(ws);
   const s = res.stats;
+  // a file retrieved from an API brings the exact query, which is kept with the decision
+  const asked = files.filter((f) => f.note).map((f) => f.note); const q = (one, many) => (asked.length ? ` ${asked.length > 1 ? many : one} ${asked.join(' | ')}` : '');
   logAction(ws,
-    `Importación de ${files.map((f) => `${f.name} (${f.records.length})`).join(', ')}, con ${s.added} registros nuevos, ${s.mergedDoi} duplicados por DOI${useTitle ? `, ${s.mergedTitle} por título` : ' (sin comparar títulos)'}${s.mergedId ? ` y ${s.mergedId} que ya estaban, con el mismo identificador de su base de datos` : ''}. En total, ${s.after}.`,
-    `Imported ${files.map((f) => `${f.name} (${f.records.length})`).join(', ')}, with ${s.added} new records, ${s.mergedDoi} duplicates by DOI${useTitle ? `, ${s.mergedTitle} by title` : ' (titles not compared)'}${s.mergedId ? ` and ${s.mergedId} already there, with the same identifier of their database` : ''}. ${s.after} in total.`);
+    `Importación de ${files.map((f) => `${f.name} (${f.records.length})`).join(', ')}, con ${s.added} registros nuevos, ${s.mergedDoi} duplicados por DOI${useTitle ? `, ${s.mergedTitle} por título` : ' (sin comparar títulos)'}${s.mergedId ? ` y ${s.mergedId} que ya estaban, con el mismo identificador de su base de datos` : ''}. En total, ${s.after}.${q('Consulta enviada a OpenAlex,', 'Consultas enviadas a OpenAlex,')}`,
+    `Imported ${files.map((f) => `${f.name} (${f.records.length})`).join(', ')}, with ${s.added} new records, ${s.mergedDoi} duplicates by DOI${useTitle ? `, ${s.mergedTitle} by title` : ' (titles not compared)'}${s.mergedId ? ` and ${s.mergedId} already there, with the same identifier of their database` : ''}. ${s.after} in total.${q('Query sent to OpenAlex,', 'Queries sent to OpenAlex,')}`);
   touchData(ws);
   return s;
 }

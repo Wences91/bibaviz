@@ -2,8 +2,11 @@
 
 **Análisis bibliométricos con cabeza, de los datos a una figura clara, tomando tú cada decisión.**
 
-> **Versión beta.** Bib-a-Viz está en desarrollo, puede contener errores y sus funciones pueden
-> cambiar. Contrasta los resultados antes de publicarlos.
+> **Versión beta.** Bib-a-Viz es una herramienta a medida que EC3metrics está diseñando a partir
+> de su experiencia en bibliometría. Mientras se verifica que todo funciona y se completan las
+> pruebas sigue en fase beta, así que puede contener errores y sus funciones pueden cambiar.
+> Contrasta los resultados antes de usarlos o publicarlos. Para cualquier duda o sugerencia,
+> <info@ec3metrics.com>.
 
 Bib-a-Viz es una aplicación de escritorio de código abierto para procesar datos bibliográficos y
 construir visualizaciones bibliométricas de forma rápida, guiada y muy visual. Sirve tanto a
@@ -16,14 +19,17 @@ decide por ti.
 
 | Modo | Para qué |
 |---|---|
-| **Análisis guiado** | Parte de lo que quieres saber. Cuatro pasos —propósito, datos, revisión y visualización— que preguntan una cosa cada vez y se cierran con un resumen de lo decidido, con recomendaciones de fuentes, criterios de búsqueda y las visualizaciones que responden a tu objetivo. |
+| **Análisis guiado** | Parte de lo que quieres saber. Cuatro pasos —propósito, datos, revisión y visualización— que preguntan una cosa cada vez y se cierran con un resumen de lo decidido. Describes el tema con tus palabras y de ahí salen los conceptos y una primera estrategia de búsqueda para Web of Science, Scopus y OpenAlex. Según el tipo de documento, las áreas y la exhaustividad que busques, indica qué fuentes son prioritarias y cuáles complementarias, y al final propone las visualizaciones que responden a tu objetivo. Empieza con un aviso sobre los dos malos usos que la bibliometría no sostiene, que son publicar descripciones sin pregunta y decidir a partir de indicadores. |
 | **Proyecto** | El modo completo. Una carpeta por proyecto con una zona de **datos** (fuentes, hoja de datos, resumen, problemas, limpieza, enriquecimiento) y tantas **visualizaciones** como necesites, en pestañas ligadas a los datos. |
 | **Visualización rápida** | A tiro hecho. Importar, revisar lo mínimo, elegir una visualización y exportarla. Se puede convertir en proyecto en cualquier momento. |
 
 ## Datos
 
 - **Importación** de Web of Science (tabulado o texto plano), Scopus (CSV), OpenAlex (CSV o JSON),
-  RIS, BibTeX y CSV genérico, y **recuperación desde la API de OpenAlex**.
+  RIS, BibTeX y CSV genérico, y **recuperación desde la API de OpenAlex**, por términos (en
+  título, resumen y palabras clave, solo en título o en el texto completo), por persona y por
+  topic, y acotando por periodo, idioma, tipo documental, tipo de fuente y fuentes del núcleo
+  de CWTS o de DOAJ. La consulta exacta queda anotada en el registro de decisiones.
 - **Combinación de bases de datos** en un formato único. El asistente pregunta lo que no puede
   decidir por ti.
   - *Duplicados*, siempre por DOI y opcionalmente por título normalizado (minúsculas, sin acentos
@@ -49,8 +55,9 @@ decide por ti.
   cuenta o agrega una variable, y también se pueden pedir agregados de las columnas numéricas.
 - **Problemas** como campos vacíos, año en curso incompleto, tipologías menores, citas de bases
   mezcladas, falta de referencias o variantes de nombres, con su efecto sobre cada análisis.
-- **Limpieza** de variantes de autores, instituciones, palabras clave y fuentes, de tipos
-  documentales, tipos de fuente y periodo, y de posibles versiones del mismo trabajo. Por tipo
+- **Limpieza** en tres grupos, que son normalizar las variantes de autores, instituciones,
+  palabras clave y fuentes, filtrar por tipos documentales, tipos de fuente y periodo, y revisar
+  las posibles versiones del mismo trabajo. Por tipo
   documental, por tipo de fuente (revista, congreso, libro, repositorio…) y por periodo se puede
   tanto quedarse con lo marcado como eliminarlo. Cada tipo documental enseña en qué tipos de
   fuente está, lo que deja ver el ruido de OpenAlex, que trae como artículos muchas copias,
@@ -58,7 +65,8 @@ decide por ti.
   de OpenAlex, y donde la base de datos no lo indica se deduce del nombre de la fuente y del
   tipo documental. Un filtro no borra nada. Aparta los registros, queda a la vista con
   los que deja fuera y se puede quitar en cualquier momento, también al reabrir el proyecto.
-  Todo queda en un **registro de decisiones**.
+  Todo queda en un **registro de decisiones**, que anota cuántos registros quedan en el
+  conjunto después de cada una.
 - **Enriquecimiento** opcional con servicios abiertos, tanto OpenAlex (temática, FWCI, percentil,
   campos vacíos, referencias) como la geolocalización de instituciones (OpenAlex/ROR y, si se pide,
   OpenStreetMap).
@@ -72,8 +80,10 @@ decide por ti.
 ## Visualizaciones
 
 Se construyen arrastrando campos a las zonas del gráfico (ejes, tamaño, color, desglose) o a la
-propia figura. Una figura nueva nace vacía y dice qué le falta; si la zona ya tiene un campo, el
-que se suelta lo sustituye, y un botón la rellena con una propuesta. Los campos se ordenan como
+propia figura. Una figura nueva nace vacía y dice qué le falta, también las que aconseja el
+análisis guiado, porque lo que importa es decidir qué se mide, a qué nivel y con qué indicador.
+Lo que encaja con los datos se sugiere, pero no se coloca solo. Si la zona ya tiene un campo, el
+que se suelta lo sustituye, y cualquier zona se puede vaciar. Los campos se ordenan como
 en la bibliografía del autor, primero la **dimensión** (producción científica, impacto
 científico, colaboración, impacto social, acceso abierto, liderazgo y género inferido), después
 el **nivel de análisis** (documentos, autores, instituciones, países, fuentes…) y por último
@@ -96,7 +106,10 @@ con el conjunto aparecen atenuadas con el motivo.
 Líneas de referencia (media, mediana o valor), color según la referencia, etiquetas automáticas,
 todas, ninguna o a mano (clic en un punto), anotaciones arrastrables, filtros por periodo, tipo
 y base de datos, escalas logarítmicas, paletas propias y degradados (Bib-a-Viz, Viridis, Zissou,
-blanco–rojo, blanco–azul) y colores personalizados. Exportación a **SVG**, **PNG** (doble y
+blanco–rojo, blanco–azul) y colores personalizados. El tamaño del texto y el de los puntos se
+regulan por separado, las etiquetas van en letra normal y el título, la fuente y las etiquetas
+se pueden poner en negrita. Las escalas de tamaño se leen siempre en círculos concéntricos.
+Exportación a **SVG**, **PNG** (doble y
 cuádruple resolución) y CSV. Junto a la figura se guarda por defecto una **ficha de método**, un
 texto en Markdown con las fuentes, los indicadores, el método y los límites, que se puede
 desmarcar en el menú de exportación. La interfaz tiene **modo día y modo noche**; las figuras se exportan
@@ -187,12 +200,12 @@ Bib-a-Viz se ha diseñado conforme a la Declaración de San Francisco sobre la E
 | Punto | Qué pide | Qué hace Bib-a-Viz | Qué queda fuera | Estado |
 |---|---|---|---|---|
 | DORA 1 | No usar métricas de revista, como el factor de impacto, para valorar artículos o personas. | No calcula ni importa métricas de revista (factor de impacto, cuartiles, SJR, CiteScore). Una revista puede describirse como una unidad más, por lo que publica y lo que se cita dentro del conjunto, pero su valor no se traslada a sus artículos ni a quien los firma. | — | Cubierto |
-| DORA 3 · 5 | Considerar todos los resultados de investigación, también datos y software, y medidas de impacto variadas, incluidas las cualitativas. | Trabaja con todos los tipos documentales que traen las bases de datos y permite describirlos por separado. | Solo ve lo que está indexado y solo mide citas. No recoge la influencia en políticas o en la práctica ni ningún indicador cualitativo. | En parte |
+| DORA 3, 5 | Considerar todos los resultados de investigación, también datos y software, y medidas de impacto variadas, incluidas las cualitativas. | Trabaja con todos los tipos documentales que traen las bases de datos y permite describirlos por separado. | Solo ve lo que está indexado y solo mide citas. No recoge la influencia en políticas o en la práctica ni ningún indicador cualitativo. | En parte |
 | DORA 11 | Ser abiertos y transparentes con los datos y los métodos de cada indicador. | Código abierto, métodos implementados a partir de sus publicaciones y citados, registro de decisiones y una ficha de método que acompaña por defecto a cada figura exportada. | — | Cubierto |
 | DORA 12 | Ofrecer los datos con una licencia que permita reutilizarlos y con acceso por programa. | Cada proyecto es una carpeta de archivos de texto que se leen sin la aplicación. | La licencia de los datos es la de su base de origen. Los de OpenAlex son CC0, mientras que Web of Science y Scopus tienen condiciones propias que Bib-a-Viz no puede cambiar. | En parte |
 | DORA 13 | Dejar claro que no se tolera la manipulación de los indicadores y decir cómo se combate. | — | No detecta autocitas, citas coercitivas ni otras formas de manipulación. Quien analiza debe vigilarlas por su cuenta. | No lo cubre |
 | DORA 14 | Tener en cuenta el tipo de documento y el área al usar, agregar o comparar indicadores. | Avisa cuando se comparan unidades con citas en bruto y propone antes el FWCI y el percentil de OpenAlex, normalizados por campo, año y tipo. Permite filtrar y desglosar por tipo documental. | Si el conjunto no tiene esos indicadores, las citas siguen sin normalizar y la figura lo advierte. | En parte |
-| DORA 15 · 17 · 18 | Valorar por el contenido científico y no por indicadores de publicación, y promover buenas prácticas. | Cuando la unidad de análisis son personas, una nota fija recuerda que la figura describe un conjunto y no evalúa a nadie. El análisis guiado pregunta para qué se va a usar el resultado. | No puede impedir un mal uso de las figuras una vez exportadas. | En parte |
+| DORA 15, 17, 18 | Valorar por el contenido científico y no por indicadores de publicación, y promover buenas prácticas. | Cuando la unidad de análisis son personas, una nota fija recuerda que la figura describe un conjunto y no evalúa a nadie. El análisis guiado pregunta para qué se va a usar el resultado. | No puede impedir un mal uso de las figuras una vez exportadas. | En parte |
 | CoARA 1 | Reconocer la diversidad de contribuciones y de carreras. | Describe cualquier tipo de resultado indexado, no solo artículos. | No ve la docencia, la mentoría, la revisión por pares, la gestión de datos ni el resto de contribuciones que no dejan registro bibliográfico. | En parte |
 | CoARA 2 | Basar la evaluación en el juicio cualitativo, con la revisión por pares en el centro y un uso responsable de los indicadores. | Los indicadores se presentan como apoyo. Si se declara que el análisis servirá a una evaluación, cada figura recuerda que acompañan al juicio experto y no lo sustituyen. | La evaluación cualitativa queda fuera de la aplicación. | En parte |
 | CoARA 3 | Abandonar los usos inadecuados de las métricas de revista y de publicación, en particular del factor de impacto y del índice h. | No hay métricas de revista y el índice h se ha retirado. Los recuentos de documentos y citas por autor siguen disponibles para describir, con el aviso de que por sí solos no miden calidad ni impacto. | — | Cubierto |
@@ -205,10 +218,12 @@ En la práctica esto se traduce en cuatro cosas que se ven al trabajar.
 - **Aviso al comparar personas.** Cuando la unidad de análisis son autores, una nota fija recuerda
   que la figura describe un conjunto y no evalúa a nadie.
 - **Citas con contexto.** Si se comparan unidades con citas en bruto y el conjunto tiene FWCI y
-  percentil, se proponen antes, y son la opción por defecto en las figuras nuevas.
-- **Finalidad y ficha de método.** El análisis guiado pregunta para qué se va a usar el resultado,
-  y cada figura se exporta por defecto con una ficha que recoge fuentes, indicadores, método,
-  límites y decisiones registradas.
+  percentil, se proponen antes, y son lo que se sugiere en las figuras nuevas.
+- **Finalidad y ficha de método.** El análisis guiado empieza recordando los dos malos usos y
+  pregunta para qué se va a usar el resultado, sea explorar y localizar lecturas, conocer un
+  campo, describir la actividad de una institución o apoyar una evaluación. El método vale en
+  los cuatro casos y lo que cambia es lo que conviene cuidar. Cada figura se exporta por defecto
+  con una ficha que recoge fuentes, indicadores, método, límites y decisiones registradas.
 
 Los números remiten a las recomendaciones de la [Declaración de San Francisco sobre la Evaluación
 de la Investigación](https://sfdora.org/read/) (2012) y a los compromisos del [Acuerdo sobre la
@@ -372,7 +387,7 @@ decisiones son del autor; el código ha sido generado con IA bajo su dirección 
 
 Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.2.0) [Software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.3.0) [Software]. EC3metrics.
 
 Los métodos y recursos de terceros se citan aparte, con las referencias de *Métodos* y de
 *Acerca de*.
@@ -409,8 +424,17 @@ them and can be taken away at any time, and self-citations are estimated over ea
 total citations from the records' own references, with a criterion you choose (Aksnes, 2003;
 Glänzel, Thijs and Schlemmer, 2004).
 
+The guided analysis opens with a notice on the two misuses bibliometrics does not hold up
+(publishing descriptions with no question behind them, and deciding on indicators), turns a
+topic described in your own words into concepts and a first search strategy for Web of Science,
+Scopus and OpenAlex, and tells which sources are the priority ones and which complementary from
+the document type, the areas and the exhaustiveness you are after. The OpenAlex search takes
+terms, people and topics, and narrows by type of source, language and CWTS core or DOAJ sources.
+The decisions log keeps the exact query and how many records are left after each decision.
+
 Visualisations are built by dragging fields onto the parts of the chart; a new figure starts empty
-and says what it still needs. Fields are arranged by dimension (output, impact, collaboration,
+and says what it still needs, and what fits the data is suggested but never placed on its own.
+Fields are arranged by dimension (output, impact, collaboration,
 societal impact, open access, leadership and inferred gender), then level of analysis, then
 indicators. They cover trends, comparisons,
 distributions, network maps (collaboration, co-occurrence, citation, co-citation, bibliographic
@@ -438,4 +462,4 @@ and carry out a bibliometric analysis, listed above under *Trabajos en los que s
 
 To cite it, use the version you worked with.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.2.0) [Computer software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.3.0) [Computer software]. EC3metrics.

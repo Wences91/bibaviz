@@ -107,7 +107,7 @@ export function timeLine(st, view, ctx) {
   for (const s of ts.series) {
     g.append('path').attr('d', line(s.values)).attr('fill', 'none').attr('stroke', color(s)).attr('stroke-width', 2).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round');
     if (view.opts.points !== false && ts.years.length <= 40) {
-      s.values.forEach((v, i) => { if (v != null) hover(g.append('circle').attr('cx', x(ts.years[i])).attr('cy', y(v)).attr('r', 3.6).attr('fill', color(s)).attr('stroke', SURFACE).attr('stroke-width', 1.6).datum({ s, i }), (d) => ({ title: String(ts.years[d.i]), sub: multi ? nameOf(d.s, ts.measure, lang) : null, rows: [[measureLabel(ts.measure, lang), f(d.s.values[d.i])]] })); });
+      s.values.forEach((v, i) => { if (v != null) hover(g.append('circle').attr('cx', x(ts.years[i])).attr('cy', y(v)).attr('r', 3.6 * th.k).attr('fill', color(s)).attr('stroke', SURFACE).attr('stroke-width', 1.6).datum({ s, i }), (d) => ({ title: String(ts.years[d.i]), sub: multi ? nameOf(d.s, ts.measure, lang) : null, rows: [[measureLabel(ts.measure, lang), f(d.s.values[d.i])]] })); });
     }
     let li = s.values.length - 1; while (li > 0 && s.values[li] == null) li--;
     if (s.values[li] != null) ends.push({ s, y: y(s.values[li]), x: x(ts.years[li]), v: s.values[li] });
@@ -119,7 +119,7 @@ export function timeLine(st, view, ctx) {
     for (const e of ends) {
       const ly = e.ly ?? e.y;
       if (Math.abs(ly - e.y) > 2) g.append('line').attr('x1', e.x + 5).attr('x2', st.w - right + 5).attr('y1', e.y).attr('y2', ly).attr('stroke', INK3).attr('stroke-width', 0.8);
-      g.append('text').attr('x', st.w - right + 8).attr('y', ly + th.mark * 0.35).attr('font-size', th.mark).attr('font-weight', 500).attr('fill', INK).text(fitText(nameOf(e.s, ts.measure, lang), 120, th.mark));
+      g.append('text').attr('x', st.w - right + 8).attr('y', ly + th.mark * 0.35).attr('font-size', th.mark).attr('font-weight', th.wMark).attr('fill', INK).text(fitText(nameOf(e.s, ts.measure, lang), 120, th.mark));
     }
   } else if (!multi && view.opts.labels !== 'none' && ends[0]) {
     g.append('text').attr('x', ends[0].x).attr('y', ends[0].y - 9).attr('text-anchor', 'end').attr('font-size', th.mark).attr('font-weight', 600).attr('fill', INK).text(f(ends[0].v));
@@ -184,14 +184,14 @@ export function timeBump(st, view, ctx) {
   // value and rank of every series in every period
   const table = ts.series.map((s) => ({ s, vals: periods.map((p) => { const v = s.values.slice(p.i0, p.i1).filter((x) => x != null); return v.length ? (ts.ratio ? d3.mean(v) : d3.sum(v)) : 0; }) }));
   const ranks = periods.map((_, pi) => { const order = [...table].sort((a, b) => b.vals[pi] - a.vals[pi]); const m = new Map(); order.forEach((t, r) => m.set(t.s.key, r + 1)); return m; });
-  const nameW = Math.min(170, Math.max(...ts.series.map((s) => textWidth(s.name, th.mark, 500))) + 26);
+  const nameW = Math.min(170, Math.max(...ts.series.map((s) => textWidth(s.name, th.mark, th.wMark))) + 26);
   const left = st.pad + nameW; const right = st.pad + nameW; const top = st.top + 14; const bottom = st.h - st.bottom - th.tick - 16;
   const x = d3.scalePoint().domain(periods.map((p) => p.label)).range([left, st.w - right]);
   const y = d3.scalePoint().domain(d3.range(1, ts.series.length + 1)).range([top + 10, bottom - 8]);
   const g = st.svg.append('g');
   axisX(g, x, { y: bottom, th, x0: left - 10, x1: st.w - right + 10, values: periods.map((p) => p.label), line: false });
   const line = d3.line().x((d) => x(d.p)).y((d) => y(d.r)).curve(d3.curveBumpX);
-  const r = Math.max(8, Math.min(13, (bottom - top) / ts.series.length / 2.3));
+  const r = Math.max(8, Math.min(13, (bottom - top) / ts.series.length / 2.3)) * Math.min(1.4, Math.max(0.7, th.k));
   for (const t of table) {
     const pts = periods.map((p, pi) => ({ p: p.label, r: ranks[pi].get(t.s.key), v: t.vals[pi], period: p }));
     g.append('path').attr('d', line(pts)).attr('fill', 'none').attr('stroke', color(t.s)).attr('stroke-width', 2.6).attr('stroke-opacity', 0.9);
@@ -199,8 +199,8 @@ export function timeBump(st, view, ctx) {
       hover(g.append('circle').attr('cx', x(d.p)).attr('cy', y(d.r)).attr('r', r).attr('fill', color(t.s)).attr('stroke', SURFACE).attr('stroke-width', 2).datum(d), (q) => ({ title: t.s.name, sub: q.period.label, rows: [[tr(lang, 'Posición', 'Rank'), '#' + q.r], [measureLabel(ts.measure, lang), f(q.v)]] }));
       g.append('text').attr('x', x(d.p)).attr('y', y(d.r) + th.mark * 0.36).attr('text-anchor', 'middle').attr('font-size', th.mark * 0.95).attr('font-weight', 650).attr('fill', textOn(color(t.s))).style('pointer-events', 'none').text(d.r);
     }
-    g.append('text').attr('x', left - r - 8).attr('y', y(pts[0].r) + th.mark * 0.35).attr('text-anchor', 'end').attr('font-size', th.mark).attr('font-weight', 500).attr('fill', INK).text(fitText(t.s.name, nameW - 24, th.mark, 500));
-    g.append('text').attr('x', st.w - right + r + 8).attr('y', y(pts[pts.length - 1].r) + th.mark * 0.35).attr('font-size', th.mark).attr('font-weight', 500).attr('fill', INK).text(fitText(t.s.name, nameW - 24, th.mark, 500));
+    g.append('text').attr('x', left - r - 8).attr('y', y(pts[0].r) + th.mark * 0.35).attr('text-anchor', 'end').attr('font-size', th.mark).attr('font-weight', th.wMark).attr('fill', INK).text(fitText(t.s.name, nameW - 24, th.mark, 500));
+    g.append('text').attr('x', st.w - right + r + 8).attr('y', y(pts[pts.length - 1].r) + th.mark * 0.35).attr('font-size', th.mark).attr('font-weight', th.wMark).attr('fill', INK).text(fitText(t.s.name, nameW - 24, th.mark, 500));
   }
   return { plot: { x: left, y: top, w: st.w - right - left, h: bottom - top } };
 }

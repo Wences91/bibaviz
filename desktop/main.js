@@ -158,7 +158,8 @@ ipcMain.handle('get-json', async (e, url) => {
   }
   return res.json();
 });
-ipcMain.handle('open-external', (e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
+// links open in the browser of the system; the only other thing allowed is writing to an address
+ipcMain.handle('open-external', (e, url) => { if (/^https:\/\//.test(url) || /^mailto:[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(url)) shell.openExternal(url); });
 ipcMain.on('version', (e) => { e.returnValue = app.getVersion(); });
 // memory held by the whole application (every process of it), in bytes, for the status bar
 ipcMain.handle('mem', () => ({ app: app.getAppMetrics().reduce((s, m) => s + (m.memory?.workingSetSize || 0), 0) * 1024 }));

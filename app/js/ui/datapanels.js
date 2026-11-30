@@ -17,7 +17,8 @@ import { touchMeta } from '../data/workspace.js';
 import { openMenu } from './components.js';
 import { completeness } from '../data/issues.js';
 import { Modal, Note, DropZone, Empty, Acc } from './components.js';
-import { openImport, DbPill, DB_NOTES, afterDataChange } from './importflow.js';
+import { openImport, openSearch, openHowTo, DbPill, DB_NOTES, afterDataChange } from './importflow.js';
+import { Brand, Formats } from './brands.js';
 import { decodeBytes } from '../core/util.js';
 import { parseFile } from '../data/parsers.js';
 
@@ -45,7 +46,7 @@ function PriorityModal({ ws }) {
       footer=${html`<button class="btn" onClick=${closeModal}>${L('Cancelar', 'Cancel')}</button><div class="grow"></div><button class="btn primary" onClick=${apply}>${L('Aplicar', 'Apply')}</button>`}>
     <div class="card list">${order.map((d, i) => html`<div class="item" key=${d}>
       <span class=${'badge' + (i === 0 ? ' teal' : '')} style="min-width:26px;justify-content:center">${i + 1}</span>
-      <div class="grow"><div style="font-weight:620">${DBS[d].name}</div><div class="small muted">${tx(DB_NOTES[d])}</div></div>
+      <div class="grow"><div style="font-weight:620"><${Brand} id=${d} /></div><div class="small muted">${tx(DB_NOTES[d])}</div></div>
       <button class="btn ghost sm icon" disabled=${i === 0} onClick=${() => move(i, -1)}><${Icon} name="chevU" size=${15} /></button>
       <button class="btn ghost sm icon" disabled=${i === order.length - 1} onClick=${() => move(i, 1)}><${Icon} name="chevD" size=${15} /></button></div>`)}</div>
   <//>`;
@@ -77,16 +78,17 @@ export function SourcesPanel({ ws }) {
       <p class="muted" style="margin:6px 0 20px">${L('Todo lo que hagas después —limpiar, resumir, visualizar— parte de este conjunto de datos. Podrás añadir más archivos en cualquier momento.', 'Everything you do afterwards —cleaning, summarising, visualising— starts from this dataset. You can add more files at any time.')}</p>
       <${DropZone} onFiles=${(f) => importPicked(ws, f)} onPick=${() => pickAndImport(ws)}
         title=${L('Suelta aquí tus archivos o haz clic para elegirlos', 'Drop your files here or click to choose them')}
-        text=${L('Web of Science, Scopus, OpenAlex, RIS o BibTeX. Si mezclas bases de datos, te preguntaré cómo combinarlas.', 'Web of Science, Scopus, OpenAlex, RIS or BibTeX. If you mix databases, I will ask how to combine them.')} />
+        text=${html`<${Formats} /><br />${L('Si mezclas bases de datos, te preguntaré cómo combinarlas.', 'If you mix databases, I will ask how to combine them.')}`} />
       <div class="sp-16"></div>
-      <div class="row"><span class="small muted">${L('¿Aún no tienes los datos?', 'No data yet?')}</span>
-        <button class="btn sm" onClick=${() => openImport(ws)}><${Icon} name="search" size=${15} /> ${L('Buscar en OpenAlex o ver cómo exportar', 'Search OpenAlex or see how to export')}</button></div>
+      <div class="row wrap"><span class="small muted">${L('¿Aún no tienes los datos?', 'No data yet?')}</span>
+        <button class="btn sm" onClick=${() => openSearch(ws)}><${Icon} name="search" size=${15} /> ${L('Buscar en OpenAlex', 'Search OpenAlex')}</button>
+        <button class="btn sm" onClick=${openHowTo}><${Icon} name="help" size=${15} /> ${L('Cómo exportar de cada base', 'How to export from each database')}</button></div>
     </div></div>`;
   }
   const max = Math.max(1, ...ov.map((o) => o.n));
   return html`<div class="pane">
     <${PaneHead} title=${L('Fuentes', 'Sources')} text=${L('Los archivos que forman tu conjunto de datos y cómo se han combinado.', 'The files that make up your dataset and how they were combined.')}>
-      ${ws.undo.length > 0 && html`<button class="btn" title=${L('Deshace el último cambio hecho en los datos desde que abriste el proyecto', 'Undoes the last change made to the data since you opened the project') + ' · ' + tx(ws.undo[ws.undo.length - 1].label)}
+      ${ws.undo.length > 0 && html`<button class="btn" title=${L('Deshace el último cambio hecho en los datos desde que abriste el proyecto', 'Undoes the last change made to the data since you opened the project') + '. ' + tx(ws.undo[ws.undo.length - 1].label)}
         onClick=${() => { const l = undoLast(ws); if (l) { afterDataChange(ws); toast(L('Deshecho. ', 'Undone. ') + tx(l)); } }}><${Icon} name="undo" size=${15} /> ${L('Deshacer', 'Undo')}</button>`}
       <button class="btn" disabled=${!canReset(ws)} title=${canReset(ws) ? L('Devuelve los datos a como quedaron al importarlos', 'Takes the data back to how they were when imported') : L('Solo en los proyectos, que guardan una copia de cada archivo importado', 'Only in projects, which keep a copy of every imported file')}
         onClick=${() => openModal(() => html`<${ResetModal} ws=${ws} />`)}><${Icon} name="refresh" size=${15} /> ${L('Restablecer…', 'Reset…')}</button>
@@ -110,14 +112,16 @@ export function SourcesPanel({ ws }) {
         ${present.length > 1 && html`<div class="card pad">
           <div class="row"><h3 class="grow">${L('Prioridad', 'Priority')}</h3><button class="btn sm" onClick=${() => openModal(() => html`<${PriorityModal} ws=${ws} />`)}>${L('Cambiar', 'Change')}</button></div>
           <div class="sp-8"></div>
-          <div class="row wrap">${ws.settings.priority.filter((d) => present.includes(d)).map((d, i) => html`${i > 0 && html`<${Icon} name="chevR" size=${13} style="color:var(--ink-3)" />`}<span class=${'badge' + (i === 0 ? ' teal' : '')}>${DBS[d].name}</span>`)}</div>
+          <div class="row wrap">${ws.settings.priority.filter((d) => present.includes(d)).map((d, i) => html`${i > 0 && html`<${Icon} name="chevR" size=${13} style="color:var(--ink-3)" />`}<span class="badge" style=${i === 0 ? 'font-size:13px' : null}><${Brand} id=${d} /></span>`)}</div>
         </div>`}
       </div>
     </div>
     <div class="sp-24"></div>
     <div class="card" style="overflow:hidden"><${Acc} title=${L('Registro de decisiones', 'Decisions log')} icon="note" badge=${ws.log.length}>
       <p class="small muted">${L('Cada importación y cada decisión de limpieza queda anotada, y esa es la base de una metodología transparente y replicable. En los proyectos se guarda también en el README de la carpeta.', 'Every import and cleaning decision is recorded, which is the basis of a transparent, replicable methodology. In projects it is also written to the README in the folder.')}</p>
-      <table class="t"><tbody>${[...ws.log].reverse().map((l) => html`<tr><td class="faint num" style="white-space:nowrap;width:128px">${l.at.slice(0, 16).replace('T', ' ')}</td><td>${tx(l)}</td></tr>`)}</tbody></table>
+      <table class="t"><thead><tr><th style="width:128px">${L('Cuándo', 'When')}</th><th>${L('Decisión', 'Decision')}</th><th class="r" title=${L('Registros que quedaban en el conjunto después de cada decisión', 'Records left in the dataset after each decision')}>${L('Registros en el conjunto', 'Records in the dataset')}</th></tr></thead>
+        <tbody>${[...ws.log].reverse().map((l, i, list) => { const prev = list[i + 1]?.n; const d = l.n != null && prev != null ? l.n - prev : 0; return html`<tr><td class="faint num" style="white-space:nowrap">${l.at.slice(0, 16).replace('T', ' ')}</td><td>${tx(l)}</td>
+          <td class="r" style="white-space:nowrap">${l.n != null ? html`${d !== 0 && html`<span style=${`color:${d < 0 ? 'var(--danger)' : 'var(--ok)'};margin-right:10px`}>${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}</span>`}${fmt(l.n)}` : html`<span class="faint" title=${L('Anotado con una versión anterior, que no guardaba este dato', 'Recorded with an earlier version, which did not keep this figure')}>—</span>`}</td></tr>`; })}</tbody></table>
     <//></div>
   </div>`;
 }
@@ -178,7 +182,7 @@ function Facet({ ws, x, rows, onMeasure, onRemove }) {
       <span class="tiny faint">${fmt(rows.length)}</span><button class="btn ghost sm icon" onClick=${menu} title=${L('Opciones de la faceta', 'Facet options')}><${Icon} name="sliders" size=${14} /></button></div>
     ${m !== 'docs' && html`<div class="tiny faint" style="margin:-4px 0 8px">${MEASURES[m].label[lang]}</div>`}
     ${rows.length === 0 ? html`<div class="small muted">${L('Sin datos en este conjunto.', 'No data in this dataset.')}</div>`
-      : html`<div class="facet-rows">${top.map((r) => html`<button key=${r.name} class="facet-row" onClick=${() => see(r)} title=${r.name + ' · ' + L('ver sus registros', 'see its records')}>
+      : html`<div class="facet-rows">${top.map((r) => html`<button key=${r.name} class="facet-row" onClick=${() => see(r)} title=${r.name + ', ' + L('ver sus registros', 'see its records')}>
         <i style=${`width:${max ? Math.max(1, (share ? r.value : r.value / max) * 100) : 0}%`}></i><span class="ellipsis grow">${r.name || '—'}</span><b class="num">${fmtMeasure(m, r.value)}</b></button>`)}</div>`}
     ${rows.length > 6 && html`<a class="tiny" style="display:inline-block;margin-top:8px" onClick=${() => setMore(!more)}>${more ? L('Ver menos', 'Show fewer') : L(`Ver hasta 25 de ${fmt(rows.length)}`, `Show up to 25 of ${fmt(rows.length)}`)}</a>`}
   </div>`;
@@ -279,7 +283,7 @@ export function IssueCard({ ws, issue, compact, onAct }) {
       <div class="grow"><div style="font-weight:620">${tx(issue.title)}</div>${!compact && html`<div class="small muted" style="margin-top:3px;max-width:820px">${tx(issue.detail)}</div>`}</div>
       ${(issue.section || issue.filter) && html`<button class="btn sm" onClick=${act}>${issue.section ? L('Resolver', 'Fix') : L('Ver registros', 'See records')} <${Icon} name="chevR" size=${13} /></button>`}
     </div>
-    <div class="issue-foot" title=${tx(sev.text)}><${Limit} level=${issue.severity} /><b>${tx(sev.label)}</b>${!compact && html`<span>· ${tx(sev.text)}</span>`}
+    <div class="issue-foot" title=${tx(sev.text)}><${Limit} level=${issue.severity} /><b>${tx(sev.label)}</b>${!compact && html`<span>${tx(sev.text)}</span>`}
       ${affects.length > 0 && html`<span class="grow" style="text-align:right">${L('Afecta a', 'Affects')} ${affects.join(', ')}</span>`}</div>
   </div>`;
 }

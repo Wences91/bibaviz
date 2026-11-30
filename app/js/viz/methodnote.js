@@ -45,7 +45,7 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
   if (view.level && levelOf(view.level)) what.push([T('Unidad de análisis', 'Unit of analysis'), `${tx(levelOf(view.level).label)}. ${tx(levelOf(view.level).desc)}`]);
   if (view.enc?.split && levelOf(view.enc.split)) what.push([T('Desglose', 'Breakdown'), tx(levelOf(view.enc.split).label)]);
   if (view.enc?.color && DIMS[view.enc.color]) what.push([T('Color', 'Colour'), tx(DIMS[view.enc.color].label)]);
-  if (ws.question) what.push([T('Pregunta de investigación', 'Research question'), ws.question]);
+  if (ws.question) what.push([T('Tema del análisis', 'Topic of the analysis'), ws.question]);
   if (USES[ws.use]) what.push([T('Finalidad declarada', 'Declared purpose'), tx(USES[ws.use].label)]);
   L.push(`## ${T('Qué muestra', 'What it shows')}`, '', ...table([T('Aspecto', 'Aspect'), T('Detalle', 'Detail')], what), '');
 
@@ -76,7 +76,7 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
   if (f.langs?.length) filters.push(T('idiomas', 'languages') + ' ' + f.langs.join(', '));
   if (f.text) filters.push(T('texto', 'text') + ` «${f.text}»`);
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-  data.push([T('Filtros', 'Filters'), filters.length ? cap(filters.join(' · ')) : T('Ninguno', 'None')]);
+  data.push([T('Filtros', 'Filters'), filters.length ? cap(filters.join(' | ')) : T('Ninguno', 'None')]);
   L.push(...table([T('Aspecto', 'Aspect'), T('Detalle', 'Detail')], data), '');
 
   /* method */

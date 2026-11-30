@@ -133,7 +133,7 @@ export function density(st, view, ctx) {
     g0.append('path').attr('d', line(c.pts)).attr('fill', 'none').attr('stroke', col).attr('stroke-width', 2);
     const med = d3.median(c.g.v); const px = x(med);
     g0.append('line').attr('x1', px).attr('x2', px).attr('y1', bottom).attr('y2', bottom - 12).attr('stroke', col).attr('stroke-width', 2.2);
-    if (!multi) g0.append('text').attr('x', px + 5).attr('y', bottom - 16).attr('font-size', th.mark).attr('fill', INK2).text(`${tr(lang, 'Mediana', 'Median')} ${f(inv(med))} · n = ${fmt(c.g.v.length)}`);
+    if (!multi) g0.append('text').attr('x', px + 5).attr('y', bottom - 16).attr('font-size', th.mark).attr('fill', INK2).text(`${tr(lang, 'Mediana', 'Median')} ${f(inv(med))} | n = ${fmt(c.g.v.length)}`);
   }
   g0.append('text').attr('x', left).attr('y', top - 2).attr('font-size', th.mark).attr('fill', INK3).text(tr(lang, 'Densidad (forma de la distribución; la marca inferior es la mediana)', 'Density (shape of the distribution; the bottom tick is the median)'));
   return { plot: { x: left, y: top, w: right - left, h: bottom - top }, shown: groups.length };
@@ -163,7 +163,7 @@ export function treemap(st, view, ctx) {
       const lines = wrapText(name, cw - 12, th.mark + 0.5, 600, Math.max(1, Math.floor((ch - th.mark * 1.6 - 8) / (th.mark * 1.25))));
       const t = g.append('text').attr('font-size', th.mark + 0.5).attr('fill', textOn(fill)).style('pointer-events', 'none');
       lines.forEach((l, i) => t.append('tspan').attr('x', leaf.x0 + 7).attr('y', leaf.y0 + th.mark * 1.5 + i * th.mark * 1.25).attr('font-weight', 600).text(l));
-      t.append('tspan').attr('x', leaf.x0 + 7).attr('y', leaf.y0 + th.mark * 1.5 + lines.length * th.mark * 1.25).attr('fill-opacity', 0.85).text(additive ? `${f(d.value)} · ${(d.value / total * 100).toFixed(0)} %` : f(d.value));
+      t.append('tspan').attr('x', leaf.x0 + 7).attr('y', leaf.y0 + th.mark * 1.5 + lines.length * th.mark * 1.25).attr('fill-opacity', 0.85).text(additive ? `${f(d.value)} | ${(d.value / total * 100).toFixed(0)} %` : f(d.value));
     }
   }
   return { plot: { x: x0, y: y0, w, h }, shown: units.length };
@@ -307,7 +307,7 @@ export function pictogram(st, view, ctx) {
   });
   g.append('text').attr('x', gx).attr('y', gy + best.rows * chh + th.note * 1.5).attr('font-size', th.note).attr('fill', INK3)
     .text(tr(lang, `Cada figura representa el ${fmt(100 / N, 1)} % de ${fmt(total)} ${unit}`, `Each figure stands for ${fmt(100 / N, 1)}% of ${fmt(total)} ${unit}`)
-      + (gen ? (view.opts.known ? tr(lang, ' con género determinado', ' of determined gender') : '') + tr(lang, ' · género inferido a partir del nombre', ' · gender inferred from the name') : ''));
+      + (gen ? (view.opts.known ? tr(lang, ' con género determinado', ' of determined gender') : '') + tr(lang, ' | género inferido a partir del nombre', ' | gender inferred from the name') : ''));
   // the key sits beside the grid, centred on it; integer percentages only when they add up to 100
   const headH = th.label + 12; const sx = st.w - st.pad - sideW; const rowH = Math.min(86, (areaH + capH - headH) / cats.length);
   let sy = top + Math.max(0, (areaH + capH - headH - rowH * cats.length) / 2);
@@ -319,7 +319,7 @@ export function pictogram(st, view, ctx) {
     g.append('path').attr('d', PERSON).attr('transform', `translate(${sx},${sy + 2}) scale(${(big * 1.05) / 22.4})`).attr('fill', colorOf(c));
     const tx = sx + big * 0.62 + 4;
     g.append('text').attr('x', tx).attr('y', sy + big * 0.86).attr('font-size', big).attr('font-weight', 680).attr('fill', INK).text(pc(c));
-    g.append('text').attr('x', tx).attr('y', sy + big * 0.86 + th.label * 1.35).attr('font-size', th.label).attr('fill', INK2).text(`${fitText(c.name, sideW - big - 70, th.label)} · ${fmt(c.n)}`);
+    g.append('text').attr('x', tx).attr('y', sy + big * 0.86 + th.label * 1.35).attr('font-size', th.label).attr('fill', INK2).text(`${fitText(c.name, sideW - big - 70, th.label)} | ${fmt(c.n)}`);
     sy += rowH;
   }
   return { plot: null, shown: total, csv: () => [[DIMS[D]?.label[lang] || '', unit, '%'], ...cats.map((c) => [c.name, c.n, (c.share * 100).toFixed(2)])].map((r) => r.join(',')).join('\r\n') };

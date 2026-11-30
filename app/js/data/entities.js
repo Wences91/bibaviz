@@ -173,7 +173,7 @@ export function buildEntities(records, level, { citeOrder = ['wos', 'scopus', 'o
       nRefs: r.nRefs, fwci: r.fwci, pctile: r.pctile, wShare: wShareOf(r),
       firstGender: r.gAuthors?.[0] || '', teamGender: r.gAuthors?.length ? teamOf(r.gAuthors) : '',
       type: r.type, oa: r.oa, dbCombo: r.db.map((d) => DBS[d]?.short || d).join(' + '), firstCountry: r.countries[0] || '', field: docArea(r), lang: r.lang,
-      sub: [r.authors[0] ? r.authors[0].split(',')[0] + (r.authors.length > 1 ? ' et al.' : '') : '', r.year, r.source].filter(Boolean).join(' · '),
+      sub: [r.authors[0] ? r.authors[0].split(',')[0] + (r.authors.length > 1 ? ' et al.' : '') : '', r.year, r.source].filter(Boolean).join(' | '),
     }));
   }
   const L = LEVELS[level]; if (!L) return [];

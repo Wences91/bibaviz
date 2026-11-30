@@ -9,7 +9,8 @@ import { touchMeta } from '../data/workspace.js';
 import { DropZone, Modal } from './components.js';
 import { Stage, Recap, StageNav } from './flow.js';
 import { importPicked, pickAndImport, IssueCard } from './datapanels.js';
-import { openImport, DbPill } from './importflow.js';
+import { openSearch, openHowTo, DbPill } from './importflow.js';
+import { Formats } from './brands.js';
 import { useIssues } from './workspace.js';
 import { SheetPanel } from './sheet.js';
 import { CleanPanel } from './cleanpanel.js';
@@ -51,13 +52,15 @@ export function ReviewStep({ ws, families = null, onNext, nextLabel }) {
   <//>`;
 }
 
-export function DataStep({ ws, onNext, onBack, title, text }) {
+export function DataStep({ ws, onNext, onBack, title, text, query = '' }) {
   return html`<${Stage} title=${title || L('¿Con qué datos trabajamos?', 'Which data shall we work with?')}
       text=${text || L('Importa uno o varios archivos. Si mezclas bases de datos, te preguntaré cómo combinarlas.', 'Import one or several files. If you mix databases, I will ask how to combine them.')}>
     <${DropZone} compact=${ws.records.length > 0} onFiles=${(f) => importPicked(ws, f)} onPick=${() => pickAndImport(ws)}
       title=${ws.records.length ? L('Añadir más archivos', 'Add more files') : L('Suelta aquí tus archivos o haz clic para elegirlos', 'Drop your files here or click to choose them')}
-      text=${ws.records.length ? null : 'Web of Science · Scopus · OpenAlex · RIS · BibTeX'} />
-    <div class="row" style="justify-content:center;margin-top:12px"><span class="small muted">${L('¿No tienes archivo?', 'No file at hand?')}</span><button class="btn sm" onClick=${() => openImport(ws)}><${Icon} name="search" size=${15} /> ${L('Buscar en OpenAlex o ver cómo exportar', 'Search OpenAlex or see how to export')}</button></div>
+      text=${ws.records.length ? null : html`<${Formats} />`} />
+    <div class="row wrap" style="justify-content:center;margin-top:12px"><span class="small muted">${L('¿No tienes archivo?', 'No file at hand?')}</span>
+      <button class="btn sm" onClick=${() => openSearch(ws, { query })}><${Icon} name="search" size=${15} /> ${L('Buscar en OpenAlex', 'Search OpenAlex')}</button>
+      <button class="btn sm" onClick=${openHowTo}><${Icon} name="help" size=${15} /> ${L('Cómo exportar de cada base', 'How to export from each database')}</button></div>
     ${ws.sources.length > 0 && html`<div class="card list left" style="margin-top:24px">${ws.sources.map((s) => html`<div class="item" key=${s.id}><${DbPill} db=${s.db} /><div class="grow ellipsis" style="font-weight:560">${s.name}</div><span class="num small">${fmt(s.records)}</span></div>`)}</div>
       <p class="muted" style="margin-top:14px"><b class="num" style="color:var(--ink)">${fmt(ws.records.length)}</b> ${plural(ws.records.length, 'registro único', 'registros únicos', 'unique record', 'unique records')} ${L('en el conjunto de datos.', 'in the dataset.')}</p>`}
     <${StageNav} onBack=${onBack} onNext=${ws.sources.length > 0 ? onNext : null} />

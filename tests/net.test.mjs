@@ -75,7 +75,7 @@ test('aggregation by cluster keeps totals and applies the chosen summaries', () 
   assert.deepEqual(by('sum', 'sum').nodes.map((x) => x.occ), [60, 10]); assert.deepEqual(by('mean', 'sum').nodes.map((x) => x.occ), [20, 5]);
   assert.deepEqual(by('median', 'sum').nodes.map((x) => x.occ), [20, 5]); assert.deepEqual(by('count', 'sum').nodes.map((x) => [x.occ, x.members, x.total]), [[3, 3, 60], [2, 2, 10]]);
   assert.deepEqual([by('sum', 'sum').links[0].w, by('sum', 'mean').links[0].w, by('sum', 'median').links[0].w, by('sum', 'sum').links[0].n], [15, 5, 4, 3]);
-  assert.deepEqual(by('sum', 'sum').nodes.map((x) => x.internal), [6, 7]); assert.equal(by('sum', 'sum').nodes[0].name, 'n2 · n1 +1');
+  assert.deepEqual(by('sum', 'sum').nodes.map((x) => x.internal), [6, 7]); assert.equal(by('sum', 'sum').nodes[0].name, 'n2 | n1 +1');
 });
 
 test('delimited text and years are read robustly', () => {

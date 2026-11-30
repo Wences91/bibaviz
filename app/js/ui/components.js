@@ -1,10 +1,20 @@
 // Shared UI building blocks.
 import { html, useState, useEffect, useRef } from '../core/ui.js';
 import { Icon } from '../core/icons.js';
-import { state, setState, closeModal } from '../core/store.js';
+import { state, setState, closeModal, toast } from '../core/store.js';
 import { L } from '../core/i18n.js';
 import { readDropped } from '../core/platform.js';
 
+/** Copies a text to the clipboard and says so. */
+export async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const ta = Object.assign(document.createElement('textarea'), { value: text });
+    ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } finally { ta.remove(); }
+  }
+  toast(done || L('Copiado', 'Copied'));
+}
 /** Focuses an element when it is first shown. */
 export const focusNow = (el) => { if (el && document.activeElement !== el) el.focus(); };
 
@@ -65,7 +75,7 @@ export function Choice({ title, text, art, tag, off, why, sel, onClick, row, chi
       ${text && html`<p>${text}</p>`}
       ${children}
     </div>
-    ${off && why && html`<div class="why-wrap" style=${row ? 'position:absolute;left:144px;bottom:8px;right:14px' : null}><div class="why">${why}</div></div>`}
+    ${off && why && html`<div class="why-wrap"><div class="why">${why}</div></div>`}
   </button>`;
 }
 
@@ -79,7 +89,7 @@ export function Switch({ on, onChange, label }) {
 export function Note({ kind = '', icon, children }) {
   return html`<div class=${'note ' + kind}>${icon && html`<${Icon} name=${icon} size=${16} />`}<div class="grow">${children}</div></div>`;
 }
-/** The steps of a flow, as names with a dot between them. `canGo(i)` makes a step clickable. */
+/** The steps of a flow, as names with a thin bar between them. `canGo(i)` makes a step clickable. */
 export function Steps({ steps, current, canGo, onGo }) {
   return html`<div class="steps">${steps.map((s, i) => { const can = canGo?.(i) && i !== current; return html`
     ${i > 0 && html`<span class="bar"></span>`}
@@ -134,9 +144,9 @@ export function MenuHost() {
 }
 
 /** Collapsible section used in option panels. */
-export function Acc({ title, icon, open: initial = false, children, badge }) {
+export function Acc({ title, icon, open: initial = false, children, badge, cls = '' }) {
   const [open, setOpen] = useState(initial);
-  return html`<div class="acc">
+  return html`<div class=${'acc ' + cls}>
     <button type="button" onClick=${() => setOpen(!open)}>
       ${icon && html`<${Icon} name=${icon} size=${16} style="color:var(--ink-3)" />`}<span class="grow">${title}</span>
       ${badge != null && html`<span class="badge teal">${badge}</span>`}

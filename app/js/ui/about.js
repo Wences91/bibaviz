@@ -1,9 +1,10 @@
 import { html } from '../core/ui.js';
 import { L } from '../core/i18n.js';
-import { toast } from '../core/store.js';
 import { Logo, Wordmark } from '../core/icons.js';
 import { appVersion, openExternal } from '../core/platform.js';
-import { Modal, Note } from './components.js';
+import { Modal, Acc, copyText } from './components.js';
+import { BetaBadge, BetaText } from './beta.js';
+import { Brand } from './brands.js';
 import { SOURCES } from '../data/responsible.js';
 import { openResponsible } from './responsible.js';
 
@@ -29,8 +30,8 @@ const CREDITS = [
     ['Daltonismo', { es: 'Validación de la paleta propia de Bib-a-Viz.', en: 'Validation of Bib-a-Viz\'s own palette.' }, 'Machado, G. M., Oliveira, M. M. y Fernandes, L. A. F. (2009). A physiologically-based model for simulation of color vision deficiency. IEEE TVCG, 15(6), 1291–1298.', 'https://doi.org/10.1109/TVCG.2009.113'],
   ] },
   { head: { es: 'Disposición de las redes', en: 'Network layout' }, items: [
-    ['VOS', { es: 'Disposición por defecto de los mapas.', en: 'Default layout of the maps.' }, 'van Eck, N. J., Waltman, L., Dekker, R. y van den Berg, J. (2010). A comparison of two techniques for bibliometric mapping: Multidimensional scaling and VOS. JASIST, 61(12), 2405–2416. · Waltman, L., van Eck, N. J. y Noyons, E. C. M. (2010). A unified approach to mapping and clustering of bibliometric networks. Journal of Informetrics, 4(4), 629–635.', 'https://doi.org/10.1002/asi.21421'],
-    ['LinLog', { es: 'Disposición por modelo de energía.', en: 'Energy-model layout.' }, 'Noack, A. (2007). Energy models for graph clustering. Journal of Graph Algorithms and Applications, 11(2), 453–480. · Noack, A. (2009). Modularity clustering is force-directed layout. Physical Review E, 79, 026102.', 'https://doi.org/10.7155/jgaa.00154'],
+    ['VOS', { es: 'Disposición por defecto de los mapas.', en: 'Default layout of the maps.' }, 'van Eck, N. J., Waltman, L., Dekker, R. y van den Berg, J. (2010). A comparison of two techniques for bibliometric mapping: Multidimensional scaling and VOS. JASIST, 61(12), 2405–2416. | Waltman, L., van Eck, N. J. y Noyons, E. C. M. (2010). A unified approach to mapping and clustering of bibliometric networks. Journal of Informetrics, 4(4), 629–635.', 'https://doi.org/10.1002/asi.21421'],
+    ['LinLog', { es: 'Disposición por modelo de energía.', en: 'Energy-model layout.' }, 'Noack, A. (2007). Energy models for graph clustering. Journal of Graph Algorithms and Applications, 11(2), 453–480. | Noack, A. (2009). Modularity clustering is force-directed layout. Physical Review E, 79, 026102.', 'https://doi.org/10.7155/jgaa.00154'],
     ['ForceAtlas2', { es: 'Disposición continua de fuerzas.', en: 'Continuous force-directed layout.' }, 'Jacomy, M., Venturini, T., Heymann, S. y Bastian, M. (2014). ForceAtlas2, a continuous graph layout algorithm for handy network visualization designed for the Gephi software. PLoS ONE, 9(6), e98679.', 'https://doi.org/10.1371/journal.pone.0098679'],
     ['Fruchterman–Reingold', { es: 'Disposición clásica de fuerzas.', en: 'Classic force-directed layout.' }, 'Fruchterman, T. M. J. y Reingold, E. M. (1991). Graph drawing by force-directed placement. Software: Practice and Experience, 21(11), 1129–1164.', 'https://doi.org/10.1002/spe.4380211102'],
     [{ es: 'Fuerza de asociación', en: 'Association strength' }, { es: 'Normalización de los enlaces.', en: 'Normalisation of links.' }, 'van Eck, N. J. y Waltman, L. (2009). How to normalize cooccurrence data? JASIST, 60(8), 1635–1651.', 'https://doi.org/10.1002/asi.21075'],
@@ -39,15 +40,15 @@ const CREDITS = [
   { head: { es: 'Clústeres de las redes', en: 'Network clusters' }, items: [
     ['Leiden', { es: 'Detección de clústeres (por defecto).', en: 'Cluster detection (default).' }, 'Traag, V. A., Waltman, L. y van Eck, N. J. (2019). From Louvain to Leiden: guaranteeing well-connected communities. Scientific Reports, 9, 5233.', 'https://doi.org/10.1038/s41598-019-41695-z'],
     ['Louvain', { es: 'Detección de clústeres (alternativa).', en: 'Cluster detection (alternative).' }, 'Blondel, V. D., Guillaume, J.-L., Lambiotte, R. y Lefebvre, E. (2008). Fast unfolding of communities in large networks. Journal of Statistical Mechanics: Theory and Experiment, P10008.', 'https://doi.org/10.1088/1742-5468/2008/10/P10008'],
-    [{ es: 'Modularidad', en: 'Modularity' }, { es: 'Función optimizada y valor Q que se muestra.', en: 'Function optimised and the Q value shown.' }, 'Newman, M. E. J. y Girvan, M. (2004). Finding and evaluating community structure in networks. Physical Review E, 69, 026113. · Newman, M. E. J. (2004). Analysis of weighted networks. Physical Review E, 70, 056131.', 'https://doi.org/10.1103/PhysRevE.69.026113'],
-    [{ es: 'Resolución', en: 'Resolution' }, { es: 'Parámetro que regula el tamaño de los clústeres, y por qué hace falta.', en: 'Parameter controlling cluster size, and why it is needed.' }, 'Reichardt, J. y Bornholdt, S. (2006). Statistical mechanics of community detection. Physical Review E, 74, 016110. · Fortunato, S. y Barthélemy, M. (2007). Resolution limit in community detection. PNAS, 104(1), 36–41.', 'https://doi.org/10.1103/PhysRevE.74.016110'],
+    [{ es: 'Modularidad', en: 'Modularity' }, { es: 'Función optimizada y valor Q que se muestra.', en: 'Function optimised and the Q value shown.' }, 'Newman, M. E. J. y Girvan, M. (2004). Finding and evaluating community structure in networks. Physical Review E, 69, 026113. | Newman, M. E. J. (2004). Analysis of weighted networks. Physical Review E, 70, 056131.', 'https://doi.org/10.1103/PhysRevE.69.026113'],
+    [{ es: 'Resolución', en: 'Resolution' }, { es: 'Parámetro que regula el tamaño de los clústeres, y por qué hace falta.', en: 'Parameter controlling cluster size, and why it is needed.' }, 'Reichardt, J. y Bornholdt, S. (2006). Statistical mechanics of community detection. Physical Review E, 74, 016110. | Fortunato, S. y Barthélemy, M. (2007). Resolution limit in community detection. PNAS, 104(1), 36–41.', 'https://doi.org/10.1103/PhysRevE.74.016110'],
   ] },
   { head: { es: 'Clústeres como unidad', en: 'Clusters as the unit' }, items: [
     [{ es: 'Centralidad y densidad', en: 'Centrality and density' }, { es: 'Indicadores de cada clúster y diagrama estratégico.', en: 'Indicators of each cluster and strategic diagram.' }, 'Callon, M., Courtial, J. P. y Laville, F. (1991). Co-word analysis as a tool for describing the network of interactions between basic and technological research: The case of polymer chemistry. Scientometrics, 22(1), 155-205. https://doi.org/10.1007/BF02019280'],
   ] },
   { head: { es: 'Centralidad en las redes', en: 'Network centrality' }, items: [
-    [{ es: 'Grado y fuerza', en: 'Degree and strength' }, { es: 'Número y peso de los enlaces.', en: 'Number and weight of links.' }, 'Freeman, L. C. (1978). Centrality in social networks: Conceptual clarification. Social Networks, 1(3), 215–239. · Barrat, A., Barthélemy, M., Pastor-Satorras, R. y Vespignani, A. (2004). The architecture of complex weighted networks. PNAS, 101(11), 3747–3752.', 'https://doi.org/10.1016/0378-8733(78)90021-7'],
-    [{ es: 'Intermediación', en: 'Betweenness' }, { es: 'Medida y algoritmo de cálculo.', en: 'Measure and algorithm.' }, 'Freeman, L. C. (1977). A set of measures of centrality based on betweenness. Sociometry, 40(1), 35–41. · Brandes, U. (2001). A faster algorithm for betweenness centrality. Journal of Mathematical Sociology, 25(2), 163–177.', 'https://doi.org/10.1080/0022250X.2001.9990249'],
+    [{ es: 'Grado y fuerza', en: 'Degree and strength' }, { es: 'Número y peso de los enlaces.', en: 'Number and weight of links.' }, 'Freeman, L. C. (1978). Centrality in social networks: Conceptual clarification. Social Networks, 1(3), 215–239. | Barrat, A., Barthélemy, M., Pastor-Satorras, R. y Vespignani, A. (2004). The architecture of complex weighted networks. PNAS, 101(11), 3747–3752.', 'https://doi.org/10.1016/0378-8733(78)90021-7'],
+    [{ es: 'Intermediación', en: 'Betweenness' }, { es: 'Medida y algoritmo de cálculo.', en: 'Measure and algorithm.' }, 'Freeman, L. C. (1977). A set of measures of centrality based on betweenness. Sociometry, 40(1), 35–41. | Brandes, U. (2001). A faster algorithm for betweenness centrality. Journal of Mathematical Sociology, 25(2), 163–177.', 'https://doi.org/10.1080/0022250X.2001.9990249'],
     [{ es: 'Cercanía armónica', en: 'Harmonic closeness' }, { es: 'Cercanía válida en redes no conexas.', en: 'Closeness that holds in disconnected networks.' }, 'Marchiori, M. y Latora, V. (2000). Harmony in the small-world. Physica A, 285(3–4), 539–546.', 'https://doi.org/10.1016/S0378-4371(00)00311-3'],
     [{ es: 'Vector propio', en: 'Eigenvector' }, { es: 'Centralidad de vector propio.', en: 'Eigenvector centrality.' }, 'Bonacich, P. (1972). Factoring and weighting approaches to status scores and clique identification. Journal of Mathematical Sociology, 2(1), 113–120.', 'https://doi.org/10.1080/0022250X.1972.9989806'],
   ] },
@@ -80,7 +81,7 @@ const CREDITS = [
     ['Source Serif 4', { es: 'Tipografía de los títulos, incluida en la aplicación.', en: 'Typeface of the titles, bundled with the app.' }, 'Grießhammer, F. (2014-2023). Source Serif 4 (versión 4.005). Adobe. Licencia SIL Open Font License 1.1. https://github.com/adobe-fonts/source-serif'],
     ['D3', { es: 'Escalas, formas y proyecciones de los gráficos.', en: 'Scales, shapes and projections of the charts.' }, 'Bostock, M., Ogievetsky, V. y Heer, J. (2011). D³: Data-Driven Documents. IEEE TVCG, 17(12), 2301–2309. ISC.', 'https://d3js.org'],
     ['TopoJSON', { es: 'Lectura de la cartografía.', en: 'Reading of the cartography.' }, 'Mike Bostock. ISC.', 'https://github.com/topojson/topojson-client'],
-    ['Preact · htm', { es: 'Interfaz.', en: 'Interface.' }, 'Jason Miller y colaboradores. MIT / Apache-2.0.', 'https://preactjs.com'],
+    ['Preact | htm', { es: 'Interfaz.', en: 'Interface.' }, 'Jason Miller y colaboradores. MIT / Apache-2.0.', 'https://preactjs.com'],
     ['Electron', { es: 'Aplicación de escritorio.', en: 'Desktop application.' }, 'OpenJS Foundation y colaboradores. MIT.', 'https://www.electronjs.org'],
   ] },
 ];
@@ -90,48 +91,41 @@ const REPO = 'https://github.com/Wences91/bibaviz';
 /** The suggested reference, as [before the title, title, after the title] so the title can go in italics. */
 const citation = () => ['Arroyo-Machado, W. (' + CITE_YEAR + '). ', 'Bib-a-Viz', ' (' + L('versión', 'Version') + ' ' + appVersion + ') [' + L('Software', 'Computer software') + ']. EC3metrics.'];
 
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); }
-  catch {
-    const ta = Object.assign(document.createElement('textarea'), { value: text });
-    ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); } finally { ta.remove(); }
-  }
-  toast(L('Cita copiada', 'Citation copied'));
-}
 const Credits = ({ items }) => html`<dl class="credits">${items.map(([name, use, credit, url]) => html`<dt>${url ? html`<a onClick=${() => openExternal(url)}>${tx(name)}</a>` : tx(name)}</dt><dd>${tx(use)} <span class="faint">${tx(credit)}</span></dd>`)}</dl>`;
 
 export function AboutModal() {
   const link = (url, text) => html`<a onClick=${() => openExternal(url)}>${text}</a>`;
   const cite = citation();
-  return html`<${Modal} size="wide" title=${html`<span class="row"><${Logo} size=${24} /> <${Wordmark} /> <span class="badge box">beta</span></span>`} subtitle=${L('Versión', 'Version') + ' ' + appVersion}>
-    <div class="row" style="gap:16px;align-items:center;margin-bottom:16px">
+  // one section per matter, all folded: the list of titles is the index
+  const Sect = ({ title, icon, children }) => html`<${Acc} cls="big" title=${title} icon=${icon}>${children}<//>`;
+  return html`<${Modal} size="wide" title=${html`<span class="row"><${Logo} size=${26} /> <${Wordmark} /> <${BetaBadge} still /></span>`} subtitle=${L('Versión', 'Version') + ' ' + appVersion}>
+    <div class="row" style="gap:16px;align-items:center;margin-bottom:14px">
       <a class="ec3" onClick=${() => openExternal('https://ec3metrics.com')} title="ec3metrics.com"><img src="img/ec3metrics.png" alt="EC3metrics" height="34" /></a>
       <div class="small muted">${L('Una aplicación de', 'An app by')} ${link('https://ec3metrics.com', 'EC3metrics')}.</div>
     </div>
-    <${Note} kind="warn"><b>${L('Fase beta.', 'Beta phase.')}</b> ${L('Bib-a-Viz está en desarrollo, puede contener errores y sus funciones pueden cambiar. Contrasta los resultados antes de publicarlos y guarda copia de tus datos originales.', 'Bib-a-Viz is under development, so it may contain errors and its features may change. Check results before publishing them and keep a copy of your original data.')}<//>
-    <div class="sp-16"></div>
-    <div class="prose">
-      <p>${L('Herramienta de código abierto para procesar datos bibliográficos y construir visualizaciones bibliométricas de forma guiada, visual y transparente.', 'Open-source tool to process bibliographic data and build bibliometric visualisations in a guided, visual and transparent way.')}</p>
-      <p><b>${L('Autoría y uso de IA.', 'Authorship and use of AI.')}</b> ${L('Bib-a-Viz ha sido ideada por Wenceslao Arroyo-Machado, que ha guiado su elaboración mediante Claude (modelo Fable 5.2, de Anthropic). El diseño, los criterios metodológicos y las decisiones son del autor; el código ha sido generado con IA bajo su dirección y revisión.', 'Bib-a-Viz was conceived by Wenceslao Arroyo-Machado, who guided its development using Claude (Fable 5.2 model, by Anthropic). The design, methodological criteria and decisions are the author\'s; the code was generated with AI under his direction and review.')}</p>
-      <p><b>${L('Licencia.', 'Licence.')}</b> ${L('Código bajo licencia MIT. Guías, textos de ayuda, ilustraciones y paleta propia bajo', 'Code under the MIT licence. Guides, help texts, illustrations and own palette under')} ${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}.</p>
-      <p><b>${L('Código fuente.', 'Source code.')}</b> ${L('El código y el lugar donde avisar de un error o proponer una mejora están en', 'The code and the place to report a bug or suggest an improvement are at')} ${link(REPO, 'github.com/Wences91/bibaviz')}.</p>
-      <p><b>${L('Uso responsable.', 'Responsible use.')}</b> ${L('Diseñada conforme a DORA y CoARA. No ofrece métricas de revista ni índice h, avisa cuando una figura compara personas o citas en bruto y acompaña cada figura exportada con una ficha de método. Es una declaración de diseño, no una adhesión ni una certificación.', 'Designed in line with DORA and CoARA. It offers no journal metrics and no h-index, warns when a figure compares people or raw citations, and adds a method note to every exported figure. This is a statement of design, not a signature or a certificate.')} <a onClick=${openResponsible}>${L('Ver la declaración punto por punto', 'See the statement point by point')}</a>.</p>
-      <p><b>${L('Privacidad.', 'Privacy.')}</b> ${L('Tus archivos se procesan en tu ordenador. Solo si usas la recuperación o el enriquecimiento con APIs se consultan OpenAlex, ROR u OpenStreetMap, y únicamente con los términos, identificadores o nombres necesarios. La inferencia de género se hace en tu ordenador con un diccionario incluido; solo si activas el respaldo de genderize.io se le envían nombres de pila sin apellidos.', 'Your files are processed on your computer. Only when you use API retrieval or enrichment are OpenAlex, ROR or OpenStreetMap queried, and only with the terms, identifiers or names required. Gender inference runs on your computer with a bundled dictionary; only if you switch on the genderize.io fallback are given names, without surnames, sent to it.')}</p>
+    <p class="muted" style="margin-bottom:16px">${L('Herramienta de código abierto para procesar datos bibliográficos y construir visualizaciones bibliométricas de forma guiada, visual y transparente.', 'Open-source tool to process bibliographic data and build bibliometric visualisations in a guided, visual and transparent way.')}</p>
+    <div class="sects">
+      <${Sect} title=${L('Fase beta y contacto', 'Beta phase and contact')} icon="alert"><${BetaText} /><//>
+      <${Sect} title=${L('Autoría y uso de IA', 'Authorship and use of AI')} icon="user"><div class="prose">
+        <p>${L('Bib-a-Viz ha sido ideada por Wenceslao Arroyo-Machado, que ha guiado su elaboración mediante Claude (modelo Fable 5.2, de Anthropic). El diseño, los criterios metodológicos y las decisiones son del autor; el código ha sido generado con IA bajo su dirección y revisión.', 'Bib-a-Viz was conceived by Wenceslao Arroyo-Machado, who guided its development using Claude (Fable 5.2 model, by Anthropic). The design, methodological criteria and decisions are the author\'s; the code was generated with AI under his direction and review.')}</p></div><//>
+      <${Sect} title=${L('Licencia y código fuente', 'Licence and source code')} icon="scale"><div class="prose">
+        <p>${L('Código bajo licencia MIT. Guías, textos de ayuda, ilustraciones y paleta propia bajo', 'Code under the MIT licence. Guides, help texts, illustrations and own palette under')} ${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}.</p>
+        <p>${L('El código y el lugar donde avisar de un error o proponer una mejora están en', 'The code and the place to report a bug or suggest an improvement are at')} ${link(REPO, 'github.com/Wences91/bibaviz')}.</p></div><//>
+      <${Sect} title=${L('Uso responsable', 'Responsible use')} icon="compass"><div class="prose">
+        <p>${L('Diseñada conforme a', 'Designed in line with')} <${Brand} id="dora" /> ${L('y', 'and')} <${Brand} id="coara" />. ${L('No ofrece métricas de revista ni índice h, avisa cuando una figura compara personas o citas en bruto y acompaña cada figura exportada con una ficha de método. Es una declaración de diseño, no una adhesión ni una certificación.', 'It offers no journal metrics and no h-index, warns when a figure compares people or raw citations, and adds a method note to every exported figure. This is a statement of design, not a signature or a certificate.')} <a onClick=${openResponsible}>${L('Ver la declaración punto por punto', 'See the statement point by point')}</a>.</p></div><//>
+      <${Sect} title=${L('Privacidad', 'Privacy')} icon="eye"><div class="prose">
+        <p>${L('Tus archivos se procesan en tu ordenador. Solo si usas la recuperación o el enriquecimiento con APIs se consultan OpenAlex, ROR u OpenStreetMap, y únicamente con los términos, identificadores o nombres necesarios. La inferencia de género se hace en tu ordenador con un diccionario incluido; solo si activas el respaldo de genderize.io se le envían nombres de pila sin apellidos.', 'Your files are processed on your computer. Only when you use API retrieval or enrichment are OpenAlex, ROR or OpenStreetMap queried, and only with the terms, identifiers or names required. Gender inference runs on your computer with a bundled dictionary; only if you switch on the genderize.io fallback are given names, without surnames, sent to it.')}</p></div><//>
+      <${Sect} title=${L('Cómo citar', 'How to cite')} icon="quote">
+        <p class="small muted" style="margin:0 0 10px">${L('Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado. Los métodos y recursos de terceros se citan aparte, con las referencias de los dos apartados siguientes.', 'If you use Bib-a-Viz in your work, cite the application with the version you used. Third-party methods and resources are cited separately, with the references in the two sections that follow.')}</p>
+        <div class="cite"><span class="grow">${cite[0]}<i>${cite[1]}</i>${cite[2]}</span><button class="btn sm" onClick=${() => copyText(cite.join(''), L('Cita copiada', 'Citation copied'))}>${L('Copiar', 'Copy')}</button></div><//>
+      <${Sect} title=${L('Trabajos en los que se basa', 'Works it builds on')} icon="book">
+        <p class="small muted" style="margin:0 0 14px">${L('Bib-a-Viz nace de los cursos, notas y publicaciones de su autor sobre cómo plantear y hacer un análisis bibliométrico. De ellos proceden el análisis guiado, los avisos sobre los datos y los consejos de cada visualización.', 'Bib-a-Viz grows out of its author\'s courses, notes and publications on how to plan and carry out a bibliometric analysis. The guided analysis, the data warnings and the tips for each visualisation come from them.')}</p>
+        <${Credits} items=${OWN} /><//>
+      <${Sect} title=${L('Agradecimientos y recursos utilizados', 'Acknowledgements and resources used')} icon="layers">
+        <p class="small muted" style="margin:0 0 4px">${L('Bib-a-Viz se apoya en el trabajo de otras personas. Si usas en una publicación una figura con estas paletas o métodos, cítalos.', 'Bib-a-Viz builds on other people\'s work. If you use a figure with these palettes or methods in a publication, cite them.')}</p>
+        ${CREDITS.map((g) => html`<h4 style="margin:16px 0 8px">${tx(g.head)}</h4>
+          <${Credits} items=${g.items} />`)}<//>
     </div>
-    <hr class="sep" />
-    <h3>${L('Cómo citar', 'How to cite')}</h3>
-    <p class="small muted" style="margin:4px 0 10px">${L('Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado. Los métodos y recursos de terceros se citan aparte, con las referencias de más abajo.', 'If you use Bib-a-Viz in your work, cite the application with the version you used. Third-party methods and resources are cited separately, with the references further down.')}</p>
-    <div class="cite"><span class="grow">${cite[0]}<i>${cite[1]}</i>${cite[2]}</span><button class="btn sm" onClick=${() => copyText(cite.join(''))}>${L('Copiar', 'Copy')}</button></div>
-    <hr class="sep" />
-    <h3>${L('Trabajos en los que se basa', 'Works it builds on')}</h3>
-    <p class="small muted" style="margin:4px 0 14px">${L('Bib-a-Viz nace de los cursos, notas y publicaciones de su autor sobre cómo plantear y hacer un análisis bibliométrico. De ellos proceden el análisis guiado, los avisos sobre los datos y los consejos de cada visualización.', 'Bib-a-Viz grows out of its author\'s courses, notes and publications on how to plan and carry out a bibliometric analysis. The guided analysis, the data warnings and the tips for each visualisation come from them.')}</p>
-    <${Credits} items=${OWN} />
-    <hr class="sep" />
-    <h3>${L('Agradecimientos y recursos utilizados', 'Acknowledgements and resources used')}</h3>
-    <p class="small muted" style="margin:4px 0 14px">${L('Bib-a-Viz se apoya en el trabajo de otras personas. Si usas en una publicación una figura con estas paletas o métodos, cítalos.', 'Bib-a-Viz builds on other people\'s work. If you use a figure with these palettes or methods in a publication, cite them.')}</p>
-    ${CREDITS.map((g) => html`<h4 style="margin:14px 0 8px">${tx(g.head)}</h4>
-      <${Credits} items=${g.items} />`)}
     <div class="sp-16"></div>
   <//>`;
 }
