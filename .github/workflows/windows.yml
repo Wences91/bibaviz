@@ -1,0 +1,38 @@
+# Builds the Windows installer and the portable executable on GitHub's own Windows machines.
+#
+# The author's Windows computer cannot build them: Smart App Control blocks the unsigned helper
+# that electron-builder has to run to create the installer. This workflow is started by hand
+# (`gh workflow run windows.yml`, or the Actions tab), never on its own, and it publishes nothing:
+# the two .exe files stay for a week as a private artifact of the run, to be fetched with
+# `gh run download`. They are not code-signed.
+name: Windows installers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Install the toolchain
+        run: npm install --no-fund --no-audit
+      - name: Tests
+        run: npm test
+      - name: Build the installer and the portable executable
+        run: npx electron-builder --win --publish never
+      - name: Keep the two executables
+        uses: actions/upload-artifact@v7
+        with:
+          name: bib-a-viz-windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
