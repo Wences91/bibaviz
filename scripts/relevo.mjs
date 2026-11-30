@@ -7,6 +7,9 @@
 // .relevo.json is ignored by Git and travels only through OneDrive. Finding it here with a state that
 // matches .git (also carried by OneDrive) and GitHub (reached over the network) means the folder has
 // finished synchronising. When they disagree, nothing should be edited yet.
+//
+// The author's working notes (NOTES) are ignored by Git too, because the repository is public and
+// they are not. Nothing but OneDrive carries them, so the handoff keeps a hash of each one.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -23,6 +26,14 @@ const tryGit = (...args) => { try { return git(...args); } catch { return null; 
 const two = (n) => String(n).padStart(2, '0');
 const when = (d) => { d = new Date(d); return `${two(d.getDate())}-${two(d.getMonth() + 1)}-${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}`; };
 const short = (hash) => (hash || '').slice(0, 7);
+const NOTES = ['BITACORA.md', 'CLAUDE.md'];
+
+/** A hash of the content of a file and the moment it last changed, or nulls when it is not there. */
+function fileState(path) {
+  const full = join(ROOT, path);
+  const here = existsSync(full) && statSync(full).isFile();
+  return { hash: here ? createHash('sha256').update(readFileSync(full)).digest('hex') : null, modified: here ? statSync(full).mtime.toISOString() : null };
+}
 
 /** Files that differ from the last commit, with a hash of their content so the other computer can compare. */
 function pending() {
@@ -31,9 +42,7 @@ function pending() {
   for (let i = 0; i < parts.length; i++) {
     const state = parts[i].slice(0, 2), path = parts[i].slice(3);
     if (state[0] === 'R' || state[0] === 'C') i++; // the next field is the path it was renamed from
-    const full = join(ROOT, path);
-    const here = existsSync(full) && statSync(full).isFile();
-    out.push({ path, state: state.trim(), hash: here ? createHash('sha256').update(readFileSync(full)).digest('hex') : null, modified: here ? statSync(full).mtime.toISOString() : null });
+    out.push({ path, state: state.trim(), ...fileState(path) });
   }
   return out.sort((a, b) => (a.path < b.path ? -1 : 1));
 }
@@ -48,16 +57,19 @@ function snapshot() {
     remote: tryGit('rev-parse', 'origin/main'),
     fetched,
     pending: pending(),
+    carried: NOTES.map((path) => ({ path, ...fileState(path) })),
   };
 }
 
 function cerrar() {
   const now = snapshot();
-  const data = { version: 1, system: SYSTEM, computer: hostname(), date: new Date().toISOString(), ...now };
+  const data = { version: 2, system: SYSTEM, computer: hostname(), date: new Date().toISOString(), ...now };
   writeFileSync(FILE, JSON.stringify(data, null, 2) + '\n');
   console.log(`Relevo escrito en ${SYSTEM} el ${when(data.date)}.`);
   console.log(`  Último commit   ${short(now.commit)}  ${when(now.commitDate)}  ${now.subject}`);
+  lastNote(now);
   const notes = [];
+  for (const n of now.carried) if (!n.hash) notes.push(`Falta ${n.path} en esta carpeta.`);
   if (!now.fetched) notes.push('No se ha podido consultar GitHub, así que no consta si está subido.');
   else if (now.remote !== now.commit) notes.push('El último commit NO está en GitHub. Falta git push.');
   if (now.pending.length) notes.push(`Quedan ${now.pending.length} archivos sin guardar en un commit. Viajarán solo por OneDrive.`);
@@ -96,6 +108,12 @@ function abrir() {
     else if (after.get(path).hash !== p.hash) problems.push(`${path} no tiene el mismo contenido que al cerrar.`);
   }
   for (const path of after.keys()) if (!before.has(path)) problems.push(`${path} está cambiado aquí y no lo estaba al cerrar.`);
+  // A handoff written before the notes left Git has no `carried`, and then there is nothing to compare.
+  for (const n of left.carried || []) {
+    const here = now.carried.find((c) => c.path === n.path);
+    if (n.hash && !here?.hash) problems.push(`Falta ${n.path}, que solo llega por OneDrive.`);
+    else if ((here?.hash || null) !== n.hash) problems.push(`${n.path} no tiene el mismo contenido que al cerrar. Solo llega por OneDrive.`);
+  }
 
   lastChange(now);
   notes.forEach((n) => console.log('  Nota. ' + n));
@@ -113,6 +131,13 @@ function lastChange(now) {
   console.log(`  Último commit   ${short(now.commit)}  ${when(now.commitDate)}  ${now.subject}`);
   const touched = now.pending.filter((p) => p.modified).sort((a, b) => (a.modified < b.modified ? 1 : -1))[0];
   console.log(touched ? `  Sin guardar     ${now.pending.length} archivos, el último ${touched.path} a las ${when(touched.modified)}` : '  Sin guardar     nada');
+  lastNote(now);
+}
+
+/** The working note that changed last. They are outside Git, so no commit tells when that was. */
+function lastNote(now) {
+  const note = now.carried.filter((n) => n.modified).sort((a, b) => (a.modified < b.modified ? 1 : -1))[0];
+  console.log(note ? `  Notas           ${note.path}, cambiada el ${when(note.modified)}` : '  Notas           no están en esta carpeta');
 }
 
 const command = process.argv[2];

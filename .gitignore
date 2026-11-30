@@ -9,6 +9,11 @@ desktop.ini
 # comprobación al abrir en el otro equipo.
 .relevo.json
 
+# Notas de trabajo del autor, la bitácora del proyecto y las instrucciones para Claude. No se
+# publican. Viajan solo por OneDrive, y el relevo guarda su huella para comprobarlas al abrir.
+BITACORA.md
+CLAUDE.md
+
 # Lecturas de base y exportaciones reales de bases de datos, material de trabajo que no
 # se redistribuye (las exportaciones de Web of Science y Scopus están sujetas a licencia).
 # Están en esta misma carpeta y solo las sincroniza OneDrive.

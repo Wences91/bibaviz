@@ -121,8 +121,8 @@ hombres). Los colores son violeta y verde, no rosa y azul.
 certificado de desarrollador, la primera vez hay que abrirla con clic derecho → *Abrir*.
 
 **Desde el código** (Node.js 20 o posterior). El código está en
-<https://github.com/Wences91/bibaviz>, un repositorio que se abrirá con la primera versión
-pública. Ahí se recogen también los errores y las propuestas de mejora.
+<https://github.com/Wences91/bibaviz>, donde se recogen también los errores y las propuestas de
+mejora.
 
 ```bash
 git clone https://github.com/Wences91/bibaviz.git
@@ -415,9 +415,8 @@ centrality), geographic maps and indicator tables, with reference lines, labels,
 export to SVG/PNG. There are three modes, **Guided analysis**, **Project** (a plain, versionable folder
 with data and visualisation tabs) and **Quick viz**. Interface in Spanish and English.
 
-The code is at <https://github.com/Wences91/bibaviz>, a repository that will open with the first
-public release, and bugs and suggestions are collected there. Run from source with `npm install`
-and `npm start`; build installers with `npm run dist`.
+The code is at <https://github.com/Wences91/bibaviz>, and bugs and suggestions are collected
+there. Run from source with `npm install` and `npm start`; build installers with `npm run dist`.
 
 Bib-a-Viz was conceived by Wenceslao Arroyo-Machado, who built it by guiding Claude (Fable 5.2
 model, by Anthropic). Code under the MIT licence; guides, help texts, illustrations and
