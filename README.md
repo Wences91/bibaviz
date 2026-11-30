@@ -116,6 +116,11 @@ hombres). Los colores son violeta y verde, no rosa y azul.
 
 ## Instalar y ejecutar
 
+**En el navegador.** Bib-a-Viz se puede usar sin instalar nada en
+<https://wences91.github.io/bibaviz/>. Los datos se procesan en tu navegador y no salen de tu
+ordenador. Los proyectos se guardan dentro del propio navegador y no en una carpeta, así que
+para trabajar con carpetas de proyecto hace falta la aplicación de escritorio.
+
 **Usuarios.** Descarga el instalador de tu sistema (`.dmg` en macOS, `.exe` en Windows,
 `.AppImage` en Linux) y ábrelo. No necesita nada más. En macOS, al no estar firmada con un
 certificado de desarrollador, la primera vez hay que abrirla con clic derecho → *Abrir*.
@@ -414,6 +419,11 @@ with modularity Q; aggregation by cluster; degree, betweenness, closeness and ei
 centrality), geographic maps and indicator tables, with reference lines, labels, annotations and
 export to SVG/PNG. There are three modes, **Guided analysis**, **Project** (a plain, versionable folder
 with data and visualisation tabs) and **Quick viz**. Interface in Spanish and English.
+
+Bib-a-Viz also runs in a browser, with nothing to install, at
+<https://wences91.github.io/bibaviz/>. Data are processed in your browser and never leave your
+computer, and projects are stored inside the browser rather than in a folder, so project folders
+need the desktop application.
 
 The code is at <https://github.com/Wences91/bibaviz>, and bugs and suggestions are collected
 there. Run from source with `npm install` and `npm start`; build installers with `npm run dist`.
