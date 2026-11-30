@@ -35,11 +35,33 @@ export const LEVELS = {
     desc: { es: 'Solo mujeres, mixto o solo hombres, cuando se conoce el género inferido de todas las firmas.', en: 'Women only, mixed or men only, when the inferred gender of every signature is known.' } },
   langs: { icon: 'text', desc: { es: 'El idioma del documento.', en: 'The language of the document.' }, field: 'lang', label: { es: 'Idiomas', en: 'Languages' }, one: { es: 'idioma', en: 'language' } },
 };
-/** Levels offered when choosing "who or what is compared". */
-export const MAIN_LEVELS = ['authors', 'institutions', 'countries', 'sources', 'kwAuthor', 'keywords', 'categories', 'topics', 'fields', 'funders', 'documents'];
-/** Dimensions that can split a time series or colour a chart of documents. */
+/**
+ * The levels by what they answer. Every list of levels the application offers is cut out of
+ * these groups and keeps their order, so that a level sits in the same place in every chart.
+ */
+export const LEVEL_GROUPS = {
+  who: { label: { es: 'Quién', en: 'Who' }, levels: ['authors', 'institutions', 'countries', 'funders'] },
+  where: { label: { es: 'Dónde se publica', en: 'Where it is published' }, levels: ['sources', 'sourceTypes'] },
+  what: { label: { es: 'Sobre qué', en: 'About what' }, levels: ['kwAuthor', 'kwIndex', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields'] },
+  docs: { label: { es: 'Documento a documento', en: 'Document by document' }, levels: ['documents'] },
+  how: { label: { es: 'Cómo son los documentos', en: 'What the documents are like' }, levels: ['types', 'oa', 'langs', 'dbs', 'years'] },
+  gender: { label: { es: 'Género inferido', en: 'Inferred gender' }, levels: ['gender', 'firstGender', 'lastGender', 'teamGender'] },
+};
+const GROUP_OF = Object.fromEntries(Object.entries(LEVEL_GROUPS).flatMap(([g, G]) => G.levels.map((l) => [l, g])));
+const LEVEL_ORDER = Object.values(LEVEL_GROUPS).flatMap((G) => G.levels);
+/** The group a level belongs to, or '' for the levels of the networks of references. */
+export const levelGroup = (id) => GROUP_OF[id] || '';
+/** A list of levels in the order of the groups. */
+export const inGroupOrder = (ids) => [...ids].sort((p, q) => LEVEL_ORDER.indexOf(p) - LEVEL_ORDER.indexOf(q));
+/** Units that can be compared with each other: who signs, where it is published and what it is about. */
+export const UNIT_LEVELS = ['authors', 'institutions', 'countries', 'funders', 'sources', 'kwAuthor', 'kwIndex', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields'];
+/** Traits of a document that take a few values, into which a set can be divided. */
+export const PART_LEVELS = ['sourceTypes', 'types', 'oa', 'langs', 'dbs'];
 export const GENDER_LEVELS = ['gender', 'firstGender', 'lastGender', 'teamGender'];
-export const SPLIT_LEVELS = ['firstGender', 'teamGender', 'lastGender', 'types', 'sourceTypes', 'oa', 'dbs', 'countries', 'institutions', 'authors', 'sources', 'kwAuthor', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields', 'funders', 'langs'];
+/** Levels offered when choosing "who or what is compared": the units and, last, each document on its own. */
+export const MAIN_LEVELS = [...UNIT_LEVELS, 'documents'];
+/** Levels that can break a figure down into series, groups or parts. */
+export const SPLIT_LEVELS = inGroupOrder([...UNIT_LEVELS, ...PART_LEVELS, 'firstGender', 'lastGender', 'teamGender']);
 
 export function recordValues(r, level) {
   const L = LEVELS[level]; if (!L) return [];
@@ -86,31 +108,43 @@ export const DIMENSIONS = {
 const SELF_TIP = { es: 'Autocitas sobre el total de citas que da la base de datos. Es autocita la cita que llega desde otro documento de este conjunto y cumple el criterio elegido en Datos → Enriquecer, que por defecto es compartir algún autor (Aksnes, 2003). Es un mínimo, porque no se ven las autocitas de documentos que no están en el conjunto. Citarse es habitual y legítimo.', en: 'Self-citations over the total citations the database gives. A self-citation is a citation that comes from another document of this dataset and meets the criterion chosen under Data → Enrich, by default sharing an author (Aksnes, 2003). It is a minimum, because self-citations from documents outside the dataset cannot be seen. Citing oneself is common and legitimate.' };
 
 /* ---------- indicators ---------- */
+// Indicators of one same kind share a category (`cat`), under which they are listed, as the
+// several counts of citations are. An indicator that is the only one of its kind has none.
+export const MEASURE_CATS = {
+  count: { label: { es: 'Recuento de documentos', en: 'Document counts' } },
+  years: { label: { es: 'Años de publicación', en: 'Publication years' } },
+  cites: { label: { es: 'Citas', en: 'Citations' } },
+  norm: { label: { es: 'Impacto normalizado', en: 'Normalised impact' } },
+  self: { label: { es: 'Autocitas', en: 'Self-citations' } },
+  team: { label: { es: 'Tamaño de los equipos', en: 'Team size' } },
+  first: { label: { es: 'Primera autoría', en: 'First authorship' } },
+  ships: { label: { es: 'Autorías por género', en: 'Authorships by gender' } },
+};
 // kind: count | sum | avg | share | year ; needs: field that must exist for it to make sense
 export const MEASURES = {
-  docs: { dim: 'output', kind: 'count', label: { es: 'Documentos', en: 'Documents' }, tip: { es: 'Número de documentos (recuento completo, en el que cada documento cuenta 1 para cada unidad).', en: 'Number of documents (full counting, where each document counts 1 for every unit).' } },
-  frac: { dim: 'output', kind: 'count', label: { es: 'Documentos (fraccionado)', en: 'Documents (fractional)' }, tip: { es: 'Cada documento reparte 1 entre sus unidades (p. ej. 1/n por autor). Evita inflar a quien colabora mucho.', en: 'Each document shares 1 among its units (e.g. 1/n per author). Avoids inflating frequent collaborators.' } },
-  share: { dim: 'output', kind: 'share', label: { es: '% del conjunto', en: '% of dataset' }, tip: { es: 'Porcentaje de los documentos del conjunto en los que aparece.', en: 'Share of the documents in the dataset where it appears.' } },
-  cites: { dim: 'impact', kind: 'sum', label: { es: 'Citas', en: 'Citations' }, tip: { es: 'Suma de citas según la base de datos prioritaria (con respaldo de las demás si falta).', en: 'Total citations from the priority database (falling back to the others when missing).' } },
-  citesWos: { dim: 'impact', kind: 'sum', db: 'wos', label: { es: 'Citas WoS', en: 'WoS citations' } },
-  citesScopus: { dim: 'impact', kind: 'sum', db: 'scopus', label: { es: 'Citas Scopus', en: 'Scopus citations' } },
-  citesOpenalex: { dim: 'impact', kind: 'sum', db: 'openalex', label: { es: 'Citas OpenAlex', en: 'OpenAlex citations' } },
-  cpd: { dim: 'impact', kind: 'avg', label: { es: 'Citas por documento', en: 'Citations per document' }, tip: { es: 'Media de citas por documento. No está normalizada por campo ni por año, así que compara con cautela.', en: 'Mean citations per document. Not normalised by field or year, so compare with care.' } },
-  uncited: { dim: 'impact', kind: 'share', label: { es: '% sin citas', en: '% uncited' } },
-  fwci: { dim: 'impact', kind: 'avg', db: 'openalex', label: { es: 'FWCI medio', en: 'Mean FWCI' }, tip: { es: 'Impacto normalizado por campo, año y tipo (OpenAlex). 1 = media mundial.', en: 'Field-, year- and type-normalised impact (OpenAlex). 1 = world average.' } },
-  top10: { dim: 'impact', kind: 'share', db: 'openalex', label: { es: '% en el top 10 %', en: '% in top 10%' }, tip: { es: 'Documentos entre el 10 % más citado de su subcampo y año (OpenAlex).', en: 'Documents among the 10% most cited of their subfield and year (OpenAlex).' } },
+  docs: { dim: 'output', cat: 'count', kind: 'count', label: { es: 'Documentos', en: 'Documents' }, tip: { es: 'Número de documentos (recuento completo, en el que cada documento cuenta 1 para cada unidad).', en: 'Number of documents (full counting, where each document counts 1 for every unit).' } },
+  frac: { dim: 'output', cat: 'count', kind: 'count', label: { es: 'Documentos (fraccionado)', en: 'Documents (fractional)' }, tip: { es: 'Cada documento reparte 1 entre sus unidades (p. ej. 1/n por autor). Evita inflar a quien colabora mucho.', en: 'Each document shares 1 among its units (e.g. 1/n per author). Avoids inflating frequent collaborators.' } },
+  share: { dim: 'output', cat: 'count', kind: 'share', label: { es: '% del conjunto', en: '% of dataset' }, tip: { es: 'Porcentaje de los documentos del conjunto en los que aparece.', en: 'Share of the documents in the dataset where it appears.' } },
+  cites: { dim: 'impact', cat: 'cites', kind: 'sum', label: { es: 'Citas', en: 'Citations' }, tip: { es: 'Suma de citas según la base de datos prioritaria (con respaldo de las demás si falta).', en: 'Total citations from the priority database (falling back to the others when missing).' } },
+  citesWos: { dim: 'impact', cat: 'cites', kind: 'sum', db: 'wos', label: { es: 'Citas WoS', en: 'WoS citations' } },
+  citesScopus: { dim: 'impact', cat: 'cites', kind: 'sum', db: 'scopus', label: { es: 'Citas Scopus', en: 'Scopus citations' } },
+  citesOpenalex: { dim: 'impact', cat: 'cites', kind: 'sum', db: 'openalex', label: { es: 'Citas OpenAlex', en: 'OpenAlex citations' } },
+  cpd: { dim: 'impact', cat: 'cites', kind: 'avg', label: { es: 'Citas por documento', en: 'Citations per document' }, tip: { es: 'Media de citas por documento. No está normalizada por campo ni por año, así que compara con cautela.', en: 'Mean citations per document. Not normalised by field or year, so compare with care.' } },
+  uncited: { dim: 'impact', cat: 'cites', kind: 'share', label: { es: '% sin citas', en: '% uncited' } },
+  fwci: { dim: 'impact', cat: 'norm', kind: 'avg', db: 'openalex', label: { es: 'FWCI medio', en: 'Mean FWCI' }, tip: { es: 'Impacto normalizado por campo, año y tipo (OpenAlex). 1 = media mundial.', en: 'Field-, year- and type-normalised impact (OpenAlex). 1 = world average.' } },
+  top10: { dim: 'impact', cat: 'norm', kind: 'share', db: 'openalex', label: { es: '% en el top 10 %', en: '% in top 10%' }, tip: { es: 'Documentos entre el 10 % más citado de su subcampo y año (OpenAlex).', en: 'Documents among the 10% most cited of their subfield and year (OpenAlex).' } },
   oaShare: { dim: 'open', kind: 'share', label: { es: '% en acceso abierto', en: '% open access' } },
   intl: { dim: 'collab', kind: 'share', label: { es: '% colaboración internacional', en: '% international collaboration' }, tip: { es: 'Documentos firmados por instituciones de dos o más países.', en: 'Documents signed by institutions from two or more countries.' } },
-  avgAuthors: { dim: 'collab', kind: 'avg', label: { es: 'Autores por documento', en: 'Authors per document' } },
-  wShare: { dim: 'gender', kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Autorías con género inferido «mujer» sobre las autorías de género determinado en sus documentos (como PA(F|MF) del Leiden Ranking). Estimación a partir de los nombres.', en: 'Authorships inferred as women over the authorships of determined gender in its documents (like PA(F|MF) in the Leiden Ranking). An estimate based on names.' } },
-  gUnknown: { dim: 'gender', kind: 'share', gender: true, label: { es: '% de autorías sin género determinado', en: '% of authorships of undetermined gender' }, tip: { es: 'Cuanto mayor es, menos fiable resulta el porcentaje de mujeres.', en: 'The higher it is, the less reliable the share of women.' } },
-  citesIn: { dim: 'impact', kind: 'sum', self: true, label: { es: 'Citas desde el conjunto', en: 'Citations from the dataset' }, tip: { es: 'Citas que llegan desde otros documentos de este mismo conjunto. Son una parte del total que da la base de datos.', en: 'Citations that come from other documents of this same dataset. They are a part of the total the database gives.' } },
-  selfShare: { dim: 'impact', kind: 'share', self: true, label: { es: '% de autocitas', en: '% self-citations' }, tip: SELF_TIP },
-  firstDocs: { dim: 'lead', kind: 'count', levels: ['authors'], label: { es: 'Documentos como primer autor', en: 'Documents as first author' }, tip: { es: 'Documentos del conjunto que la persona firma en primer lugar. El orden de firma no significa lo mismo en todas las áreas, y en algunas es alfabético.', en: 'Documents of the dataset the person signs first. Author order does not mean the same in every field, and in some it is alphabetical.' } },
-  firstShare: { dim: 'lead', kind: 'share', levels: ['authors'], label: { es: '% como primer autor', en: '% as first author' }, tip: { es: 'Parte de sus documentos en el conjunto que firma en primer lugar. El orden de firma no significa lo mismo en todas las áreas.', en: 'Share of their documents in the dataset signed in first place. Author order does not mean the same in every field.' } },
-  firstYear: { dim: 'output', kind: 'year', label: { es: 'Primer año', en: 'First year' } },
-  lastYear: { dim: 'output', kind: 'year', label: { es: 'Último año', en: 'Last year' } },
-  meanYear: { dim: 'output', kind: 'year', label: { es: 'Año medio', en: 'Mean year' }, tip: { es: 'Año medio de publicación. Los valores altos indican unidades más recientes.', en: 'Mean publication year. Higher values mean more recent units.' } },
+  avgAuthors: { dim: 'collab', cat: 'team', kind: 'avg', label: { es: 'Autores por documento', en: 'Authors per document' } },
+  wShare: { dim: 'gender', cat: 'ships', kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Autorías con género inferido «mujer» sobre las autorías de género determinado en sus documentos (como PA(F|MF) del Leiden Ranking). Estimación a partir de los nombres.', en: 'Authorships inferred as women over the authorships of determined gender in its documents (like PA(F|MF) in the Leiden Ranking). An estimate based on names.' } },
+  gUnknown: { dim: 'gender', cat: 'ships', kind: 'share', gender: true, label: { es: '% de autorías sin género determinado', en: '% of authorships of undetermined gender' }, tip: { es: 'Cuanto mayor es, menos fiable resulta el porcentaje de mujeres.', en: 'The higher it is, the less reliable the share of women.' } },
+  citesIn: { dim: 'impact', cat: 'self', kind: 'sum', self: true, label: { es: 'Citas desde el conjunto', en: 'Citations from the dataset' }, tip: { es: 'Citas que llegan desde otros documentos de este mismo conjunto. Son una parte del total que da la base de datos.', en: 'Citations that come from other documents of this same dataset. They are a part of the total the database gives.' } },
+  selfShare: { dim: 'impact', cat: 'self', kind: 'share', self: true, label: { es: '% de autocitas', en: '% self-citations' }, tip: SELF_TIP },
+  firstDocs: { dim: 'lead', cat: 'first', kind: 'count', levels: ['authors'], label: { es: 'Documentos como primer autor', en: 'Documents as first author' }, tip: { es: 'Documentos del conjunto que la persona firma en primer lugar. El orden de firma no significa lo mismo en todas las áreas, y en algunas es alfabético.', en: 'Documents of the dataset the person signs first. Author order does not mean the same in every field, and in some it is alphabetical.' } },
+  firstShare: { dim: 'lead', cat: 'first', kind: 'share', levels: ['authors'], label: { es: '% como primer autor', en: '% as first author' }, tip: { es: 'Parte de sus documentos en el conjunto que firma en primer lugar. El orden de firma no significa lo mismo en todas las áreas.', en: 'Share of their documents in the dataset signed in first place. Author order does not mean the same in every field.' } },
+  firstYear: { dim: 'output', cat: 'years', kind: 'year', label: { es: 'Primer año', en: 'First year' } },
+  lastYear: { dim: 'output', cat: 'years', kind: 'year', label: { es: 'Último año', en: 'Last year' } },
+  meanYear: { dim: 'output', cat: 'years', kind: 'year', label: { es: 'Año medio', en: 'Mean year' }, tip: { es: 'Año medio de publicación. Los valores altos indican unidades más recientes.', en: 'Mean publication year. Higher values mean more recent units.' } },
 };
 /**
  * Indicators that were offered once and are gone for good. A view saved with one of them gets
@@ -123,22 +157,22 @@ export const RETIRED = {
 export const DOC_MEASURES = {
   cites: MEASURES.cites, citesWos: MEASURES.citesWos, citesScopus: MEASURES.citesScopus, citesOpenalex: MEASURES.citesOpenalex,
   citesIn: MEASURES.citesIn,
-  selfIn: { dim: 'impact', kind: 'count', self: true, label: { es: 'Autocitas recibidas', en: 'Self-citations received' }, tip: SELF_TIP },
+  selfIn: { dim: 'impact', cat: 'self', kind: 'count', self: true, label: { es: 'Autocitas recibidas', en: 'Self-citations received' }, tip: SELF_TIP },
   selfShare: MEASURES.selfShare,
   year: { dim: 'output', kind: 'year', label: { es: 'Año', en: 'Year' } },
-  nAuthors: { dim: 'collab', kind: 'count', label: { es: 'N.º de autores', en: 'No. of authors' } },
-  nCountries: { dim: 'collab', kind: 'count', label: { es: 'N.º de países', en: 'No. of countries' } },
-  nInst: { dim: 'collab', kind: 'count', label: { es: 'N.º de instituciones', en: 'No. of institutions' } },
+  nAuthors: { dim: 'collab', cat: 'team', kind: 'count', label: { es: 'N.º de autores', en: 'No. of authors' } },
+  nCountries: { dim: 'collab', cat: 'team', kind: 'count', label: { es: 'N.º de países', en: 'No. of countries' } },
+  nInst: { dim: 'collab', cat: 'team', kind: 'count', label: { es: 'N.º de instituciones', en: 'No. of institutions' } },
   nRefs: { dim: 'output', kind: 'count', label: { es: 'N.º de referencias', en: 'No. of references' } },
-  fwci: { dim: 'impact', kind: 'avg', db: 'openalex', label: { es: 'FWCI', en: 'FWCI' }, tip: MEASURES.fwci.tip },
-  pctile: { dim: 'impact', kind: 'share', db: 'openalex', label: { es: 'Percentil de citas', en: 'Citation percentile' } },
-  wShare: { dim: 'gender', kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Sobre las autorías de género determinado del documento.', en: 'Over the document\'s authorships of determined gender.' } },
+  fwci: { dim: 'impact', cat: 'norm', kind: 'avg', db: 'openalex', label: { es: 'FWCI', en: 'FWCI' }, tip: MEASURES.fwci.tip },
+  pctile: { dim: 'impact', cat: 'norm', kind: 'share', db: 'openalex', label: { es: 'Percentil de citas', en: 'Citation percentile' } },
+  wShare: { dim: 'gender', cat: 'ships', kind: 'share', gender: true, label: { es: '% de autorías de mujeres', en: '% of authorships by women' }, tip: { es: 'Sobre las autorías de género determinado del documento.', en: 'Over the document\'s authorships of determined gender.' } },
 };
 /** Categorical attributes usable for colour. */
 export const DIMS = {
-  mainCountry: { label: { es: 'País más frecuente', en: 'Most frequent country' }, levels: ['authors', 'institutions', 'sources', 'kwAuthor', 'keywords', 'funders', 'topics'] },
+  mainCountry: { label: { es: 'País más frecuente', en: 'Most frequent country' }, levels: UNIT_LEVELS.filter((l) => l !== 'countries') },
   region: { label: { es: 'Región', en: 'Region' }, levels: ['countries'] },
-  mainField: { label: { es: 'Área principal', en: 'Main area' }, levels: ['authors', 'institutions', 'countries', 'sources', 'funders', 'kwAuthor', 'keywords'] },
+  mainField: { label: { es: 'Área principal', en: 'Main area' }, levels: UNIT_LEVELS.filter((l) => l !== 'fields') },
   gender: { gender: true, label: { es: 'Género inferido', en: 'Inferred gender' }, levels: ['authors'] },
   firstGender: { gender: true, label: { es: 'Género de la primera autoría', en: 'Gender of the first author' }, levels: ['documents'] },
   teamGender: { gender: true, label: { es: 'Composición del equipo', en: 'Team composition' }, levels: ['documents'] },

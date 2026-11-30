@@ -1,14 +1,14 @@
-// Names of the databases and of the two declarations, set in a weight, a tracking and one
-// colour that recall their own marks (see `.brand-name` in app.css). Nothing of theirs is
-// copied or embedded: no logo, no typeface, only how the name is written.
+// Names of the databases and of the two declarations. They all read as a name inside a text,
+// in the same weight, and each takes one colour, that of its own mark (see `.brand-name` in
+// app.css). Nothing of theirs is copied or embedded: no logo and no typeface.
 import { html } from '../core/ui.js';
 import { DBS } from '../data/schema.js';
 
 const NAMES = { wos: 'Web of Science', scopus: 'Scopus', openalex: 'OpenAlex', dora: 'DORA', coara: 'CoARA' };
 
-/** One name. Formats with no mark of their own (RIS, BibTeX, CSV) come out as plain text. */
+/** One name. Formats with no mark of their own (RIS, BibTeX, CSV) are written the same way, in the text colour. */
 export function Brand({ id }) {
-  return NAMES[id] ? html`<span class=${'brand-name b-' + id}>${NAMES[id]}</span>` : (DBS[id]?.name || id);
+  return html`<span class=${'brand-name b-' + (NAMES[id] ? id : 'plain')}>${NAMES[id] || DBS[id]?.name || id}</span>`;
 }
 /** A thin upright bar between names or options that sit on one line. */
 export const Pipe = () => html`<span class="pipe" aria-hidden="true"></span>`;

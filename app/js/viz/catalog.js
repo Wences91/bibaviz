@@ -24,9 +24,12 @@ export const FAMILIES = {
     desc: { es: 'Tablas bien construidas, con varios indicadores por fila, contexto y lectura inmediata.', en: 'Well-built tables, with several indicators per row, context and immediate reading.' } },
 };
 
-// Slot kinds: level (unit of analysis), measure (indicator), dim (categorical attribute), split (level used to break down)
+// Slot kinds: level (unit of analysis), measure (indicator), dim (categorical attribute), split (level used to break down).
+// `place` is where the chart draws what the slot holds, and so where the builder shows its zone:
+// 'left' along the vertical axis, 'bottom' along the horizontal one, 'legend' with the keys of
+// colour and size, and 'top' for the units when they are neither rows nor columns.
 const S = {
-  level: { id: 'level', kind: 'level', place: 'center', required: true, label: { es: 'Nivel de análisis', en: 'Level of analysis' }, hint: { es: '¿Qué unidades comparas?', en: 'Which units do you compare?' } },
+  level: { id: 'level', kind: 'level', place: 'top', required: true, label: { es: 'Nivel de análisis', en: 'Level of analysis' }, hint: { es: '¿Qué unidades comparas?', en: 'Which units do you compare?' } },
   x: { id: 'x', kind: 'measure', place: 'bottom', required: true, label: { es: 'Eje X', en: 'X axis' } },
   y: { id: 'y', kind: 'measure', place: 'left', required: true, label: { es: 'Eje Y', en: 'Y axis' } },
   measure: { id: 'y', kind: 'measure', place: 'left', required: true, label: { es: 'Indicador', en: 'Indicator' } },
@@ -42,6 +45,8 @@ const S = {
   cols: { id: 'split', kind: 'split', place: 'bottom', required: true, label: { es: 'Columnas', en: 'Columns' } },
 };
 const TIME_Y = { ...S.measure, timeMeasures: true };
+/** The units as the rows of a chart, named along its vertical axis. */
+const ROWS = { ...S.level, place: 'left' };
 
 export const TYPES = {
   /* ---------------- trend ---------------- */
@@ -101,7 +106,7 @@ export const TYPES = {
       { es: 'Etiqueta solo los puntos que comentas; etiquetarlo todo impide leer.', en: 'Label only the points you discuss; labelling everything prevents reading.' },
       { es: 'Con distribuciones muy asimétricas (lo habitual), prueba la escala logarítmica.', en: 'With highly skewed distributions (the usual case), try a logarithmic scale.' },
     ] },
-  lollipop: { family: 'compare', art: 'lollipop', slots: [S.level, S.measureX, S.colorDim],
+  lollipop: { family: 'compare', art: 'lollipop', slots: [ROWS, S.measureX, S.colorDim],
     label: { es: 'Piruleta (lollipop)', en: 'Lollipop' },
     desc: { es: 'Un ranking limpio de un solo indicador, con quién tiene más y por cuánta diferencia.', en: 'A clean ranking on a single indicator, with who has more and by how much.' },
     tips: [
@@ -109,28 +114,28 @@ export const TYPES = {
       { es: 'Las diferencias pequeñas entre posiciones no son significativas, así que no sobreinterpretes el orden.', en: 'Small differences between positions are not meaningful, so do not over-read the order.' },
       { es: 'Añade la media o la mediana como línea de referencia.', en: 'Add the mean or the median as a reference line.' },
     ] },
-  barRank: { family: 'compare', art: 'barRank', slots: [S.level, S.measureX, S.colorDim],
+  barRank: { family: 'compare', art: 'barRank', slots: [ROWS, S.measureX, S.colorDim],
     label: { es: 'Barras ordenadas', en: 'Ranked bars' },
     desc: { es: 'El ranking clásico, con más peso visual que la piruleta. Admite color por país o área.', en: 'The classic ranking, with more visual weight than the lollipop. Colour by country or area supported.' },
     tips: [
       { es: 'Las barras deben empezar en cero, porque su longitud es el dato.', en: 'Bars must start at zero, because their length is the data.' },
       { es: 'No reduzcas el análisis a un ranking de dos columnas; busca indicadores que se complementen.', en: 'Do not reduce the analysis to a two-column ranking; look for complementary indicators.' },
     ] },
-  dumbbell: { family: 'compare', art: 'dumbbell', slots: [S.level, { ...S.measureX, label: { es: 'Primer indicador', en: 'First indicator' } }, S.x2],
+  dumbbell: { family: 'compare', art: 'dumbbell', slots: [ROWS, { ...S.measureX, label: { es: 'Primer indicador', en: 'First indicator' } }, S.x2],
     label: { es: 'Mancuernas (dumbbell)', en: 'Dumbbell' },
     desc: { es: 'Dos valores por unidad unidos por una línea. La distancia entre ellos es lo que se compara (p. ej. citas en WoS y en Scopus).', en: 'Two values per unit joined by a line. The gap between them is what is compared (e.g. WoS vs Scopus citations).' },
     tips: [
       { es: 'Los dos indicadores deben compartir unidad y escala; si no, la distancia no significa nada.', en: 'Both indicators must share unit and scale; otherwise the gap means nothing.' },
       { es: 'Muy útil para comparar la misma medida en dos bases de datos.', en: 'Very useful to compare the same measure across two databases.' },
     ] },
-  heatmap: { family: 'compare', art: 'heatmap', slots: [{ ...S.level, label: { es: 'Filas', en: 'Rows' }, place: 'left' }, S.cols],
+  heatmap: { family: 'compare', art: 'heatmap', slots: [{ ...ROWS, label: { es: 'Nivel de análisis (filas)', en: 'Level of analysis (rows)' } }, S.cols],
     label: { es: 'Mapa de calor', en: 'Heatmap' },
     desc: { es: 'Cruza dos dimensiones (p. ej. países y áreas) y el color indica cuántos documentos comparten. Descubre especializaciones.', en: 'Crosses two dimensions (e.g. countries and areas) and colour shows how many documents they share. Uncovers specialisations.' },
     tips: [
       { es: 'Normaliza por filas para comparar perfiles con independencia del tamaño.', en: 'Normalise by row to compare profiles regardless of size.' },
       { es: 'Limita filas y columnas a las principales, porque una matriz enorme no se lee.', en: 'Limit rows and columns to the main ones, because a huge matrix cannot be read.' },
     ] },
-  slope: { family: 'compare', art: 'slope', slots: [S.level, { ...S.measureX, timeMeasures: true }],
+  slope: { family: 'compare', art: 'slope', slots: [S.level, { ...S.measureX, place: 'left', timeMeasures: true }],
     label: { es: 'Pendientes (dos periodos)', en: 'Slope chart (two periods)' },
     desc: { es: 'Compara el valor de cada unidad en dos periodos para ver quién gana y quién pierde posiciones o peso.', en: 'Compares each unit\'s value in two periods to see who gains and who loses position or weight.' },
     tips: [
@@ -139,14 +144,14 @@ export const TYPES = {
     ] },
 
   /* ---------------- distribution ---------------- */
-  histogram: { family: 'distribution', art: 'histogram', slots: [S.level, S.measureX],
+  histogram: { family: 'distribution', art: 'histogram', slots: [ROWS, { ...S.measureX, label: { es: 'Eje X', en: 'X axis' } }],
     label: { es: 'Histograma', en: 'Histogram' },
     desc: { es: 'Cuántas unidades hay en cada tramo de valores, por ejemplo cuántos documentos tienen 0, 1–5, 6–10 citas…', en: 'How many units fall in each range of values, for example how many documents have 0, 1–5, 6–10 citations…' },
     tips: [
       { es: 'Las distribuciones bibliométricas son muy asimétricas y pocos elementos concentran casi todo. La media engaña; usa la mediana.', en: 'Bibliometric distributions are highly skewed and a few items concentrate almost everything. The mean misleads; use the median.' },
       { es: 'Prueba la escala logarítmica para ver la cola larga.', en: 'Try the logarithmic scale to see the long tail.' },
     ] },
-  boxplot: { family: 'distribution', art: 'boxplot', slots: [{ ...S.y, docMeasures: true }, S.group],
+  boxplot: { family: 'distribution', art: 'boxplot', slots: [{ ...S.y, place: 'bottom', label: { es: 'Eje X', en: 'X axis' }, docMeasures: true }, { ...S.group, place: 'left' }],
     label: { es: 'Diagrama de cajas', en: 'Box plot' },
     desc: { es: 'Resume la distribución de los documentos por grupos con la mediana, los cuartiles y los valores extremos. Compara grupos sin dejarse engañar por la media.', en: 'Summarises the distribution of documents by group with the median, quartiles and outliers. Compares groups without being fooled by the mean.' },
     tips: [
@@ -167,21 +172,21 @@ export const TYPES = {
       { es: 'Con recuento completo las partes suman más que el total (un documento cuenta en varias). Usa el recuento fraccionado.', en: 'With full counting the parts add up to more than the whole (a document counts in several). Use fractional counting.' },
       { es: 'Compara bien las partes grandes; las pequeñas apenas se distinguen.', en: 'Large parts compare well; small ones can hardly be told apart.' },
     ] },
-  lorenz: { family: 'distribution', art: 'lorenz', slots: [S.level, S.measure],
+  lorenz: { family: 'distribution', art: 'lorenz', slots: [{ ...S.level, place: 'bottom' }, { ...S.measure, label: { es: 'Eje Y', en: 'Y axis' } }],
     label: { es: 'Curva de concentración', en: 'Concentration curve' },
     desc: { es: 'Cuánto se concentra un indicador en pocas unidades (curva de Lorenz e índice de Gini). ¿El 10 % de los autores firma la mitad de los trabajos?', en: 'How much an indicator concentrates in few units (Lorenz curve and Gini index). Do 10% of authors sign half of the papers?' },
     tips: [
       { es: 'Cuanto más se aleja la curva de la diagonal, mayor es la concentración.', en: 'The further the curve from the diagonal, the higher the concentration.' },
       { es: 'Es la versión visual de las leyes clásicas (Lotka, Bradford).', en: 'It is the visual form of the classic laws (Lotka, Bradford).' },
     ] },
-  barShare: { family: 'distribution', art: 'barShare', slots: [{ ...S.level, label: { es: 'Partes', en: 'Parts' } }, S.group],
+  barShare: { family: 'distribution', art: 'barShare', slots: [{ ...S.level, place: 'legend', label: { es: 'Nivel de análisis (partes)', en: 'Level of analysis (parts)' } }, { ...S.group, place: 'left' }],
     label: { es: 'Composición', en: 'Composition' },
     desc: { es: 'Barras al 100 % que muestran de qué se compone el conjunto (tipos, vías de acceso abierto, idiomas) y cómo varía entre grupos.', en: '100% bars showing what the dataset is made of (types, open access routes, languages) and how it varies across groups.' },
     tips: [
       { es: 'Piensa en qué se compone y entre qué grupos comparas, p. ej. vías de acceso abierto por año o por país.', en: 'Think about what is composed and across which groups, e.g. open access routes by year or country.' },
       { es: 'Los porcentajes sobre grupos pequeños son inestables, así que mira siempre el número de documentos.', en: 'Percentages on small groups are unstable, so always check the number of documents.' },
     ] },
-  pictogram: { family: 'distribution', art: 'pictogram', slots: [{ ...S.level, label: { es: 'Personas', en: 'People' }, hint: { es: '¿A quién representa cada figura?', en: 'Who does each figure stand for?' } }, { ...S.colorDim, required: true, label: { es: 'Color', en: 'Colour' } }],
+  pictogram: { family: 'distribution', art: 'pictogram', slots: [{ ...S.level, label: { es: 'Nivel de análisis (personas)', en: 'Level of analysis (people)' }, hint: { es: '¿A quién representa cada figura?', en: 'Who does each figure stand for?' } }, { ...S.colorDim, required: true, label: { es: 'Color', en: 'Colour' } }],
     label: { es: 'Pictograma de personas', en: 'People pictogram' },
     desc: { es: 'Cien figuras repartidas por categorías, como en las encuestas («de cada 100 autores, tantos son…»). Ideal para la composición por género inferido.', en: 'A hundred figures shared out by category, as in surveys ("out of every 100 authors, so many are…"). Ideal for composition by inferred gender.' },
     tips: [
@@ -268,7 +273,7 @@ export const TYPES = {
     ] },
 
   /* ---------------- table ---------------- */
-  tableRank: { family: 'table', art: 'tableRank', slots: [S.level],
+  tableRank: { family: 'table', art: 'tableRank', slots: [ROWS],
     label: { es: 'Tabla de indicadores', en: 'Indicators table' },
     desc: { es: 'Una fila por unidad y varias columnas de indicadores, con barras y tendencia integradas. Lista para un informe.', en: 'One row per unit and several indicator columns, with built-in bars and trend. Report-ready.' },
     tips: [
@@ -278,6 +283,21 @@ export const TYPES = {
     ] },
 };
 for (const [id, t] of Object.entries(TYPES)) t.id = id;
+/**
+ * What a chart draws on an axis without anyone choosing it: the years of a trend, the count of
+ * a histogram. [{ place, label, value }], for the builder to show beside the zones.
+ */
+export function fixedAxes(view) {
+  const t = TYPES[view.type]; if (!t) return [];
+  const year = { es: 'Año de publicación', en: 'Publication year' }; const X = { es: 'Eje X', en: 'X axis' }; const Y = { es: 'Eje Y', en: 'Y axis' };
+  if (view.type === 'timeBump') return [{ place: 'bottom', label: X, value: { es: 'Periodos', en: 'Periods' } }, { place: 'left', label: Y, value: { es: 'Posición', en: 'Position' } }];
+  if (view.type === 'timeHeat') return [{ place: 'bottom', label: { es: 'Columnas', en: 'Columns' }, value: year }];
+  if (t.family === 'trend') return [{ place: 'bottom', label: X, value: year }];
+  if (view.type === 'slope') return [{ place: 'bottom', label: X, value: { es: 'Dos periodos', en: 'Two periods' } }];
+  if (view.type === 'barShare') return [{ place: 'bottom', label: X, value: { es: 'Porcentaje', en: 'Percentage' } }];
+  if (view.type === 'density') return [{ place: 'left', label: Y, value: { es: 'Densidad', en: 'Density' } }];
+  return [];
+}
 export const typesOf = (family) => Object.values(TYPES).filter((t) => t.family === family);
 
 /* ---------- what the dataset allows ---------- */

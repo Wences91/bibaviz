@@ -83,11 +83,16 @@ Se construyen arrastrando campos a las zonas del gráfico (ejes, tamaño, color,
 propia figura. Una figura nueva nace vacía y dice qué le falta, también las que aconseja el
 análisis guiado, porque lo que importa es decidir qué se mide, a qué nivel y con qué indicador.
 Lo que encaja con los datos se sugiere, pero no se coloca solo. Si la zona ya tiene un campo, el
-que se suelta lo sustituye, y cualquier zona se puede vaciar. Los campos se ordenan como
+que se suelta lo sustituye, y cualquier zona se puede vaciar. Cada zona está donde el gráfico
+dibuja lo que contiene, con el eje Y en vertical a la izquierda, el eje X debajo y el color y el
+tamaño arriba, junto a la leyenda. Los campos se ordenan como
 en la bibliografía del autor, primero la **dimensión** (producción científica, impacto
 científico, colaboración, impacto social, acceso abierto, liderazgo y género inferido), después
-el **nivel de análisis** (documentos, autores, instituciones, países, fuentes…) y por último
-los **indicadores** de esa dimensión. El resto de opciones vive en un panel lateral que puede
+el **nivel de análisis** y por último los **indicadores** de esa dimensión. Los niveles van
+agrupados por lo que responden (quién, dónde se publica, sobre qué, documento a documento) y
+son los mismos, en el mismo orden, en todos los gráficos que comparan unidades. Los indicadores
+de un mismo tipo se reúnen bajo una categoría, como las citas, el impacto normalizado o las
+autocitas. El resto de opciones vive en un panel lateral que puede
 quedarse cerrado. Cada tipo incluye **consejos** de uso y lectura.
 
 | Familia | Tipos |
@@ -95,7 +100,7 @@ quedarse cerrado. Cada tipo incluye **consejos** de uso y lectura.
 | Evolución y tendencias | barras por año, líneas y puntos, áreas apiladas, flujo (streamgraph), ranking en el tiempo, mapa de calor temporal |
 | Comparativas y benchmarking | dispersión, piruleta, barras ordenadas, mancuernas, mapa de calor, pendientes entre dos periodos |
 | Distribuciones | histograma, cajas, densidad, treemap, curva de concentración (Lorenz/Gini), composición, pictograma de personas, solapamiento entre bases de datos |
-| Análisis de redes | colaboración, mapa temático de coocurrencia, citación directa, cocitación, emparejamiento bibliográfico; con cuatro disposiciones, clústeres de Leiden o Louvain, clústeres con nombre editable, que pueden tomarse como unidad (red de clústeres y diagrama de dispersión) y centralidades |
+| Análisis de redes | colaboración, mapa temático de coocurrencia, citación directa, cocitación, emparejamiento bibliográfico; con cuatro disposiciones, clústeres de Leiden o Louvain, clústeres con nombre editable y escrito en su color sobre el mapa, que pueden tomarse como unidad (red de clústeres y diagrama de dispersión), centralidades, nodos que se separan o se dejan solapar y opacidad regulable |
 | Mapa geográfico | coropletas, burbujas, colaboración entre países, instituciones geolocalizadas |
 | Tablas | tabla de indicadores con barras y tendencia |
 
@@ -387,7 +392,7 @@ decisiones son del autor; el código ha sido generado con IA bajo su dirección 
 
 Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.3.0) [Software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.3.1) [Software]. EC3metrics.
 
 Los métodos y recursos de terceros se citan aparte, con las referencias de *Métodos* y de
 *Acerca de*.
@@ -462,4 +467,4 @@ and carry out a bibliometric analysis, listed above under *Trabajos en los que s
 
 To cite it, use the version you worked with.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.3.0) [Computer software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.3.1) [Computer software]. EC3metrics.

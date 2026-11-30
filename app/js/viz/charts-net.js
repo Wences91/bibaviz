@@ -76,10 +76,12 @@ export function network(st, view, ctx) {
   const pts = net.nodes.map((n, i) => ({ n, i, x: px(P[i]), y: py(P[i]), r: rScale(sizeOf(n)), text: agg ? names[net.clusters[n.cluster]?.key] || n.name : n.name, priority: sizeOf(n) / maxOcc + n.occ * 1e-9 }));
   // Nudge overlapping nodes apart while keeping them close to their place in the layout,
   // so dense areas stay readable. Nodes the user has moved by hand are left where they are.
-  const sim = d3.forceSimulation(pts.map((p) => ({ i: p.i, x: p.x, y: p.y, hx: p.x, hy: p.y, r: p.r, fx: saved[p.n.key] ? p.x : null, fy: saved[p.n.key] ? p.y : null })))
+  // With `overlap` nothing is nudged: each node stays where the layout puts it, even over another.
+  const apart = o.overlap !== true;
+  const sim = !apart ? null : d3.forceSimulation(pts.map((p) => ({ i: p.i, x: p.x, y: p.y, hx: p.x, hy: p.y, r: p.r, fx: saved[p.n.key] ? p.x : null, fy: saved[p.n.key] ? p.y : null })))
     .force('x', d3.forceX((d) => d.hx).strength(0.22)).force('y', d3.forceY((d) => d.hy).strength(0.22)).force('collide', d3.forceCollide((d) => d.r + 2.2).iterations(2)).stop();
-  for (let i = 0; i < 90; i++) sim.tick();
-  for (const d of sim.nodes()) { pts[d.i].x = Math.max(plot.x + pts[d.i].r, Math.min(plot.x + plot.w - pts[d.i].r, d.x)); pts[d.i].y = Math.max(plot.y + pts[d.i].r, Math.min(plot.y + plot.h - pts[d.i].r, d.y)); }
+  if (sim) for (let i = 0; i < 90; i++) sim.tick();
+  for (const d of sim ? sim.nodes() : []) { pts[d.i].x = Math.max(plot.x + pts[d.i].r, Math.min(plot.x + plot.w - pts[d.i].r, d.x)); pts[d.i].y = Math.max(plot.y + pts[d.i].r, Math.min(plot.y + plot.h - pts[d.i].r, d.y)); }
 
   // Where the nodes were in the previous drawing of this view. `ax, ay` is where a node is
   // drawn right now, which differs from `x, y` only while it travels.
@@ -127,14 +129,15 @@ export function network(st, view, ctx) {
     (which ? linkSel.filter(which) : linkSel).each(function (l) { l.g = geom(l); }).attr('d', (l) => l.g.d);
     if (headSel) (which ? headSel.filter(which) : headSel).attr('d', (l) => l.g.head);
   };
+  const solid = Math.max(0.15, Math.min(1, o.nodeOpacity ?? 1));           // how see-through the nodes are, set in the options
   const nodeSel = g.append('g').selectAll('circle').data([...pts].sort((a, b) => b.r - a.r)).join('circle').attr('r', (d) => d.r)
-    .attr('fill', (d) => colorOf(d.n)).attr('stroke', SURFACE).attr('stroke-width', 1.4);
+    .attr('fill', (d) => colorOf(d.n)).attr('fill-opacity', solid).attr('stroke', SURFACE).attr('stroke-opacity', Math.min(1, solid + 0.25)).attr('stroke-width', 1.4);
   // Names of the clusters over the map, each at the middle of its nodes. They are placed
   // first, from the largest cluster, moving one up or down when two would run into each other.
-  const dark = d3.hsl(SURFACE).l < 0.5; const tSize = th.mark * 1.32; const titled = [];
+  const dark = d3.hsl(SURFACE).l < 0.5; const tSize = th.mark * 1.55; const titled = [];
   if (!agg && o.clusterLabels) for (const c of net.clusters) {
     const mine = pts.filter((p) => p.n.cluster === c.id); if (mine.length < 2) continue;
-    const text = fitText(cName(c), 200, tSize, 700); const w = textWidth(text, tSize, 700) + 6; const mx = d3.mean(mine, (p) => p.x); const my = d3.mean(mine, (p) => p.y);
+    const text = fitText(cName(c), 240, tSize, 700); const w = textWidth(text, tSize, 700) + 6; const mx = d3.mean(mine, (p) => p.x); const my = d3.mean(mine, (p) => p.y);
     for (const dy of [0, -1, 1, -2, 2, -3, 3]) {
       const box = { x: mx - w / 2, y: my + dy * tSize * 1.15 - tSize * 0.8, w, h: tSize * 1.15 };
       if (titled.some((t) => t.box.x < box.x + box.w && t.box.x + t.box.w > box.x && t.box.y < box.y + box.h && t.box.y + t.box.h > box.y)) continue;
@@ -148,8 +151,9 @@ export function network(st, view, ctx) {
     .attr('x', (d) => d.lx).attr('y', (d) => d.ly).attr('text-anchor', (d) => d.anchor).attr('font-weight', (d) => (sizeOf(d.n) >= maxOcc * 0.35 ? Math.max(540, th.wMark) : th.wMark))
     .attr('stroke', SURFACE).attr('stroke-width', 3).attr('stroke-linejoin', 'round').attr('paint-order', 'stroke').text((d) => d.text);
   const titleSel = g.append('g').attr('font-size', tSize).attr('font-weight', 700).attr('text-anchor', 'middle').style('pointer-events', 'none').selectAll('text').data(titled).join('text')
-    .attr('fill', (d) => { if (overlay) return INK; const c = d3.color(cScale(d.c.id)); return String(dark ? c.brighter(0.7) : c.darker(1.1)); })
-    .attr('stroke', SURFACE).attr('stroke-width', 4).attr('stroke-linejoin', 'round').attr('paint-order', 'stroke').text((d) => d.text);
+    // the colour of the cluster as its nodes wear it, only a touch deeper so that the letters hold against the surface
+    .attr('fill', (d) => { if (overlay) return INK; const c = d3.color(cScale(d.c.id)); return String(dark ? c.brighter(0.25) : c.darker(0.3)); })
+    .attr('stroke', SURFACE).attr('stroke-width', 4.5).attr('stroke-linejoin', 'round').attr('paint-order', 'stroke').text((d) => d.text);
   const drawNodes = () => {
     titleSel.attr('x', (d) => r1(d3.mean(d.pts, (p) => p.ax))).attr('y', (d) => r1(d3.mean(d.pts, (p) => p.ay) + d.dy + tSize * 0.1));
     nodeSel.attr('cx', (d) => r1(d.ax)).attr('cy', (d) => r1(d.ay));
@@ -187,7 +191,7 @@ export function network(st, view, ctx) {
   // neighbours for hover emphasis
   const nb = net.nodes.map(() => new Set()); for (const l of net.links) { nb[l.s].add(l.t); nb[l.t].add(l.s); }
   const emphasise = (i) => {
-    nodeSel.attr('fill-opacity', (d) => (i == null || d.i === i || nb[i].has(d.i) ? 1 : 0.14));
+    nodeSel.attr('fill-opacity', (d) => (i == null ? solid : d.i === i || nb[i].has(d.i) ? Math.max(solid, 0.9) : Math.min(0.14, solid)));
     linkSel.attr('stroke-opacity', (l) => (i == null ? rest : l.s === i || l.t === i ? 0.8 : Math.min(0.04, rest)));
     headSel?.attr('fill-opacity', (l) => (i == null ? 0.8 : l.s === i || l.t === i ? 1 : 0.06));
     labelSel.attr('fill-opacity', (d) => (i == null || d.i === i || nb[i].has(d.i) ? 1 : 0.2));

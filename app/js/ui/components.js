@@ -133,8 +133,8 @@ export function MenuHost() {
   }, [m]);
   if (!m) return null;
   return html`<div class="menu" ref=${ref} style=${`visibility:hidden;left:${m.x}px;top:${m.y}px;${m.width ? `width:${m.width}px` : ''}`}>
-    ${m.items.map((it, i) => (it.sep ? html`<hr key=${i} />` : it.head ? html`<h4 key=${i}>${it.head}</h4>`
-      : html`<button key=${i} type="button" class=${it.on ? 'on' : ''} aria-disabled=${it.off ? 'true' : null} style=${it.off ? 'color:var(--ink-3);cursor:not-allowed' : null}
+    ${m.items.map((it, i) => (it.sep ? html`<hr key=${i} />` : it.head ? html`<h4 key=${i}>${it.head}</h4>` : it.sub ? html`<div class="menu-sub" key=${i}>${it.sub}</div>`
+      : html`<button key=${i} type="button" class=${(it.on ? 'on' : '') + (it.indent ? ' in' : '')} aria-disabled=${it.off ? 'true' : null} style=${it.off ? 'color:var(--ink-3);cursor:not-allowed' : null}
           onClick=${() => { if (it.off) return; if (!it.keep) closeMenu(); it.onClick?.(); }}>
         ${it.icon && html`<${Icon} name=${it.icon} size=${16} />`}${it.swatch && html`<span class="dot" style=${`background:${it.swatch}`}></span>`}
         <span class="grow">${it.label}${it.hint && html`<div class="tiny faint">${it.hint}</div>`}</span>
