@@ -1,3 +1,4 @@
+import { tr } from '../core/ca.js';
 // From a topic told in a sentence or two to a first search strategy, and from what is needed
 // (document type, areas, exhaustiveness) to the sources to start from. Both are starting
 // points to be tested and corrected, never a verdict: they follow the criteria of the author's
@@ -50,9 +51,8 @@ export function searchStrategy(groups) {
 /** A request ready to paste into an AI assistant, to widen each concept with synonyms and translations. */
 export function synonymsPrompt(topic, groups, lang = 'es') {
   const list = (groups || []).map((g, i) => `${i + 1}. ${g.join(', ')}`).join('\n');
-  return lang === 'es'
-    ? `Estoy preparando una búsqueda bibliográfica sobre este tema.\n\n${topic || '(describe aquí el tema)'}\n\nHe identificado estos conceptos.\n${list}\n\nPara cada concepto, propón sinónimos, siglas, variantes ortográficas, singular y plural, y su forma en inglés. Indica cuáles son demasiado genéricos y traerían ruido. Devuelve al final la ecuación de búsqueda para Web of Science (TS=), Scopus (TITLE-ABS-KEY) y OpenAlex, uniendo las alternativas de cada concepto con OR y los conceptos con AND. No inventes términos que no se usen en la literatura.`
-    : `I am preparing a literature search on this topic.\n\n${topic || '(describe the topic here)'}\n\nI have identified these concepts.\n${list}\n\nFor each concept, suggest synonyms, acronyms, spelling variants, singular and plural, and its form in English. Say which ones are too generic and would bring noise. At the end, return the search query for Web of Science (TS=), Scopus (TITLE-ABS-KEY) and OpenAlex, joining the alternatives of each concept with OR and the concepts with AND. Do not make up terms that are not used in the literature.`;
+  return tr(lang, `Estoy preparando una búsqueda bibliográfica sobre este tema.\n\n${topic || '(describe aquí el tema)'}\n\nHe identificado estos conceptos.\n${list}\n\nPara cada concepto, propón sinónimos, siglas, variantes ortográficas, singular y plural, y su forma en inglés. Indica cuáles son demasiado genéricos y traerían ruido. Devuelve al final la ecuación de búsqueda para Web of Science (TS=), Scopus (TITLE-ABS-KEY) y OpenAlex, uniendo las alternativas de cada concepto con OR y los conceptos con AND. No inventes términos que no se usen en la literatura.`,
+    `I am preparing a literature search on this topic.\n\n${topic || '(describe the topic here)'}\n\nI have identified these concepts.\n${list}\n\nFor each concept, suggest synonyms, acronyms, spelling variants, singular and plural, and its form in English. Say which ones are too generic and would bring noise. At the end, return the search query for Web of Science (TS=), Scopus (TITLE-ABS-KEY) and OpenAlex, joining the alternatives of each concept with OR and the concepts with AND. Do not make up terms that are not used in the literature.`);
 }
 
 /* ---------- which sources to start from ---------- */

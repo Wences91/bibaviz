@@ -22,6 +22,7 @@ import { DEFAULT_COLUMNS, FIELDS } from '../data/schema.js';
 import { touchMeta } from '../data/workspace.js';
 import { annotateSelfCitations, clearSelfCitations, SELF_BY } from '../data/selfcite.js';
 import { setState } from '../core/store.js';
+import { inLang } from '../core/ca.js';
 
 function Progress({ busy, onStop, label }) {
   return html`<div style="margin-top:12px"><div class="row small muted" style="margin-bottom:6px"><div class="spinner"></div>${label} ${fmt(busy.done)} / ${fmt(busy.total)}<div class="grow"></div>${onStop && html`<a onClick=${onStop}>${L('Detener', 'Stop')}</a>`}</div>
@@ -110,7 +111,7 @@ function SelfCiteCard({ ws }) {
     <div class="row"><${Icon} name="quote" size=${20} style="color:var(--ink-3)" /><h3 class="grow">${L('Autocitas', 'Self-citations')}</h3>${info && info.total > 0 && html`<span class="badge">${pcTxt(info.self, info.total)}</span>`}</div>
     <p class="small muted" style="margin:6px 0 14px">${L('Estima qué parte de las citas de cada documento son autocitas. Del total que da la base de datos, mira cuáles llegan desde otros documentos de este mismo conjunto, que son las que se pueden ver, y cuenta como autocita las que cumplen la condición que elijas. No se conecta a internet.', 'Estimates what part of the citations of each document are self-citations. Out of the total the database gives, it looks at which ones come from other documents of this same dataset, the ones that can be seen, and counts as self-citations those that meet the condition you choose. It does not go online.')}</p>
     <div class="field" style="margin-bottom:14px"><span>${L('Es autocita la cita que…', 'A citation is a self-citation when it…')}</span>
-      <select class="select" value=${by} onChange=${(e) => change(e.target.value)}>${Object.entries(SELF_BY).map(([id, c]) => html`<option key=${id} value=${id}>${c.label[lang]}</option>`)}</select>
+      <select class="select" value=${by} onChange=${(e) => change(e.target.value)}>${Object.entries(SELF_BY).map(([id, c]) => html`<option key=${id} value=${id}>${inLang(c.label, lang)}</option>`)}</select>
       <span class="tiny faint">${by === 'set' ? L('Para cuando el conjunto es la producción de una persona, un grupo, una institución o una revista, y toda cita que llega desde él es propia.', 'For when the dataset is the output of one person, one group, one institution or one journal, and every citation coming from it is its own.')
         : by === 'authors' ? L('La autocita de autor, la más habitual. Sirve para cualquier conjunto.', 'Author self-citation, the most usual one. It works for any dataset.')
           : by === 'source' ? L('La autocita de revista, es decir, cuánto se cita cada fuente a sí misma.', 'Journal self-citation, that is, how much each source cites itself.')
@@ -139,8 +140,8 @@ function ShareBar({ title, c }) {
   const total = c.F + c.M + c.U || 1; const known = c.F + c.M; const pc = (n, t = total) => (t ? Math.round((n / t) * 100) : 0);
   return html`<div style="margin-top:12px">
     <div class="row small" style="margin-bottom:5px"><b>${title}</b><span class="grow"></span><span class="muted num">${fmt(total)}</span></div>
-    <div style="display:flex;height:12px;gap:2px">${['F', 'M', 'U'].map((k) => c[k] > 0 && html`<i key=${k} title=${GENDER[k][state.lang]} style=${`flex:${c[k]} 0 0;min-width:2px;background:${genderColor(k)}`}></i>`)}</div>
-    <div class="row wrap small" style="gap:4px 16px;margin-top:6px">${['F', 'M', 'U'].map((k) => html`<span key=${k} class="row" style="gap:6px"><i style=${`width:9px;height:9px;background:${genderColor(k)}`}></i>${GENDER[k][state.lang]} <b class="num">${pc(c[k])} %</b> <span class="muted num">${fmt(c[k])}</span></span>`)}</div>
+    <div style="display:flex;height:12px;gap:2px">${['F', 'M', 'U'].map((k) => c[k] > 0 && html`<i key=${k} title=${inLang(GENDER[k], state.lang)} style=${`flex:${c[k]} 0 0;min-width:2px;background:${genderColor(k)}`}></i>`)}</div>
+    <div class="row wrap small" style="gap:4px 16px;margin-top:6px">${['F', 'M', 'U'].map((k) => html`<span key=${k} class="row" style="gap:6px"><i style=${`width:9px;height:9px;background:${genderColor(k)}`}></i>${inLang(GENDER[k], state.lang)} <b class="num">${pc(c[k])} %</b> <span class="muted num">${fmt(c[k])}</span></span>`)}</div>
     ${known > 0 && html`<div class="tiny faint" style="margin-top:4px">${L('Entre los determinados,', 'Among the determined,')} ${pc(c.F, known)} % ${L('mujeres', 'women')} | ${pc(c.M, known)} % ${L('hombres', 'men')}</div>`}
   </div>`;
 }
@@ -150,15 +151,15 @@ function GenderReview({ ws, list }) {
   const rows = list.filter(([a]) => (show === 'all' || (ws.gender[a]?.g || 'U') === show) && (!needle || a.toLowerCase().includes(needle)));
   const pick = (a, g) => { setAuthorGender(ws, a, g); afterDataChange(ws); };
   return html`<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
-    <div class="row wrap" style="gap:8px"><${Seg} value=${show} onChange=${setShow} options=${[['U', GENDER.U[lang]], ['F', GENDER.F[lang]], ['M', GENDER.M[lang]], ['all', L('Todos', 'All')]]} />
+    <div class="row wrap" style="gap:8px"><${Seg} value=${show} onChange=${setShow} options=${[['U', inLang(GENDER.U, lang)], ['F', inLang(GENDER.F, lang)], ['M', inLang(GENDER.M, lang)], ['all', L('Todos', 'All')]]} />
       <input class="input sm grow" style="min-width:160px" value=${q} placeholder=${L('Buscar un autor…', 'Search an author…')} onInput=${(e) => setQ(e.target.value)} /></div>
     <div class="tiny faint" style="margin:8px 0">${L('Corrige solo lo que sepas con certeza (por ejemplo, por la web institucional de la persona). Lo asignado a mano se conserva al volver a inferir.', 'Correct only what you know for certain (for instance, from the person\'s institutional page). Values set by hand are kept when inferring again.')}</div>
     <div style="max-height:340px;overflow:auto;border:1px solid var(--line)"><table class="tbl" style="width:100%"><tbody>
       ${rows.slice(0, 150).map(([a, n]) => { const v = ws.gender[a]; const g = v?.g || 'U'; return html`<tr key=${a}>
         <td><span class="row" style="gap:8px"><i style=${`width:9px;height:9px;flex:none;background:${genderColor(g)}`}></i><span class="ellipsis">${a}</span></span></td>
         <td class="num muted" style="width:54px;text-align:right" title=${L('Documentos', 'Documents')}>${fmt(n)}</td>
-        <td class="small muted" style="width:190px">${v ? SOURCES[v.s]?.[lang] : L('Sin inferir todavía', 'Not inferred yet')}${v && v.g !== 'U' && v.s !== 'm' ? ` | ${Math.round(v.p * 100)} %` : ''}</td>
-        <td style="width:210px;text-align:right"><${Seg} value=${g} onChange=${(x) => pick(a, x)} options=${[['F', GENDER.F.one[lang]], ['M', GENDER.M.one[lang]], ['U', '?']]} /></td></tr>`; })}
+        <td class="small muted" style="width:190px">${v ? inLang(SOURCES[v.s], lang) : L('Sin inferir todavía', 'Not inferred yet')}${v && v.g !== 'U' && v.s !== 'm' ? ` | ${Math.round(v.p * 100)} %` : ''}</td>
+        <td style="width:210px;text-align:right"><${Seg} value=${g} onChange=${(x) => pick(a, x)} options=${[['F', inLang(GENDER.F.one, lang)], ['M', inLang(GENDER.M.one, lang)], ['U', '?']]} /></td></tr>`; })}
       ${!rows.length && html`<tr><td class="muted small" style="padding:14px">${L('Ningún autor en este grupo.', 'No authors in this group.')}</td></tr>`}
     </tbody></table></div>
     ${rows.length > 150 && html`<div class="tiny faint" style="margin-top:6px">${L(`Se muestran 150 de ${fmt(rows.length)}, ordenados por documentos. Usa el buscador para llegar al resto.`, `Showing 150 of ${fmt(rows.length)}, sorted by documents. Use the search box to reach the rest.`)}</div>`}
@@ -189,7 +190,7 @@ function GenderCard({ ws }) {
     setBusy(null);
   };
   const clear = () => { clearGender(ws); afterDataChange(ws); setReview(false); };
-  const srcLine = Object.entries(SOURCES).filter(([k]) => st.by[k]).map(([k, l]) => `${l[lang]} ${fmt(st.by[k])}`).join(' | ');
+  const srcLine = Object.entries(SOURCES).filter(([k]) => st.by[k]).map(([k, l]) => `${inLang(l, lang)} ${fmt(st.by[k])}`).join(' | ');
   return html`<div class="card pad" style="grid-column:1 / -1">
     <div class="row"><${Icon} name="user" size=${20} /><h3 class="grow">${L('Inferir el género de los autores', 'Infer the gender of authors')}</h3>
       <span class="badge">${has ? `${fmt(st.authors.F + st.authors.M)} / ${fmt(list.length)}` : `${fmt(list.length)} ${L('autores', 'authors')}`}</span></div>
@@ -198,7 +199,7 @@ function GenderCard({ ws }) {
         <p class="small muted" style="margin:0 0 12px">${L('Estima, a partir del nombre de pila, si cada firma corresponde con mayor probabilidad a una mujer o a un hombre, para poder analizar el conjunto con perspectiva de género (porcentaje de autorías de mujeres, primera y última firma, composición de los equipos). Usa el World Gender-Name Dictionary 2.0 de la OMPI (4,1 millones de nombres de 195 países y territorios), que va incluido en Bib-a-Viz, así que no se envía nada a internet.', 'Estimates, from the given name, whether each signature more likely belongs to a woman or a man, so the dataset can be analysed with a gender perspective (share of authorships by women, first and last author, team composition). It uses WIPO\'s World Gender-Name Dictionary 2.0 (4.1 million names from 195 countries and territories), which ships with Bib-a-Viz, so nothing is sent online.')}</p>
         <${Note} kind="warn"><b>${L('Qué es y qué no es.', 'What it is and what it is not.')}</b> ${L('Es una estimación estadística y binaria, no la identidad de género de nadie. No reconoce a las personas no binarias, acierta menos con los nombres de algunos orígenes y no puede decir nada de quien firma solo con iniciales. Úsala para describir conjuntos, nunca para etiquetar a personas concretas, e informa siempre de la parte que queda sin determinar.', 'It is a statistical, binary estimate, not anyone\'s gender identity. It does not recognise non-binary people, it is less accurate for names of some origins, and it cannot say anything about authors who sign with initials only. Use it to describe sets, never to label individuals, and always report the share left undetermined.')}<//>
         <div class="col" style="gap:10px;margin-top:14px">
-          <${Opt} label=${L('Confianza mínima', 'Minimum confidence')} tip=${L('Solo se asigna un género cuando el diccionario lo respalda con al menos este peso; por debajo, el autor queda «sin determinar». 0,90 es el umbral que emplea el Leiden Ranking.', 'A gender is only assigned when the dictionary supports it with at least this weight; below it, the author stays "undetermined". 0.90 is the threshold used by the Leiden Ranking.')}><${Seg} value=${tau} onChange=${setTau} options=${[[0.8, '0,80'], [0.9, '0,90'], [0.95, '0,95']].map(([v, l]) => [v, lang === 'es' ? l : l.replace(',', '.')])} /><//>
+          <${Opt} label=${L('Confianza mínima', 'Minimum confidence')} tip=${L('Solo se asigna un género cuando el diccionario lo respalda con al menos este peso; por debajo, el autor queda «sin determinar». 0,90 es el umbral que emplea el Leiden Ranking.', 'A gender is only assigned when the dictionary supports it with at least this weight; below it, the author stays "undetermined". 0.90 is the threshold used by the Leiden Ranking.')}><${Seg} value=${tau} onChange=${setTau} options=${[[0.8, '0,80'], [0.9, '0,90'], [0.95, '0,95']].map(([v, l]) => [v, lang === 'en' ? l.replace(',', '.') : l])} /><//>
           <${Opt} label=${L('Tener en cuenta el país del autor', 'Take the author\'s country into account')} tip=${L('El mismo nombre puede ser de mujer en un país y de hombre en otro (Andrea, en España y en Italia). Se usa el país más frecuente en las afiliaciones de cada autor.', 'The same name can be a woman\'s in one country and a man\'s in another (Andrea, in Spain and in Italy). The most frequent country in each author\'s affiliations is used.')}><${Switch} on=${useCountry} onChange=${setUseCountry} /><//>
           <${Opt} label=${L('Consultar en genderize.io los nombres no resueltos', 'Ask genderize.io about unresolved names')} tip=${L('Servicio externo de Demografix. Opcional.', 'External service by Demografix. Optional.')}><${Switch} on=${fb} onChange=${setFb} /><//>
         </div>

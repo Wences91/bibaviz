@@ -4,6 +4,7 @@ import { fold, uniq } from '../core/util.js';
 import { prefCites, DOC_TYPES, OA, DBS, SOURCE_TYPES } from './schema.js';
 import { countryName, countryInfo } from './countries.js';
 import { GENDER, TEAM, GENDER_ORDER, teamOf } from './gender.js';
+import { inLang, tr } from '../core/ca.js';
 
 export const LEVELS = {
   documents: { icon: 'book', desc: { es: 'Cada publicación es una unidad, con un punto o una fila por documento.', en: 'Each publication is a unit, with one point or row per document.' }, label: { es: 'Documentos', en: 'Documents' }, one: { es: 'documento', en: 'document' } },
@@ -38,14 +39,18 @@ export const LEVELS = {
 /**
  * The levels by what they answer. Every list of levels the application offers is cut out of
  * these groups and keeps their order, so that a level sits in the same place in every chart.
+ * Where a group is `graded` its levels go from the one that gathers most (a country, a field)
+ * to the finest (an author, a keyword), which is how the builder stacks them: the largest
+ * layer on top and, under them all, each document on its own. Each group has an icon and a
+ * line that says what it answers, for its tab.
  */
 export const LEVEL_GROUPS = {
-  who: { label: { es: 'Quién', en: 'Who' }, levels: ['authors', 'institutions', 'countries', 'funders'] },
-  where: { label: { es: 'Dónde se publica', en: 'Where it is published' }, levels: ['sources', 'sourceTypes'] },
-  what: { label: { es: 'Sobre qué', en: 'About what' }, levels: ['kwAuthor', 'kwIndex', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields'] },
-  docs: { label: { es: 'Documento a documento', en: 'Document by document' }, levels: ['documents'] },
-  how: { label: { es: 'Cómo son los documentos', en: 'What the documents are like' }, levels: ['types', 'oa', 'langs', 'dbs', 'years'] },
-  gender: { label: { es: 'Género inferido', en: 'Inferred gender' }, levels: ['gender', 'firstGender', 'lastGender', 'teamGender'] },
+  who: { icon: 'user', graded: true, label: { es: 'Quién', en: 'Who' }, desc: { es: 'Quién firma o financia los documentos.', en: 'Who signs or funds the documents.' }, levels: ['countries', 'funders', 'institutions', 'authors'] },
+  where: { icon: 'book', graded: true, label: { es: 'Dónde se publica', en: 'Where it is published' }, desc: { es: 'La revista, el congreso, el libro o el repositorio donde salen los documentos.', en: 'The journal, conference, book or repository the documents come out in.' }, levels: ['sourceTypes', 'sources'] },
+  what: { icon: 'tag', graded: true, label: { es: 'Sobre qué', en: 'About what' }, desc: { es: 'De qué tratan los documentos, del campo más amplio a la palabra clave.', en: 'What the documents are about, from the broadest field to the keyword.' }, levels: ['fields', 'areas', 'subfields', 'categories', 'topics', 'keywords', 'kwIndex', 'kwAuthor'] },
+  docs: { icon: 'copy', label: { es: 'Documento a documento', en: 'Document by document' }, levels: ['documents'] },
+  how: { icon: 'list', label: { es: 'Características del documento', en: 'Document characteristics' }, desc: { es: 'Un rasgo de cada documento, como su tipo, su vía de acceso abierto o su idioma. La figura se divide en esos grupos.', en: 'A trait of each document, such as its type, its open access route or its language. The figure is divided into those groups.' }, levels: ['types', 'oa', 'langs', 'dbs', 'years'] },
+  gender: { icon: 'scale', label: { es: 'Género inferido', en: 'Inferred gender' }, desc: { es: 'El género inferido de quienes firman, estimado a partir del nombre.', en: 'The inferred gender of those who sign, estimated from the name.' }, levels: ['gender', 'firstGender', 'lastGender', 'teamGender'] },
 };
 const GROUP_OF = Object.fromEntries(Object.entries(LEVEL_GROUPS).flatMap(([g, G]) => G.levels.map((l) => [l, g])));
 const LEVEL_ORDER = Object.values(LEVEL_GROUPS).flatMap((G) => G.levels);
@@ -54,7 +59,7 @@ export const levelGroup = (id) => GROUP_OF[id] || '';
 /** A list of levels in the order of the groups. */
 export const inGroupOrder = (ids) => [...ids].sort((p, q) => LEVEL_ORDER.indexOf(p) - LEVEL_ORDER.indexOf(q));
 /** Units that can be compared with each other: who signs, where it is published and what it is about. */
-export const UNIT_LEVELS = ['authors', 'institutions', 'countries', 'funders', 'sources', 'kwAuthor', 'kwIndex', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields'];
+export const UNIT_LEVELS = inGroupOrder(['authors', 'institutions', 'countries', 'funders', 'sources', 'kwAuthor', 'kwIndex', 'keywords', 'categories', 'areas', 'topics', 'subfields', 'fields']);
 /** Traits of a document that take a few values, into which a set can be divided. */
 export const PART_LEVELS = ['sourceTypes', 'types', 'oa', 'langs', 'dbs'];
 export const GENDER_LEVELS = ['gender', 'firstGender', 'lastGender', 'teamGender'];
@@ -74,12 +79,12 @@ export function recordValues(r, level) {
 export function displayName(level, k, lang = 'es') {
   if (k == null || k === '') return '';
   if (level === 'countries') return countryName(k, lang);
-  if (level === 'types') return DOC_TYPES[k]?.[lang] || k;
-  if (level === 'sourceTypes') return SOURCE_TYPES[k]?.[lang] || k;
-  if (level === 'oa') return OA[k]?.[lang] || k;
+  if (level === 'types') return inLang(DOC_TYPES[k], lang) || k;
+  if (level === 'sourceTypes') return inLang(SOURCE_TYPES[k], lang) || k;
+  if (level === 'oa') return inLang(OA[k], lang) || k;
   if (level === 'dbs') return DBS[k]?.short || k;
-  if (level === 'teamGender') return TEAM[k]?.[lang] || k;
-  if (LEVELS[level]?.gender) return GENDER[k]?.[lang] || k;
+  if (level === 'teamGender') return inLang(TEAM[k], lang) || k;
+  if (LEVELS[level]?.gender) return inLang(GENDER[k], lang) || k;
   return String(k);
 }
 /** Does the dataset have data for this level? Returns the share of records covered. */
@@ -316,7 +321,7 @@ export function timeSeries(records, { measure = 'docs', split = null, topN = 6, 
   if (split && series.length > topN) {
     const rest = series.slice(topN); series = series.slice(0, topN);
     if (other && !ratio) {
-      series.push({ key: '__other', name: lang === 'es' ? 'Otros' : 'Other', n: rest.reduce((s, x) => s + x.n, 0), isOther: true,
+      series.push({ key: '__other', name: tr(lang, 'Otros', 'Other'), n: rest.reduce((s, x) => s + x.n, 0), isOther: true,
         values: years.map((_, i) => rest.reduce((s, x) => s + (x.values[i] || 0), 0)) });
     }
   }

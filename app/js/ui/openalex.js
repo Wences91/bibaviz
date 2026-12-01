@@ -9,11 +9,12 @@ import { fmt } from '../core/util.js';
 import { countWorks, fetchWorks, findAuthors, findTopics, hasQuery, describeQuery, OA_TYPES, OA_SOURCE_TYPES, getApiKey, setApiKey } from '../data/openalex-api.js';
 import { DOC_TYPES, SOURCE_TYPES, normType, normSourceType } from '../data/schema.js';
 import { Note, Seg, Switch } from './components.js';
+import { inLang } from '../core/ca.js';
 
 const LANGS = [['', { es: 'Cualquiera', en: 'Any' }], ['en', { es: 'Inglés', en: 'English' }], ['es', { es: 'Español', en: 'Spanish' }], ['pt', { es: 'Portugués', en: 'Portuguese' }], ['fr', { es: 'Francés', en: 'French' }], ['de', { es: 'Alemán', en: 'German' }], ['it', { es: 'Italiano', en: 'Italian' }], ['zh', { es: 'Chino', en: 'Chinese' }], ['ja', { es: 'Japonés', en: 'Japanese' }], ['ru', { es: 'Ruso', en: 'Russian' }]];
 // the names the application already uses for each type; what it does not name keeps the name of OpenAlex
-const typeName = (t, lang) => { const k = normType(t); return k && k !== 'other' && DOC_TYPES[k] ? DOC_TYPES[k][lang] : t; };
-const sourceTypeName = (t, lang) => SOURCE_TYPES[normSourceType(t)]?.[lang] || t;
+const typeName = (t, lang) => { const k = normType(t); return k && k !== 'other' && DOC_TYPES[k] ? inLang(DOC_TYPES[k], lang) : t; };
+const sourceTypeName = (t, lang) => inLang(SOURCE_TYPES[normSourceType(t)], lang) || t;
 
 /**
  * A field that looks a name up in OpenAlex and lets the right entries be ticked: a person or a
@@ -98,7 +99,7 @@ export function OpenAlexSearch({ onResult, onCancel, initial = '' }) {
     <div class="row wrap" style="gap:16px;align-items:flex-end">
       <label class="field"><span>${L('Desde', 'From')}</span><input class="input" type="number" style="width:92px" value=${q.yearFrom} placeholder="2015" onInput=${(e) => set({ yearFrom: e.target.value })} /></label>
       <label class="field"><span>${L('Hasta', 'To')}</span><input class="input" type="number" style="width:92px" value=${q.yearTo} placeholder=${String(curYear - 1)} onInput=${(e) => set({ yearTo: e.target.value })} /></label>
-      <label class="field"><span>${L('Idioma', 'Language')}</span><select class="select" value=${q.lang} onChange=${(e) => set({ lang: e.target.value })}>${LANGS.map(([id, l]) => html`<option value=${id}>${l[lang]}</option>`)}</select></label>
+      <label class="field"><span>${L('Idioma', 'Language')}</span><select class="select" value=${q.lang} onChange=${(e) => set({ lang: e.target.value })}>${LANGS.map(([id, l]) => html`<option value=${id}>${inLang(l, lang)}</option>`)}</select></label>
       <label class="field"><span>${L('Máximo de registros', 'Maximum records')}</span><select class="select" value=${max} onChange=${(e) => setMax(+e.target.value)}>
         ${[500, 1000, 2000, 5000, 10000].map((n) => html`<option value=${n}>${fmt(n)}</option>`)}</select></label>
     </div>

@@ -162,12 +162,15 @@ async function main() {
   await run(`addView('mapFlows', (v) => { v.name = 'Collaboration'; }); await S.pause(3000);`);
   await still('map');
 
-  // 5. building a figure: it starts empty, and each field is dragged to its zone
+  // 5. building a figure: it starts empty, its level is chosen on the stack of layers and an indicator is dragged to its space
   await run(`addView('timeBars', (v) => { v.name = 'Output by type'; }, true); await S.pause(900); S.pointer(); await S.pause(200);`);
   await record('builder', () => run(`
     await S.pause(800);
-    await S.drag(S.one('.b-fields .chip', /^#?\\s*Documents$/), S.shelf(/Indicator/)); await S.pause(1200);
-    await S.drag(S.one('.b-fields .chip', /Document types/), S.shelf(/Break down/)); await S.pause(1400);
+    await S.click(S.one('.ptab', /Document characteristics/), 1000);
+    const layer = S.all('.lv').find((g) => /^Document types/.test(g.querySelector('.lv-name').textContent)); await S.moveTo(layer.querySelector('.lv-name'), 700);
+    layer.dispatchEvent(new MouseEvent('click', { bubbles: true })); await S.pause(1100);
+    await S.click(S.one('.b-fields .dimrow', /Scientific output/), 800);
+    await S.drag(S.one('.b-fields .chip', /^#?\\s*Documents/), S.one('.shelf.space.need')); await S.pause(1400);
     await S.click(S.one('.b-bar button', /^Export$/), 400); await S.pause(400);`), { tail: 200 });
 
   server.close();

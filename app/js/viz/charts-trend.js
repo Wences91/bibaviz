@@ -3,10 +3,10 @@ import { timeSeries } from '../data/entities.js';
 import { colorScale, ramp, textOn, OTHER, INK, INK2, INK3, SURFACE, EMPTY } from './theme.js';
 import { legendRow, axisX, axisY, numScale, hover, showTip, hideTip, measureFormat, measureLabel, textWidth, fitText, emptyMessage, refValue, yLabelWidth } from './frame.js';
 import { fmt } from '../core/util.js';
+import { tr } from '../core/ca.js';
 
 const d3 = window.d3;
 export const TIME_MEASURES = ['docs', 'cites', 'cpd', 'oaShare', 'intl', 'fwci', 'avgAuthors', 'wShare'];
-const tr = (lang, es, en) => (lang === 'es' ? es : en);
 
 function series(view, ctx, extra = {}) {
   const measure = extra.measure || view.enc.y || 'docs';

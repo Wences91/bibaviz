@@ -8,7 +8,8 @@ const { detectCommunities, modularity } = await import('../app/js/net/cluster.js
 const { runLayout, LAYOUTS } = await import('../app/js/net/layout.js');
 const { centralities, aggregateClusters } = await import('../app/js/net/metrics.js');
 const { similarities, components, undirected } = await import('../app/js/net/engine.js');
-const { computeNetwork, refOverlap, refChoice, refDbsFor } = await import('../app/js/net/build.js');
+const { computeNetwork, refOverlap, refChoice, refDbsFor, linkEvidence } = await import('../app/js/net/build.js');
+const { pathfinder } = await import('../app/js/net/prune.js');
 const { emptyRecord } = await import('../app/js/data/schema.js');
 const { parseDelimited } = await import('../app/js/data/parsers.js');
 const { toYear } = await import('../app/js/core/util.js');
@@ -199,4 +200,73 @@ test('clusters as the unit carry their centrality and density', () => {
   const units = netOf(records, 'netCooc', 'kwAuthor', { normalize: 'none', minOcc: 1, minCluster: 1, unit: 'clusters' });
   assert.equal(units.aggregated, true); assert.deepEqual(units.nodes.map((n) => [n.members, n.ext, n.dens]), [[3, 1, 1], [3, 1, 1]]); assert.equal(units.links.length, 1);
   assert.equal(netOf(records, 'netCooc', 'kwAuthor', { minOcc: 1, aggregate: true }).aggregated, true); // views saved before the unit existed
+});
+
+/* ---------- pruning and what is behind a link ---------- */
+test('Pathfinder keeps a link only when no other path between its ends is stronger', () => {
+  // a triangle: the weakest side has a stronger way round and goes
+  assert.deepEqual([...pathfinder(3, Int32Array.of(0, 1, 0), Int32Array.of(1, 2, 2), Float64Array.of(3, 2, 1))], [1, 1, 0]);
+  // links that weigh the same are all kept, as each of them is in some maximum spanning tree
+  assert.deepEqual([...pathfinder(3, Int32Array.of(0, 1, 0), Int32Array.of(1, 2, 2), Float64Array.of(1, 1, 1))], [1, 1, 1]);
+  assert.deepEqual([...pathfinder(4, Int32Array.of(0, 1, 2, 3, 0), Int32Array.of(1, 2, 3, 0, 2), Float64Array.of(2, 2, 2, 2, 1))], [1, 1, 1, 1, 0]);
+  assert.equal(pathfinder(0, new Int32Array(0), new Int32Array(0), new Float64Array(0)).length, 0);
+  // against the definition, on the karate club with weights that repeat: the strength of the
+  // best path between two nodes is the largest, over all paths, of the weakest link of the path
+  const ws = Float64Array.from(KARATE, (_, i) => 1 + ((i * 7) % 5)); const keep = pathfinder(n, src, dst, ws);
+  const best = Array.from({ length: n }, () => new Float64Array(n));
+  KARATE.forEach(([a, b], i) => { best[a][b] = best[b][a] = ws[i]; });
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const via = Math.min(best[i][k], best[k][j]); if (via > best[i][j]) best[i][j] = via; }
+  KARATE.forEach(([a, b], i) => assert.equal(keep[i], ws[i] >= best[a][b] ? 1 : 0, `link ${a}-${b}`));
+  const kept = [...keep.keys()].filter((i) => keep[i]);
+  assert.ok(kept.length < KARATE.length && kept.length >= n - 1);
+  assert.equal(components(n, Int32Array.from(kept, (i) => src[i]), Int32Array.from(kept, (i) => dst[i])).count, 1);   // nothing is cut off
+});
+
+test('the pruned links of a network come from the strengths it works with', () => {
+  // a triangle of keywords seen 3, 2 and 1 times together, and a pair apart
+  const kw = [['a', 'b'], ['a', 'b'], ['a', 'b'], ['b', 'c'], ['b', 'c'], ['a', 'c'], ['x', 'y']];
+  const records = kw.map((k, i) => doc('K' + i, { kwAuthor: k }));
+  const net = netOf(records, 'netCooc', 'kwAuthor', { normalize: 'none', minOcc: 1, minCluster: 1 });
+  const pair = (l) => [net.nodes[l.s].key, net.nodes[l.t].key].sort().join('');
+  assert.deepEqual(net.links.map(pair).sort(), ['ab', 'ac', 'bc', 'xy']);
+  assert.deepEqual(net.pathfinder().map(pair).sort(), ['ab', 'bc', 'xy']);
+  assert.equal(net.pathfinder(), net.pathfinder());                 // worked out once
+  assert.equal(net.links.length, 4);                                // the network itself keeps every link
+});
+
+test('what is behind a link is read again from the records', () => {
+  const ctxOf = (records) => ({ ws: { dataVersion: Math.random() }, records, lang: 'en', citeOrder: ['wos', 'scopus', 'openalex'] });
+  const build = (records, type, level, opts = {}) => { const view = { id: 'v' + Math.random(), type, level, filters: {}, opts: { maxNodes: 150, starts: 3, ...opts } }; const ctx = ctxOf(records); const net = computeNetwork(view, ctx);
+    return { net, ev: (a, b) => { const l = net.links.find((x) => [net.nodes[x.s].key, net.nodes[x.t].key].sort().join('|') === [a, b].sort().join('|')); return l ? linkEvidence(view, ctx, net, l) : null; } }; };
+  // co-authorship: the documents the two sign together, newest first
+  const papers = [doc('P1', { year: 2019, authors: ['Ana, A.', 'Blas, B.'] }), doc('P2', { year: 2021, authors: ['Ana, A.', 'Blas, B.', 'Carla, C.'] }), doc('P3', { authors: ['Carla, C.'] })];
+  const co = build(papers, 'netCollab', 'authors', { minOcc: 1 }).ev('Ana, A.', 'Blas, B.');
+  assert.equal(co.kind, 'docs'); assert.deepEqual(co.rows.map((r) => r.id), ['P2', 'P1']); assert.equal(co.weight, 2); assert.equal(co.rows[0].by, 'Ana et al.');
+  // keywords: folded forms meet, excluded terms do not count
+  const words = [doc('W1', { kwAuthor: ['Open Access', 'Altmetrics'] }), doc('W2', { kwAuthor: ['open access', 'altmetrics', 'twitter'] }), doc('W3', { kwAuthor: ['twitter'] })];
+  assert.deepEqual(build(words, 'netCooc', 'kwAuthor', { minOcc: 1 }).ev('open access', 'altmetrics').rows.map((r) => r.id).sort(), ['W1', 'W2']);
+  // direct citation: the document that cites, then the one cited
+  const cites = [doc('A', { doi: '10.1/a', idOpenalex: 'W1', year: 2018 }), doc('B', { year: 2020, refs: { openalex: ['W1'] } })];
+  const dc = build(cites, 'netCitation', null).ev('A', 'B');
+  assert.equal(dc.kind, 'citation'); assert.deepEqual(dc.rows.map((r) => r.id), ['B', 'A']); assert.equal(dc.directed, true);
+  // co-citation: the documents that cite the two references
+  const refs = (...ids) => ({ openalex: ids.map((i) => 'W' + i) });
+  const citing = [doc('C1', { refs: refs(10, 11) }), doc('C2', { refs: refs(10, 11, 12) }), doc('C3', { refs: refs(11, 12) })];
+  const cc = build(citing, 'netCocit', 'refs', { minOcc: 1 }).ev('W10', 'W11');
+  assert.equal(cc.kind, 'docs'); assert.deepEqual(cc.rows.map((r) => r.id).sort(), ['C1', 'C2']);
+  // coupling: the references in common, and for units the pairs of documents that share each one
+  const coupled = [doc('P', { authors: ['Ana, A.', 'Blas, B.'], refs: refs(1, 2, 3, 4) }), doc('Q', { authors: ['Ana, A.'], refs: refs(1, 2, 9) }), doc('R', { authors: ['Carla, C.'], refs: refs(2, 3, 4, 8) })];
+  const bd = build(coupled, 'netCoupling', 'documents', { normalize: 'none' });
+  assert.deepEqual(bd.ev('P', 'R').rows, [{ label: 'W2', n: 1 }, { label: 'W3', n: 1 }, { label: 'W4', n: 1 }]);
+  const ba = build(coupled, 'netCoupling', 'authors', { normalize: 'none', minOcc: 1 });
+  const ac = ba.ev('ana, a.', 'carla, c.') || ba.ev('Ana, A.', 'Carla, C.');
+  assert.equal(ac.kind, 'refs'); assert.equal(ac.rows.reduce((t, r) => t + r.n, 0), ac.weight);         // the pairs add up to the weight of the link
+  assert.deepEqual(ac.rows[0], { label: 'W2', n: 2 });
+  const ab = ba.ev('ana, a.', 'blas, b.') || ba.ev('Ana, A.', 'Blas, B.');
+  assert.equal(ab.rows.reduce((t, r) => t + r.n, 0), 2);            // the paper they share is not coupled with itself
+  // between two clusters: the links of their items
+  const kw = [['a', 'b'], ['b', 'c'], ['a', 'c'], ['x', 'y'], ['y', 'z'], ['x', 'z'], ['c', 'x']];
+  const cl = build(kw.map((k, i) => doc('K' + i, { kwAuthor: k })), 'netCooc', 'kwAuthor', { normalize: 'none', minOcc: 1, minCluster: 1, unit: 'clusters' });
+  const between = linkEvidence({ type: 'netCooc', level: 'kwAuthor', opts: { unit: 'clusters' } }, ctxOf([]), cl.net, cl.net.links[0]);
+  assert.equal(between.kind, 'pairs'); assert.equal(between.clusters, true); assert.deepEqual(between.rows.map((r) => [r.a, r.b].sort().join('')), ['cx']);
 });

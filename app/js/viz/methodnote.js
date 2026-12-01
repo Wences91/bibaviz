@@ -11,8 +11,9 @@ import { NET_LEVELS, isClusterUnit } from '../net/build.js';
 import { LAYOUTS } from '../net/layout.js';
 import { ALGORITHMS } from '../net/cluster.js';
 import { CENTRALITY } from '../net/metrics.js';
-import { FAMILIES, TYPES } from './catalog.js';
+import { FAMILIES, TYPES, COLUMN_FORMS, tableColumns, slotValue, WHOLE, WHOLE_LABEL } from './catalog.js';
 import { STATEMENT, USES, PEOPLE_NOTE, ASSESS_NOTE, RAW_CITES, comparesPeople, measuresUsed } from '../data/responsible.js';
+import { inLang, tr, localeOf } from '../core/ca.js';
 
 const SEVERITY = { high: { es: 'Limita mucho', en: 'Strongly limiting' }, mid: { es: 'Limita en parte', en: 'Partly limiting' }, low: { es: 'Limita poco', en: 'Slightly limiting' }, info: { es: 'No limita', en: 'Not limiting' } };
 // short references of the methods a network can use (the full ones are under About)
@@ -20,7 +21,7 @@ const REFS = {
   vos: 'van Eck, Waltman, Dekker & van den Berg (2010); Waltman, van Eck & Noyons (2010)', linlog: 'Noack (2007, 2009)', fa2: 'Jacomy, Venturini, Heymann & Bastian (2014)', fr: 'Fruchterman & Reingold (1991)',
   leiden: 'Traag, Waltman & van Eck (2019)', louvain: 'Blondel, Guillaume, Lambiotte & Lefebvre (2008)', association: 'van Eck & Waltman (2009)', fractional: 'Perianes-Rodriguez, Waltman & van Eck (2016)',
 };
-const num = (n, lang) => Number(n).toLocaleString(lang === 'es' ? 'es-ES' : 'en-GB');
+const num = (n, lang) => Number(n).toLocaleString(localeOf(lang));
 const cell = (v) => String(v ?? '').replace(/\|/g, '/').replace(/\s*\n\s*/g, ' ');
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`)];
 
@@ -29,7 +30,7 @@ const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map(() => '--
  * opts: { lang, version, now, out } — `out` is what the renderer returned (network figures).
  */
 export function methodNote(ws, view, { lang = 'es', version = '', now = new Date(), out = null } = {}) {
-  const T = (es, en) => (lang === 'es' ? es : en); const tx = (o) => (o ? o[lang] || o.es || '' : '');
+  const T = (es, en) => tr(lang, es, en); const tx = (o) => (o ? inLang(o, lang) || o.es || '' : '');
   const t = TYPES[view.type] || {}; const fam = FAMILIES[view.family] || {}; const o = view.opts || {}; const isNet = view.family === 'network';
   const records = applyFilters(ws.records, view.filters); const f = view.filters || {};
   const levelOf = (id) => LEVELS[id] || NET_LEVELS[id];
@@ -43,7 +44,11 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
   /* what it shows */
   const what = [[T('Visualización', 'Visualisation'), `${tx(t.label)} (${tx(fam.label)})`]];
   if (view.level && levelOf(view.level)) what.push([T('Unidad de análisis', 'Unit of analysis'), `${tx(levelOf(view.level).label)}. ${tx(levelOf(view.level).desc)}`]);
-  if (view.enc?.split && levelOf(view.enc.split)) what.push([T('Desglose', 'Breakdown'), tx(levelOf(view.enc.split).label)]);
+  // in a trend the series are the unit of analysis, which may be the whole dataset
+  const series = (t.slots || []).find((s) => s.layer === 'level' && s.kind === 'split');
+  if (series) { const lv = slotValue(view, series); if (lv === WHOLE) what.push([T('Unidad de análisis', 'Unit of analysis'), tx(WHOLE_LABEL)]); else if (lv && levelOf(lv)) what.push([T('Unidad de análisis', 'Unit of analysis'), `${tx(levelOf(lv).label)}. ${tx(levelOf(lv).desc)}`]); }
+  else if (view.enc?.split && levelOf(view.enc.split)) what.push([T('Desglose', 'Breakdown'), tx(levelOf(view.enc.split).label)]);
+  if (view.type === 'tableRank') { const cols = tableColumns(view); if (cols.length) what.push([T('Columnas', 'Columns'), cols.map((c) => `${tx((MEASURES[c.id] || DOC_MEASURES[c.id]).label)} (${tx(COLUMN_FORMS[c.as].label).toLowerCase()})`).join(', ')]); }
   if (view.enc?.color && DIMS[view.enc.color]) what.push([T('Color', 'Colour'), tx(DIMS[view.enc.color].label)]);
   if (ws.question) what.push([T('Tema del análisis', 'Topic of the analysis'), ws.question]);
   if (USES[ws.use]) what.push([T('Finalidad declarada', 'Declared purpose'), tx(USES[ws.use].label)]);
@@ -70,7 +75,7 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
   data.push([T('En esta figura', 'In this figure'), T(`${num(records.length, lang)} documentos`, `${num(records.length, lang)} documents`) + (yr ? `, ${yr[0]}–${yr[1]}` : '')]);
   const filters = [];
   if (f.yearFrom != null || f.yearTo != null) filters.push(T('periodo', 'period') + ` ${f.yearFrom ?? '…'}–${f.yearTo ?? '…'}`);
-  if (f.types?.length) filters.push(T('tipos', 'types') + ' ' + f.types.map((k) => DOC_TYPES[k]?.[lang] || k).join(', '));
+  if (f.types?.length) filters.push(T('tipos', 'types') + ' ' + f.types.map((k) => inLang(DOC_TYPES[k], lang) || k).join(', '));
   if (f.dbs?.length) filters.push(T('bases', 'databases') + ' ' + f.dbs.map((d) => DBS[d]?.name || d).join(', '));
   if (f.oa?.length) filters.push(T('acceso abierto', 'open access') + ' ' + f.oa.join(', '));
   if (f.langs?.length) filters.push(T('idiomas', 'languages') + ' ' + f.langs.join(', '));
@@ -89,6 +94,7 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
     if (view.type === 'timeBump' && o.period) how.push([T('Periodos', 'Periods'), T(`De ${o.period} años`, `${o.period} years each`)]);
     if (view.type === 'slope' && o.cutYear) how.push([T('Año de corte', 'Cut year'), String(o.cutYear)]);
     if (o.logX || o.logY) how.push([T('Escala', 'Scale'), T('Logarítmica', 'Logarithmic')]);
+    if (view.type === 'tableRank' && tableColumns(view).some((c) => c.as === 'density')) how.push([T('Densidad de una columna', 'Density of a column'), T('Histograma suavizado de los documentos de cada fila según el dato del que sale el indicador, con la misma escala en todas las filas y la mediana marcada. Las citas y otros datos muy asimétricos van en escala logarítmica', 'Smoothed histogram of the documents of each row over the figure the indicator comes from, on the same scale in every row and with the median marked. Citations and other highly skewed figures are on a logarithmic scale')]);
   } else {
     const n = out?.net || {};
     how.push([T('Relación', 'Relation'), tx(t.label)]);
@@ -112,7 +118,9 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
     if (n.clusters != null) how.push([T('Partición', 'Partition'), `${n.clusters} ${T('clústeres', 'clusters')}` + (n.modularity != null ? `, Q = ${Number(n.modularity).toFixed(3)} ${T('(modularidad estándar, resolución 1)', '(standard modularity, resolution 1)')}` : '')]);
     const lay = LAYOUTS[o.layout] ? o.layout : 'vos';
     how.push([T('Disposición', 'Layout'), `${tx(LAYOUTS[lay].label)} (${REFS[lay]})` + (n.components > 1 && !n.giant ? T(', aplicada a cada componente por separado, con las menores colocadas alrededor de la mayor', ', applied to each component on its own, with the smaller ones placed around the largest') : '') + (o.positions ? T(', con nodos recolocados a mano', ', with nodes moved by hand') : '')]);
-    if ((o.linkShare ?? 100) < 100) how.push([T('Enlaces dibujados', 'Links drawn'), T(`El ${o.linkShare} % de más peso. Clústeres, disposición y centralidades usan todos`, `The heaviest ${o.linkShare}%. Clusters, layout and centrality use them all`)]);
+    if (o.prune === 'pathfinder' && !cit) how.push([T('Poda de los enlaces', 'Pruning of the links'), T('Pathfinder, PFNET(r = ∞, q = n − 1) (Schvaneveldt, Durso & Dearholt, 1989), con el algoritmo de Quirin, Cordón, Guerrero-Bote, Vargas-Quesada & Moya-Anegón (2008), sobre los enlaces tal como estén normalizados', 'Pathfinder, PFNET(r = ∞, q = n − 1) (Schvaneveldt, Durso & Dearholt, 1989), with the algorithm of Quirin, Cordón, Guerrero-Bote, Vargas-Quesada & Moya-Anegón (2008), on the links as normalised')
+      + (n.pruned != null ? T(`. Quedan ${num(n.pruned, lang)} de los ${num(n.shownLinks ?? n.links, lang)} enlaces`, `. ${num(n.pruned, lang)} of the ${num(n.shownLinks ?? n.links, lang)} links are left`) : '') + T('. Solo afecta a lo que se dibuja. Clústeres, disposición y centralidades usan todos los enlaces', '. It only affects what is drawn. Clusters, layout and centrality use every link')]);
+    if ((o.linkShare ?? 100) < 100) how.push([T('Enlaces dibujados', 'Links drawn'), T(`El ${o.linkShare} % de más peso${o.prune === 'pathfinder' && !cit ? ' de los que quedan tras la poda' : ''}. Clústeres, disposición y centralidades usan todos`, `The heaviest ${o.linkShare}%${o.prune === 'pathfinder' && !cit ? ' of those left after pruning' : ''}. Clusters, layout and centrality use them all`)]);
     if (isClusterUnit(o)) {
       how.push([T('Unidad', 'Unit'), T('Cada clúster es una unidad, que resume a sus elementos', 'Each cluster is one unit, summing up its items') + (o.clusterView === 'scatter' ? T(', y se representa como un punto en un diagrama de dispersión', ', drawn as a point on a scatter plot') : T(', y es un nodo de la red', ', and is one node of the network'))]);
       if (o.clusterView === 'scatter' && [o.clusterX || 'ext', o.clusterY || 'dens'].some((id) => id === 'ext' || id === 'dens')) how.push([T('Centralidad y densidad', 'Centrality and density'), T('Suma del peso de los enlaces de un clúster con los demás, y de sus enlaces internos por elemento, sobre los enlaces tal como estén normalizados (Callon, Courtial & Laville, 1991). Las líneas discontinuas son las medianas', 'Sum of the weights of the links of a cluster with the others, and of its internal links per item, on the links as normalised (Callon, Courtial & Laville, 1991). The dashed lines are the medians')]);
@@ -121,7 +129,7 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
   }
   const g = ws.genderInfo; const usesGender = [view.level, view.enc?.split, view.enc?.color, o.overlay].some((id) => LEVELS[id]?.gender || DIMS[id]?.gender || id === 'gender') || used.some(([, m]) => m.gender);
   const si = ws.selfInfo;
-  if (si && used.some(([, m]) => m.self)) how.push([T('Autocitas', 'Self-citations'), T(`Estimadas sobre el total de citas de cada documento. Es autocita la cita que llega desde otro documento del conjunto y ${SELF_BY[si.by]?.label.es || SELF_BY.authors.label.es}. En el conjunto son ${si.self} de ${si.total} citas, un mínimo, porque no se ven las autocitas de documentos que no están en él (Aksnes, 2003; Glänzel, Thijs y Schlemmer, 2004).`, `Estimated over the total citations of each document. A self-citation is a citation that comes from another document of the dataset and ${SELF_BY[si.by]?.label.en || SELF_BY.authors.label.en}. In the dataset they are ${si.self} of ${si.total} citations, a minimum, because self-citations from documents outside it cannot be seen (Aksnes, 2003; Glänzel, Thijs and Schlemmer, 2004).`)]);
+  if (si && used.some(([, m]) => m.self)) how.push([T('Autocitas', 'Self-citations'), T(`Estimadas sobre el total de citas de cada documento. Es autocita la cita que llega desde otro documento del conjunto y ${inLang(SELF_BY[si.by]?.label, lang === 'en' ? 'es' : lang) || inLang(SELF_BY.authors.label, lang === 'en' ? 'es' : lang)}. En el conjunto son ${si.self} de ${si.total} citas, un mínimo, porque no se ven las autocitas de documentos que no están en él (Aksnes, 2003; Glänzel, Thijs y Schlemmer, 2004).`, `Estimated over the total citations of each document. A self-citation is a citation that comes from another document of the dataset and ${SELF_BY[si.by]?.label.en || SELF_BY.authors.label.en}. In the dataset they are ${si.self} of ${si.total} citations, a minimum, because self-citations from documents outside it cannot be seen (Aksnes, 2003; Glänzel, Thijs and Schlemmer, 2004).`)]);
   if (usesGender && g) how.push([T('Género inferido', 'Inferred gender'), T(`Por nombre de pila con el World Gender-Name Dictionary 2.0${g.fallback === 'genderize' ? ' y genderize.io' : ''}, umbral ${g.tau}${g.useCountry ? ', con país' : ''}`, `From given names with the World Gender-Name Dictionary 2.0${g.fallback === 'genderize' ? ' and genderize.io' : ''}, threshold ${g.tau}${g.useCountry ? ', with country' : ''}`)]);
   if (how.length) L.push(`## ${T('Método', 'Method')}`, '', ...table([T('Aspecto', 'Aspect'), T('Detalle', 'Detail')], how), '');
 
@@ -143,7 +151,7 @@ export function methodNote(ws, view, { lang = 'es', version = '', now = new Date
   if (!limits.length && !issues.length) L.push(T('No se han detectado límites específicos. Aun así, todo conjunto depende de la cobertura de su base de datos.', 'No specific limits were found. Even so, every dataset depends on the coverage of its database.'), '');
 
   /* decisions */
-  if (ws.log.length) L.push(`## ${T('Decisiones registradas', 'Recorded decisions')}`, '', ...ws.log.map((l) => `- ${String(l.at).slice(0, 16).replace('T', ' ')} — ${l[lang] || l.es}`), '');
+  if (ws.log.length) L.push(`## ${T('Decisiones registradas', 'Recorded decisions')}`, '', ...ws.log.map((l) => `- ${String(l.at).slice(0, 16).replace('T', ' ')} — ${inLang(l, lang) || l.es}`), '');
 
   /* responsible use and citation */
   L.push(`## ${T('Uso responsable', 'Responsible use')}`, '', tx(STATEMENT), '',

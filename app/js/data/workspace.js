@@ -58,10 +58,10 @@ export function importBatch(ws, files, { useDoi = ws.settings.useDoi, useTitle =
   applyAllRules(ws);
   const s = res.stats;
   // a file retrieved from an API brings the exact query, which is kept with the decision
-  const asked = files.filter((f) => f.note).map((f) => f.note); const q = (one, many) => (asked.length ? ` ${asked.length > 1 ? many : one} ${asked.join(' | ')}` : '');
+  const asked = files.filter((f) => f.note).map((f) => f.note);
   logAction(ws,
-    `Importación de ${files.map((f) => `${f.name} (${f.records.length})`).join(', ')}, con ${s.added} registros nuevos, ${s.mergedDoi} duplicados por DOI${useTitle ? `, ${s.mergedTitle} por título` : ' (sin comparar títulos)'}${s.mergedId ? ` y ${s.mergedId} que ya estaban, con el mismo identificador de su base de datos` : ''}. En total, ${s.after}.${q('Consulta enviada a OpenAlex,', 'Consultas enviadas a OpenAlex,')}`,
-    `Imported ${files.map((f) => `${f.name} (${f.records.length})`).join(', ')}, with ${s.added} new records, ${s.mergedDoi} duplicates by DOI${useTitle ? `, ${s.mergedTitle} by title` : ' (titles not compared)'}${s.mergedId ? ` and ${s.mergedId} already there, with the same identifier of their database` : ''}. ${s.after} in total.${q('Query sent to OpenAlex,', 'Queries sent to OpenAlex,')}`);
+    `Importación de ${files.map((f) => `${f.name} (${f.records.length})`).join(', ')}, con ${s.added} registros nuevos, ${s.mergedDoi} duplicados por DOI${useTitle ? `, ${s.mergedTitle} por título` : ' (sin comparar títulos)'}${s.mergedId ? ` y ${s.mergedId} que ya estaban, con el mismo identificador de su base de datos` : ''}. En total, ${s.after}.${asked.length ? ` ${asked.length > 1 ? 'Consultas enviadas' : 'Consulta enviada'} a OpenAlex, ${asked.join(' | ')}` : ''}`,
+    `Imported ${files.map((f) => `${f.name} (${f.records.length})`).join(', ')}, with ${s.added} new records, ${s.mergedDoi} duplicates by DOI${useTitle ? `, ${s.mergedTitle} by title` : ' (titles not compared)'}${s.mergedId ? ` and ${s.mergedId} already there, with the same identifier of their database` : ''}. ${s.after} in total.${asked.length ? ` ${asked.length > 1 ? 'Queries sent' : 'Query sent'} to OpenAlex, ${asked.join(' | ')}` : ''}`);
   touchData(ws);
   return s;
 }

@@ -46,6 +46,10 @@ const CREDITS = [
   { head: { es: 'Clústeres como unidad', en: 'Clusters as the unit' }, items: [
     [{ es: 'Centralidad y densidad', en: 'Centrality and density' }, { es: 'Indicadores de cada clúster y diagrama estratégico.', en: 'Indicators of each cluster and strategic diagram.' }, 'Callon, M., Courtial, J. P. y Laville, F. (1991). Co-word analysis as a tool for describing the network of interactions between basic and technological research: The case of polymer chemistry. Scientometrics, 22(1), 155-205. https://doi.org/10.1007/BF02019280'],
   ] },
+  { head: { es: 'Poda de las redes', en: 'Network pruning' }, items: [
+    ['Pathfinder', { es: 'Red PFNET(r = ∞, q = n − 1), que deja los caminos más fuertes.', en: 'PFNET(r = ∞, q = n − 1) network, which leaves the strongest paths.' }, 'Schvaneveldt, R. W., Durso, F. T. y Dearholt, D. W. (1989). Network structures in proximity data. Psychology of Learning and Motivation, 24, 249–284.', 'https://doi.org/10.1016/S0079-7421(08)60539-3'],
+    ['MST-Pathfinder', { es: 'Algoritmo con el que se calcula.', en: 'Algorithm it is computed with.' }, 'Quirin, A., Cordón, O., Guerrero-Bote, V. P., Vargas-Quesada, B. y Moya-Anegón, F. (2008). A quick MST-based algorithm to obtain Pathfinder networks (∞, n − 1). JASIST, 59(12), 1912–1924.', 'https://doi.org/10.1002/asi.20904'],
+  ] },
   { head: { es: 'Centralidad en las redes', en: 'Network centrality' }, items: [
     [{ es: 'Grado y fuerza', en: 'Degree and strength' }, { es: 'Número y peso de los enlaces.', en: 'Number and weight of links.' }, 'Freeman, L. C. (1978). Centrality in social networks: Conceptual clarification. Social Networks, 1(3), 215–239. | Barrat, A., Barthélemy, M., Pastor-Satorras, R. y Vespignani, A. (2004). The architecture of complex weighted networks. PNAS, 101(11), 3747–3752.', 'https://doi.org/10.1016/0378-8733(78)90021-7'],
     [{ es: 'Intermediación', en: 'Betweenness' }, { es: 'Medida y algoritmo de cálculo.', en: 'Measure and algorithm.' }, 'Freeman, L. C. (1977). A set of measures of centrality based on betweenness. Sociometry, 40(1), 35–41. | Brandes, U. (2001). A faster algorithm for betweenness centrality. Journal of Mathematical Sociology, 25(2), 163–177.', 'https://doi.org/10.1080/0022250X.2001.9990249'],
@@ -101,7 +105,7 @@ export function AboutModal() {
   return html`<${Modal} size="wide" title=${html`<span class="row"><${Logo} size=${26} /> <${Wordmark} /> <${BetaBadge} still /></span>`} subtitle=${L('Versión', 'Version') + ' ' + appVersion}>
     <div class="row" style="gap:16px;align-items:center;margin-bottom:14px">
       <a class="ec3" onClick=${() => openExternal('https://ec3metrics.com')} title="ec3metrics.com"><img src="img/ec3metrics.png" alt="EC3metrics" height="34" /></a>
-      <div class="small muted">${L('Una aplicación de', 'An app by')} ${link('https://ec3metrics.com', 'EC3metrics')}.</div>
+      <div class="small muted">${L('Una aplicación de ', 'An app by ')}${link('https://ec3metrics.com', 'EC3metrics')}.</div>
     </div>
     <p class="muted" style="margin-bottom:16px">${L('Herramienta de código abierto para procesar datos bibliográficos y construir visualizaciones bibliométricas de forma guiada, visual y transparente.', 'Open-source tool to process bibliographic data and build bibliometric visualisations in a guided, visual and transparent way.')}</p>
     <div class="sects">

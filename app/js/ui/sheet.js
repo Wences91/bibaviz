@@ -13,6 +13,7 @@ import { Modal, Empty, openMenu, focusNow } from './components.js';
 import { DbPill, afterDataChange } from './importflow.js';
 import { KINDS, kindOf, kindsFor, setKind, checkColumn, fixColumn } from '../data/coltypes.js';
 import { activeCleaning } from '../data/workspace.js';
+import { inLang } from '../core/ca.js';
 
 const ROW_H = 30; const IDX_W = 52;
 const colWidth = (ws, f) => ws.settings.widths?.[f] || Math.max(FIELD[f].w, 88); // room for the type icon in the header
@@ -20,9 +21,9 @@ const colWidth = (ws, f) => ws.settings.widths?.[f] || Math.max(FIELD[f].w, 88);
 function cellText(r, f, lang) {
   const v = r[f];
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
-  if (f === 'type') return DOC_TYPES[v]?.[lang] || v;
-  if (f === 'sourceType') return SOURCE_TYPES[v]?.[lang] || v;
-  if (f === 'oa') return OA[v]?.[lang] || v;
+  if (f === 'type') return inLang(DOC_TYPES[v], lang) || v;
+  if (f === 'sourceType') return inLang(SOURCE_TYPES[v], lang) || v;
+  if (f === 'oa') return inLang(OA[v], lang) || v;
   return Array.isArray(v) ? v.join('; ') : String(v);
 }
 function matchesFilter(r, f, now) {

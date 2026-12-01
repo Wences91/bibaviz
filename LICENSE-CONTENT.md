@@ -49,7 +49,9 @@ de terceros. Son la disposición VOS (van Eck, Waltman, Dekker y van den Berg, 2
 Noyons, 2010), LinLog (Noack, 2007, 2009), ForceAtlas2 (Jacomy, Venturini, Heymann y Bastian,
 2014) y Fruchterman–Reingold (1991); clústeres con Leiden (Traag, Waltman y van Eck, 2019) y
 Louvain (Blondel, Guillaume, Lambiotte y Lefebvre, 2008); intermediación con el algoritmo de
-Brandes (2001); centralidad y densidad de los clústeres según Callon, Courtial y Laville (1991).
+Brandes (2001); centralidad y densidad de los clústeres según Callon, Courtial y Laville (1991);
+poda de los enlaces con la red Pathfinder de Schvaneveldt, Durso y Dearholt (1989), calculada con
+el algoritmo de Quirin, Cordón, Guerrero-Bote, Vargas-Quesada y Moya-Anegón (2008).
 La lista completa de referencias está en *Acerca de*. La validación de la paleta
 usa el modelo de simulación de daltonismo de Machado, Oliveira y Fernandes (2009).
 

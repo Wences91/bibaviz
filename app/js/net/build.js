@@ -9,6 +9,7 @@ import { similarities, components, undirected } from './engine.js';
 import { runLayout, LAYOUTS } from './layout.js';
 import { detectCommunities, ALGORITHMS } from './cluster.js';
 import { centralities, aggregateClusters, NODE_AGG, EDGE_AGG } from './metrics.js';
+import { pathfinder } from './prune.js';
 
 export const NET_LEVELS = {
   refs: { icon: 'book', label: { es: 'Referencias citadas', en: 'Cited references' }, desc: { es: 'Cada trabajo citado en las bibliografías de tus documentos.', en: 'Each work cited in the reference lists of your documents.' } },
@@ -67,13 +68,18 @@ function select(map, opts) {
 const nodeStats = (n, r, c) => { n.occ++; if (r.year != null) { n.ys += r.year; n.yn++; } if (c != null) { n.cs += c; n.cn++; } };
 const newNode = (k, name) => ({ key: k, name, occ: 0, ys: 0, yn: 0, cs: 0, cn: 0 });
 
+/** The values of a level in one record, as key → form written, without the excluded terms. Null when it has none or too many to pair. */
+function valuesIn(r, level, ex) {
+  const L = LEVELS[level]; const seen = new Map();
+  for (const v of recordValues(r, level)) { const k = L.fold ? fold(v) : v; if (!ex.has(fold(String(v))) && !seen.has(k)) seen.set(k, v); }
+  return !seen.size || seen.size > 200 ? null : seen;
+}
 /** Co-occurrence of the values of a level within documents (co-authorship, keywords…). */
 function cooccurrence(records, level, opts) {
   const L = LEVELS[level]; const ex = new Set((opts.exclude || []).map(fold)); const map = new Map(); const per = [];
   for (const r of records) {
-    const seen = new Map();
-    for (const v of recordValues(r, level)) { const k = L.fold ? fold(v) : v; if (!ex.has(fold(String(v))) && !seen.has(k)) seen.set(k, v); }
-    if (!seen.size || seen.size > 200) { per.push(null); continue; }
+    const seen = valuesIn(r, level, ex);
+    if (!seen) { per.push(null); continue; }
     const c = prefCites(r, opts.citeOrder);
     for (const [k, v] of seen) { let n = map.get(k); if (!n) { map.set(k, n = newNode(k, v)); n.forms = new Map(); } n.forms.set(v, (n.forms.get(v) || 0) + 1); nodeStats(n, r, c); }
     per.push([...seen.keys()]);
@@ -219,13 +225,13 @@ function citation(records, opts) {
   return { nodes, links, directed: true, refDb: dbs.length === 1 ? dbs[0] : 'several', refDbs: dbs, minOcc: min, sizeLabel: { es: 'Citas locales', en: 'Local citations' } };
 }
 
-/** Co-citation of references, cited sources or cited first authors. */
-function cocitation(records, level, opts) {
-  const dbs = refDbsFor(records, 'netCocit', opts, opts.citeOrder); if (!dbs.length) return finish([], [], opts, { refDb: null });
-  const { listOf, keyOf } = refReader(records, dbs);
-  const map = new Map(); const per = [];
+/**
+ * What a record cites at a level of the cited references (the references themselves, their
+ * sources or their first authors), as key → name. Returns the function that reads one record.
+ */
+function citedIn(records, level, { listOf, keyOf }) {
   const own = new Map(records.filter((r) => r.idOpenalex).map((r) => [r.idOpenalex, r]));
-  for (const r of records) {
+  return (r) => {
     const seen = new Map();
     const [db, list] = listOf(r) || ['', []];
     for (const raw of list) {
@@ -237,6 +243,17 @@ function cocitation(records, level, opts) {
       }
       if (k && !seen.has(k)) seen.set(k, name);
     }
+    return seen;
+  };
+}
+/** Co-citation of references, cited sources or cited first authors. */
+function cocitation(records, level, opts) {
+  const dbs = refDbsFor(records, 'netCocit', opts, opts.citeOrder); if (!dbs.length) return finish([], [], opts, { refDb: null });
+  const { listOf, keyOf } = refReader(records, dbs);
+  const map = new Map(); const per = [];
+  const cited = citedIn(records, level, { listOf, keyOf });
+  for (const r of records) {
+    const seen = cited(r);
     if (seen.size > 2000) { per.push(null); continue; }
     for (const [k, name] of seen) { let n = map.get(k); if (!n) map.set(k, n = newNode(k, name)); n.occ++; }
     per.push([...seen.keys()]);
@@ -379,6 +396,73 @@ export function computeNetwork(view, ctx) {
   });
   if (agg) for (const nd of nodes) { nd.ext = clusters[nd.cluster].ext; nd.dens = clusters[nd.cluster].dens; }
   const out = { ...net, nodes, links, clusters, modularity: cl.modularity, merged: cl.merged, algorithm, minCluster: minSize, layout: lyOpts.layout, method, aggregated: !!agg, agg, base: { nodes: n, links: net.links.length } };
+  // the items a network of clusters is made of, to tell what a link between two clusters holds
+  if (agg) out.items = { nodes: net.nodes, links: net.links, membership: cl.membership };
+  // The links that stay in the Pathfinder network, on the strengths the network works with
+  // (normalised or not). It is worked out the first time it is asked for.
+  let pf = null;
+  out.pathfinder = () => { if (!pf) { const keep = pathfinder(g.n, g.src, g.dst, s); pf = links.filter((l, i) => keep[g.of[i]]); } return pf; };
   trim(outCache, 8); outCache.set(outSig, out);
   return out;
+}
+
+/* ---------- what is behind a link ---------- */
+const brief = (r, citeOrder) => ({ id: r.id, title: r.title || r.id, by: r.authors[0] ? r.authors[0].split(',')[0] + (r.authors.length > 1 ? ' et al.' : '') : '', year: r.year ?? null, source: r.source || '', cites: prefCites(r, citeOrder), doi: r.doi || '' });
+const newest = (a, b) => (b.year || 0) - (a.year || 0) || (b.cites || 0) - (a.cites || 0);
+/**
+ * What a link of a network stands for, read again from the records: the documents two authors
+ * sign together or two keywords share, the document that cites and the one cited, the documents
+ * that cite two references together, or the references two documents (or the documents of two
+ * units) have in common. Between two clusters, the links of their items.
+ * `net` is what computeNetwork returned for the view and `link` one of its links. Returns
+ * { kind: 'docs' | 'citation' | 'refs' | 'pairs', a, b, weight, sim, rows, total }, with a and b
+ * the names of the two ends and rows the documents, references or pairs of items.
+ */
+export function linkEvidence(view, ctx, net, link) {
+  const A = net.nodes[link.s]; const B = net.nodes[link.t]; const o = view.opts || {}; const records = ctx.records; const order = ctx.citeOrder;
+  const out = { a: A.name, b: B.name, aTitle: A.title || '', bTitle: B.title || '', weight: link.w, sim: link.sim ?? null, type: view.type, level: view.level, directed: !!net.directed, clusters: !!net.aggregated };
+  const done = (kind, rows) => ({ ...out, kind, rows, total: rows.length });
+  if (net.aggregated && net.items) {
+    const { nodes, links, membership } = net.items; const p = A.cluster; const q = B.cluster;
+    const rows = links.filter((l) => (membership[l.s] === p && membership[l.t] === q) || (!net.directed && membership[l.s] === q && membership[l.t] === p))
+      .map((l) => (membership[l.s] === p ? { a: nodes[l.s].name, b: nodes[l.t].name, w: l.w } : { a: nodes[l.t].name, b: nodes[l.s].name, w: l.w })).sort((x, y) => y.w - x.w);
+    return done('pairs', rows);
+  }
+  if (view.type === 'netCitation') {
+    const citing = records.find((r) => r.id === A.key); const cited = records.find((r) => r.id === B.key);
+    return done('citation', [citing, cited].filter(Boolean).map((r) => brief(r, order)));
+  }
+  const dbs = view.type === 'netCocit' || view.type === 'netCoupling' ? refDbsFor(records, view.type, { refDb: o.refDb, refDbs: o.refDbs }, order) : [];
+  if (view.type === 'netCocit') {
+    const cited = citedIn(records, view.level || 'refs', refReader(records, dbs)); const rows = [];
+    for (const r of records) { const seen = cited(r); if (seen.size <= 2000 && seen.has(A.key) && seen.has(B.key)) rows.push(brief(r, order)); }
+    return done('docs', rows.sort(newest));
+  }
+  if (view.type === 'netCoupling') {
+    const { listOf, keyOf } = refReader(records, dbs); const level = view.level || 'documents'; const L = LEVELS[level];
+    const own = new Map(records.filter((r) => r.idOpenalex).map((r) => [r.idOpenalex, r]));
+    // for each end, reference → the documents of that end that cite it
+    const side = (node) => { const m = new Map(); const names = new Map();
+      records.forEach((r, ri) => {
+        const mine = level === 'documents' ? r.id === node.key : recordValues(r, level).some((v) => (L.fold ? fold(v) : v) === node.key); if (!mine) return;
+        const got = listOf(r); if (!got) return; const [db, list] = got; const seen = new Set();
+        for (const raw of list) {
+          const pr = db === 'openalex' ? null : parseRef(raw, db); const k = keyOf(raw, db, pr); if (!k || seen.has(k)) continue; seen.add(k);
+          let set = m.get(k); if (!set) m.set(k, set = new Set()); set.add(ri);
+          if (!names.has(k)) { const mineRec = db === 'openalex' ? own.get(raw) : null; names.set(k, mineRec ? `${mineRec.authors[0] ? mineRec.authors[0].split(',')[0] : ''} (${mineRec.year ?? ''}). ${mineRec.title || ''}`.trim() : pr ? pr.label : raw); }
+        }
+      });
+      return { m, names }; };
+    const sa = side(A); const sb = side(B); const rows = [];
+    for (const [k, da] of sa.m) {
+      const db2 = sb.m.get(k); if (!db2) continue;
+      let both = 0; for (const ri of da) if (db2.has(ri)) both++;          // a document is not coupled with itself
+      const n = da.size * db2.size - both; if (n > 0) rows.push({ label: sa.names.get(k) || k, n });
+    }
+    return done('refs', rows.sort((x, y) => y.n - x.n || String(x.label).localeCompare(String(y.label))));
+  }
+  // co-occurrence: co-authorship, keywords
+  const ex = new Set((o.exclude || []).map(fold)); const rows = [];
+  for (const r of records) { const seen = valuesIn(r, view.level, ex); if (seen && seen.has(A.key) && seen.has(B.key)) rows.push(brief(r, order)); }
+  return done('docs', rows.sort(newest));
 }

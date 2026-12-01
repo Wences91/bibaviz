@@ -63,30 +63,48 @@ dentro de la aplicación y en [LICENSE-CONTENT.md](../LICENSE-CONTENT.md).
 
 ## Las figuras
 
-Se construyen arrastrando campos a las zonas del gráfico (ejes, tamaño, color, desglose) o a la
-propia figura. Una figura nueva nace vacía y dice qué le falta, también las que aconseja el
-análisis guiado, porque lo que importa es decidir qué se mide, a qué nivel y con qué indicador.
-Lo que encaja con los datos se sugiere, pero no se coloca solo. Si la zona ya tiene un campo, el
-que se suelta lo sustituye, y cualquier zona se puede vaciar. Cada zona está donde el gráfico
-dibuja lo que contiene, con el eje Y en vertical a la izquierda, el eje X debajo y el color y el
-tamaño arriba, junto a la leyenda. Los campos se ordenan como
-en la bibliografía del autor, primero la **dimensión** (producción científica, impacto
-científico, colaboración, impacto social, acceso abierto, liderazgo y género inferido), después
-el **nivel de análisis** y por último los **indicadores** de esa dimensión. Los niveles van
-agrupados por lo que responden (quién, dónde se publica, sobre qué, documento a documento) y
-son los mismos, en el mismo orden, en todos los gráficos que comparan unidades. Los indicadores
-de un mismo tipo se reúnen bajo una categoría, como las citas, el impacto normalizado o las
-autocitas. El resto de opciones vive en un panel lateral que puede
-quedarse cerrado. Cada tipo incluye **consejos** de uso y lectura.
+Una figura se monta en dos tiempos, los mismos en todos los gráficos. Primero se elige el
+**nivel de análisis**, es decir, de quién o de qué habla. Los niveles se enseñan como una
+pila de capas en perspectiva. La más grande, arriba, es la que más reúne, como un país o un
+campo, y la más pequeña, abajo, la más fina, como un autor, una palabra clave o cada documento
+por separado. En las evoluciones, encima de todas va la de todos los documentos juntos, sin dividir. Unas pestañas con
+icono, sobre la pila, cambian de pregunta (quién, dónde se publica, sobre qué o, en algunas figuras, las
+características del documento, como su tipo o su vía de acceso abierto) y con ella las capas
+que se enseñan, y una línea bajo ellas dice qué responde cada una. Cada capa está unida a su nombre y se elige con un clic. Las capas sin
+datos salen atenuadas con su cobertura. Hasta que no hay nivel no se ofrece nada más.
+
+Después van los **indicadores**, cada uno a su espacio. La figura enseña su esqueleto con
+espacios grandes donde el gráfico dibuja lo que contienen, el eje Y en vertical a la izquierda,
+el eje X debajo y el color y el tamaño arriba, junto a la leyenda. A la izquierda quedan las
+**dimensiones** (producción científica, impacto científico, colaboración, impacto social, acceso
+abierto, liderazgo y género inferido, como en la bibliografía del autor), cada una con sus
+indicadores, que se arrastran al espacio que les toca. Al empezar a arrastrar se marcan los
+espacios donde encaja el indicador. Una figura nueva nace vacía, también las que aconseja el
+análisis guiado, y lo que encaja con los datos se sugiere, pero no se coloca solo, porque lo que
+importa es decidir qué se mide, a qué nivel y con qué indicador. Lo que un gráfico fija por su
+cuenta, como el nivel de un mapa o lo que cuenta una red, se enseña como dado. Con la figura ya
+dibujada, al arrastrar un campo sobre ella aparecen los espacios donde encaja, con lo que
+sustituiría en cada uno, y cualquier espacio se puede vaciar. Los indicadores de un mismo tipo
+se reúnen bajo una categoría, como las citas, el impacto normalizado o las autocitas. El resto
+de opciones vive en un panel lateral que puede quedarse cerrado. Cada tipo incluye **consejos**
+de uso y lectura.
+
+En la **tabla de indicadores** cada indicador que se elige es una columna, y en cada columna se
+decide cómo se enseña. Puede ser la cifra sola, una barra, un mapa de calor, un círculo (de área
+proporcional al valor o, en los porcentajes, con la parte que le corresponde), la densidad de
+los documentos de la fila según el dato del que sale el indicador, con la mediana marcada, o su
+tendencia por año de publicación. En todas se puede escribir o no la cifra. Las columnas se
+reordenan, y un clic en el nombre de una ordena la tabla por ella. La densidad de las citas y de
+otros datos muy asimétricos se dibuja en escala logarítmica, y así lo dice la cabecera.
 
 | Familia | Tipos |
 |---|---|
 | Evolución y tendencias | barras por año, líneas y puntos, áreas apiladas, flujo (streamgraph), ranking en el tiempo, mapa de calor temporal |
 | Comparativas y benchmarking | dispersión, piruleta, barras ordenadas, mancuernas, mapa de calor, pendientes entre dos periodos |
 | Distribuciones | histograma, cajas, densidad, treemap, curva de concentración (Lorenz/Gini), composición, pictograma de personas, solapamiento entre bases de datos |
-| Análisis de redes | colaboración, mapa temático de coocurrencia, citación directa, cocitación, emparejamiento bibliográfico; con cuatro disposiciones, clústeres de Leiden o Louvain, clústeres con nombre editable y escrito en su color sobre el mapa, que pueden tomarse como unidad (red de clústeres y diagrama de dispersión), centralidades, nodos que se separan o se dejan solapar y opacidad regulable |
+| Análisis de redes | colaboración, mapa temático de coocurrencia, citación directa, cocitación, emparejamiento bibliográfico; con cuatro disposiciones, clústeres de Leiden o Louvain, clústeres con nombre editable y escrito en su color sobre el mapa, que pueden tomarse como unidad (red de clústeres y diagrama de dispersión), centralidades, nodos que se separan o se dejan solapar, opacidad regulable, poda Pathfinder de los enlaces y el detalle de lo que hay detrás de cada uno |
 | Mapa geográfico | coropletas, burbujas, colaboración entre países, instituciones geolocalizadas |
-| Tablas | tabla de indicadores con barras y tendencia |
+| Tablas | tabla de indicadores, con cada columna como cifra, barra, mapa de calor, círculo, densidad o tendencia |
 
 Todas las opciones de análisis y niveles se muestran siempre. En la esquina de cada una figura
 el porcentaje de registros que tiene los datos que necesita, y las que no pueden construirse
@@ -152,6 +170,24 @@ hombres). Los colores son violeta y verde, no rosa y azul.
   por elemento), sobre los enlaces tal como estén normalizados, y las medianas como referencia.
   Cada clúster lleva el nombre de sus dos elementos principales hasta que se le escribe otro,
   que pasa a la leyenda, al mapa, al diagrama y a los datos exportados.
+- **Poda de los enlaces.** Cuando una red tiene demasiados enlaces para leerse, la poda
+  Pathfinder deja solo los caminos más fuertes. Es la red PFNET(r = ∞, q = n − 1) de
+  Schvaneveldt, Durso y Dearholt (1989), en la que la fuerza de un camino es la de su enlace más
+  débil y un enlace se conserva cuando ningún otro camino entre sus dos extremos es más fuerte
+  que él. Se calcula con el algoritmo MST-Pathfinder de Quirin, Cordón, Guerrero-Bote,
+  Vargas-Quesada y Moya-Anegón (2008), que recorre los enlaces del más fuerte al más débil como
+  el algoritmo de Kruskal y juzga juntos los que pesan lo mismo, de modo que el resultado es la
+  unión de todos los árboles de expansión máximos y ningún nodo queda suelto. Se aplica sobre
+  los enlaces tal como estén normalizados. Solo afecta a lo que se dibuja, porque los clústeres,
+  la disposición y las centralidades usan siempre todos los enlaces. En la citación directa
+  todos los enlaces pesan lo mismo y no hay nada que podar. Comprobado contra la definición en
+  la red del club de kárate.
+- **Qué hay detrás de un enlace.** Un clic en un enlace abre bajo la red una ventana con lo que
+  ese enlace representa, leído otra vez de los registros. Son los documentos que dos autores,
+  instituciones o países firman juntos, los documentos en los que coinciden dos palabras clave,
+  el documento que cita y el citado, los documentos del conjunto que citan juntas dos
+  referencias, o las referencias que comparten dos documentos o los documentos de dos unidades.
+  Entre dos clústeres son los enlaces de sus elementos.
 - **Centralidad en las redes.** Grado y fuerza (Freeman, 1978; Barrat et al., 2004), intermediación
   (Freeman, 1977) con el algoritmo de Brandes (2001) sobre caminos más cortos no ponderados,
   cercanía armónica (Marchiori y Latora, 2000) y vector propio (Bonacich, 1972) sobre los pesos

@@ -21,6 +21,7 @@ import { openImport, openSearch, openHowTo, DbPill, DB_NOTES, afterDataChange } 
 import { Brand, Formats } from './brands.js';
 import { decodeBytes } from '../core/util.js';
 import { parseFile } from '../data/parsers.js';
+import { inLang } from '../core/ca.js';
 
 export function PaneHead({ title, text, children }) {
   return html`<div class="pane-head"><div class="grow"><h2>${title}</h2>${text && html`<p>${text}</p>`}</div>${children}</div>`;
@@ -153,7 +154,7 @@ const NUM = Object.fromEntries(NUMS.map((x) => [x.id, x]));
 const levelFields = new Set(Object.values(LEVELS).flatMap((l) => (l.fields || [l.field]).filter(Boolean)));
 const fmtMeasure = (m, v) => (v == null ? '—' : MEASURES[m]?.kind === 'share' ? pct(v) : MEASURES[m]?.kind === 'avg' ? fmt(v, 2) : fmt(v));
 const facetKey = (x) => (x.level || 'f:' + x.field) + '|' + (x.measure || 'docs');
-const facetTitle = (x, lang) => (x.level ? LEVELS[x.level].label[lang] : FIELD[x.field].label[lang]);
+const facetTitle = (x, lang) => (x.level ? inLang(LEVELS[x.level].label, lang) : inLang(FIELD[x.field].label, lang));
 
 /** Rows of a facet: [{ name, value, ids() }], already sorted. */
 function facetRows(ws, x, lang, ents) {
@@ -174,13 +175,13 @@ function Facet({ ws, x, rows, onMeasure, onRemove }) {
   const see = (r) => setState({ section: 'sheet', sheetFilter: { ids: new Set(r.recs.map((i) => ws.records[i].id)), label: facetTitle(x, lang) + ', ' + r.name } });
   const menu = (e) => openMenu(e.currentTarget, [
     ...(x.level ? [{ head: L('Qué se cuenta o se agrega', 'What is counted or aggregated') },
-      ...FACET_MEASURES.map((id) => ({ label: MEASURES[id].label[lang], hint: tx(MEASURES[id].tip), on: id === m, onClick: () => onMeasure(id) })), { sep: true }] : []),
+      ...FACET_MEASURES.map((id) => ({ label: inLang(MEASURES[id].label, lang), hint: tx(MEASURES[id].tip), on: id === m, onClick: () => onMeasure(id) })), { sep: true }] : []),
     { label: L('Quitar esta faceta', 'Remove this facet'), icon: 'x', onClick: onRemove },
   ], { right: true, width: 300 });
   return html`<div class="facet">
     <div class="facet-head"><${Icon} name=${x.level ? LEVELS[x.level].icon : 'tag'} size=${15} /><h3 class="grow ellipsis">${facetTitle(x, lang)}</h3>
       <span class="tiny faint">${fmt(rows.length)}</span><button class="btn ghost sm icon" onClick=${menu} title=${L('Opciones de la faceta', 'Facet options')}><${Icon} name="sliders" size=${14} /></button></div>
-    ${m !== 'docs' && html`<div class="tiny faint" style="margin:-4px 0 8px">${MEASURES[m].label[lang]}</div>`}
+    ${m !== 'docs' && html`<div class="tiny faint" style="margin:-4px 0 8px">${inLang(MEASURES[m].label, lang)}</div>`}
     ${rows.length === 0 ? html`<div class="small muted">${L('Sin datos en este conjunto.', 'No data in this dataset.')}</div>`
       : html`<div class="facet-rows">${top.map((r) => html`<button key=${r.name} class="facet-row" onClick=${() => see(r)} title=${r.name + ', ' + L('ver sus registros', 'see its records')}>
         <i style=${`width:${max ? Math.max(1, (share ? r.value : r.value / max) * 100) : 0}%`}></i><span class="ellipsis grow">${r.name || '—'}</span><b class="num">${fmtMeasure(m, r.value)}</b></button>`)}</div>`}
@@ -212,15 +213,15 @@ export function SummaryPanel({ ws }) {
     const has = new Set(facets.map((x) => x.level || 'f:' + x.field)); const anchor = e.currentTarget;
     const extra = FIELDS.filter((x) => !levelFields.has(x.id) && (kindOf(ws, x.id) === 'cat' || (x.type === 'list' && x.id !== 'db' && x.id !== 'gAuthors' && x.id !== 'affiliations' && x.id !== 'orcids' && x.id !== 'issn')));
     openMenu(anchor, [
-      ...FACET_GROUPS.flatMap(([label, ids]) => [{ head: tx(label) }, ...ids.map((id) => ({ label: LEVELS[id].label[lang], hint: tx(LEVELS[id].desc), on: has.has(id), icon: LEVELS[id].icon, onClick: () => !has.has(id) && save({ facets: [...facets, { level: id }] }) }))]),
-      ...(extra.length ? [{ head: L('Otras columnas', 'Other columns') }, ...extra.map((x) => ({ label: x.label[lang], icon: 'tag', on: has.has('f:' + x.id), onClick: () => !has.has('f:' + x.id) && save({ facets: [...facets, { field: x.id }] }) })),
+      ...FACET_GROUPS.flatMap(([label, ids]) => [{ head: tx(label) }, ...ids.map((id) => ({ label: inLang(LEVELS[id].label, lang), hint: tx(LEVELS[id].desc), on: has.has(id), icon: LEVELS[id].icon, onClick: () => !has.has(id) && save({ facets: [...facets, { level: id }] }) }))]),
+      ...(extra.length ? [{ head: L('Otras columnas', 'Other columns') }, ...extra.map((x) => ({ label: inLang(x.label, lang), icon: 'tag', on: has.has('f:' + x.id), onClick: () => !has.has('f:' + x.id) && save({ facets: [...facets, { field: x.id }] }) })),
         { label: L('Para contar otra columna, márcala como categoría con su icono en la hoja de datos', 'To count another column, mark it as a category with its icon in the data sheet'), off: true }] : []),
     ], { right: true, width: 320 });
   };
   const addAgg = (e) => {
     const anchor = e.currentTarget;
-    openMenu(anchor, [{ head: L('Columna numérica', 'Numeric column') }, ...NUMS.map((x) => ({ label: x.label[lang], icon: 'hash', keep: true,
-      onClick: () => openMenu(anchor, [{ head: x.label[lang] }, ...Object.entries(AGG).map(([fn, A]) => ({ label: tx(A.label), onClick: () => save({ aggs: [...aggs, { field: x.id, fn }] }) }))], { right: true, width: 240 }) }))], { right: true, width: 280 });
+    openMenu(anchor, [{ head: L('Columna numérica', 'Numeric column') }, ...NUMS.map((x) => ({ label: inLang(x.label, lang), icon: 'hash', keep: true,
+      onClick: () => openMenu(anchor, [{ head: inLang(x.label, lang) }, ...Object.entries(AGG).map(([fn, A]) => ({ label: tx(A.label), onClick: () => save({ aggs: [...aggs, { field: x.id, fn }] }) }))], { right: true, width: 240 }) }))], { right: true, width: 280 });
   };
   const Fig = ({ icon, value, label, sub, onClick, warn }) => html`<${onClick ? 'button' : 'div'} class=${'fig' + (onClick ? ' click' : '') + (warn ? ' warn' : '')} onClick=${onClick}>
     <${Icon} name=${icon} size=${19} /><div class="grow" style="min-width:0"><div class="v num">${value}</div><div class="k">${label}</div>${sub && html`<div class="s">${sub}</div>`}</div>
@@ -242,7 +243,7 @@ export function SummaryPanel({ ws }) {
       <${Fig} icon="alert" warn=${s.inVar.groups > 0} value=${fmt(s.inVar.groups)} label=${L('Afiliaciones con posibles variantes', 'Affiliations with possible variants')}
         sub=${s.inVar.groups ? L(`${fmt(s.inVar.names)} formas de escribir por unificar`, `${fmt(s.inVar.names)} spellings to unify`) : L('no se han detectado', 'none detected')} onClick=${s.inVar.groups && state.screen === 'project' ? toClean('institutions') : null} />
       ${aggs.map((g, i) => html`<div class="fig own" key=${i + g.field + g.fn}><${Icon} name="hash" size=${19} /><div class="grow" style="min-width:0"><div class="v num">${aggVals[i] ? fmt(aggVals[i].v, g.fn === 'mean' || g.fn === 'median' ? 2 : undefined) : '—'}</div>
-        <div class="k">${NUM[g.field]?.label[lang] || g.field}</div><div class="s">${tx(AGG[g.fn].label).toLowerCase()}${aggVals[i] ? L(` de ${fmt(aggVals[i].n)} documentos con dato`, ` over ${fmt(aggVals[i].n)} documents with a value`) : ''}</div></div>
+        <div class="k">${inLang(NUM[g.field]?.label, lang) || g.field}</div><div class="s">${tx(AGG[g.fn].label).toLowerCase()}${aggVals[i] ? L(` de ${fmt(aggVals[i].n)} documentos con dato`, ` over ${fmt(aggVals[i].n)} documents with a value`) : ''}</div></div>
         <button class="btn ghost sm icon" title=${L('Quitar', 'Remove')} onClick=${() => save({ aggs: aggs.filter((_, j) => j !== i) })}><${Icon} name="x" size=${13} /></button></div>`)}
     </div>
     <div class="sp-24"></div>

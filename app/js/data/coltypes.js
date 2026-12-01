@@ -4,6 +4,7 @@
 import { FIELD, DOC_TYPES, OA, SOURCE_TYPES, normDoi } from './schema.js';
 import { countryInfo } from './countries.js';
 import { touchData, logAction } from './workspace.js';
+import { toCatalan } from '../core/ca.js';
 
 export const KINDS = {
   text: { glyph: 'Abc', label: { es: 'Texto', en: 'Text' }, desc: { es: 'Texto libre, como un título o un resumen.', en: 'Free text, such as a title or an abstract.' } },
@@ -84,7 +85,7 @@ export function fixColumn(ws, f) {
   if (!old.length) return 0;
   const name = FIELD[f].label;
   logAction(ws, `Columna «${name.es}», ${c.fix.label.es.toLowerCase()} en ${old.length} registros.`, `Column "${name.en}", ${c.fix.label.en.toLowerCase()} in ${old.length} records.`);
-  ws.undo.push({ label: { es: `${c.fix.label.es} (${name.es})`, en: `${c.fix.label.en} (${name.en})` }, run: () => { for (const [r, v] of old) r[f] = v; } });
+  ws.undo.push({ label: { es: `${c.fix.label.es} (${name.es})`, en: `${c.fix.label.en} (${name.en})`, get ca() { return `${toCatalan(c.fix.label.es)} (${toCatalan(name.es)})`; } }, run: () => { for (const [r, v] of old) r[f] = v; } });
   touchData(ws);
   return old.length;
 }

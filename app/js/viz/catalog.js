@@ -1,7 +1,7 @@
 // What can be visualised: families → chart types, with plain-language explanations,
 // the data each one needs, the slots ("shelves") the builder shows and reading tips.
 import { uid } from '../core/util.js';
-import { levelCoverage, genderCoverage, LEVELS } from '../data/entities.js';
+import { levelCoverage, genderCoverage, LEVELS, MEASURES, DOC_MEASURES, DIMS } from '../data/entities.js';
 
 export const FAMILIES = {
   trend: { icon: 'iTrend', color: '#008ea2', tint: 'tint-teal', art: 'trend',
@@ -45,12 +45,18 @@ const S = {
   cols: { id: 'split', kind: 'split', place: 'bottom', required: true, label: { es: 'Columnas', en: 'Columns' } },
 };
 const TIME_Y = { ...S.measure, timeMeasures: true };
+// In the charts of a trend the units are the series, so the series are the level of analysis.
+// With `whole` the level may also be the dataset taken as one.
+const SERIES = { id: 'split', kind: 'split', layer: 'level', place: 'legend', whole: true, label: { es: 'Nivel de análisis', en: 'Level of analysis' }, hint: { es: '¿De quién o de qué es la evolución?', en: 'Whose evolution is it?' } };
+const SERIES_REQ = { ...SERIES, whole: false, required: true };
+/** The columns of a table: a list of indicators, each shown in its own way. */
+const COLUMNS = { id: 'columns', kind: 'columns', layer: 'measure', place: 'top', required: true, label: { es: 'Columnas', en: 'Columns' } };
 /** The units as the rows of a chart, named along its vertical axis. */
 const ROWS = { ...S.level, place: 'left' };
 
 export const TYPES = {
   /* ---------------- trend ---------------- */
-  timeBars: { family: 'trend', art: 'timeStacked', slots: [TIME_Y, S.split],
+  timeBars: { family: 'trend', art: 'timeStacked', slots: [SERIES, TIME_Y],
     label: { es: 'Barras por año', en: 'Bars per year' },
     desc: { es: 'El recuento de cada año, con la opción de apilar por tipo, vía de acceso abierto, país… La lectura más directa de volumen.', en: 'The count for each year, optionally stacked by type, open access route, country… The most direct reading of volume.' },
     tips: [
@@ -59,7 +65,7 @@ export const TYPES = {
       { es: 'Apila pocas categorías (hasta 5 o 6); el resto agrúpalas en «Otros».', en: 'Stack few categories (up to 5 or 6); group the rest as "Other".' },
       { es: 'Que algo crezca no es un hallazgo, porque casi toda la producción científica crece. Compara con una referencia.', en: 'Growth alone is not a finding, since nearly all scientific output grows. Compare against a reference.' },
     ] },
-  timeLine: { family: 'trend', art: 'timeLine', slots: [TIME_Y, S.split],
+  timeLine: { family: 'trend', art: 'timeLine', slots: [SERIES, TIME_Y],
     label: { es: 'Líneas y puntos', en: 'Lines & points' },
     desc: { es: 'La trayectoria de uno o varios elementos. La mejor opción para comparar ritmos y para indicadores relativos (%, medias).', en: 'The trajectory of one or several items. The best choice to compare paces and for relative indicators (%, means).' },
     tips: [
@@ -67,28 +73,28 @@ export const TYPES = {
       { es: 'Con más de 6 o 7 líneas deja de leerse; quédate con las que importan para tu pregunta.', en: 'Beyond 6 or 7 lines it stops being readable; keep those that matter for your question.' },
       { es: 'Las citas por año de publicación siempre caen al final, porque los trabajos recientes no han tenido tiempo de citarse.', en: 'Citations by publication year always fall at the end, because recent works have had no time to be cited.' },
     ] },
-  timeArea: { family: 'trend', art: 'timeArea', slots: [TIME_Y, S.splitReq],
+  timeArea: { family: 'trend', art: 'timeArea', slots: [SERIES_REQ, TIME_Y],
     label: { es: 'Áreas apiladas', en: 'Stacked areas' },
     desc: { es: 'El total y su composición a la vez, con lo que aporta cada categoría al conjunto en cada año.', en: 'The total and its composition at once, with what each category contributes each year.' },
     tips: [
       { es: 'Solo la categoría de la base se lee con precisión; las demás «flotan». Coloca abajo la más importante.', en: 'Only the bottom category reads precisely; the others "float". Put the most important one at the bottom.' },
       { es: 'Activa «porcentaje» para ver cambios de composición en vez de volumen.', en: 'Switch on "percentage" to see changes in composition rather than volume.' },
     ] },
-  timeStream: { family: 'trend', art: 'timeStream', slots: [TIME_Y, S.splitReq],
+  timeStream: { family: 'trend', art: 'timeStream', slots: [SERIES_REQ, TIME_Y],
     label: { es: 'Flujo (streamgraph)', en: 'Streamgraph' },
     desc: { es: 'Áreas que fluyen alrededor de un eje central. Muestra el auge y declive de temas o actores de forma orgánica.', en: 'Areas flowing around a central axis. Shows the rise and decline of topics or actors organically.' },
     tips: [
       { es: 'Es una figura de impresión general que no permite leer valores exactos. Acompáñala de cifras en el texto.', en: 'It gives an overall impression and exact values cannot be read. Back it with figures in the text.' },
       { es: 'Funciona bien con palabras clave o temas a lo largo de muchos años.', en: 'It works well with keywords or topics over many years.' },
     ] },
-  timeBump: { family: 'trend', art: 'timeBump', slots: [TIME_Y, S.splitReq],
+  timeBump: { family: 'trend', art: 'timeBump', slots: [SERIES_REQ, TIME_Y],
     label: { es: 'Ranking en el tiempo', en: 'Ranking over time' },
     desc: { es: 'Cómo cambian las posiciones, con quién sube, quién baja y quién se mantiene en cada periodo.', en: 'How positions change, with who rises, who falls and who holds in each period.' },
     tips: [
       { es: 'Muestra posiciones, no distancias. El primero y el segundo pueden estar casi empatados o muy separados.', en: 'It shows positions, not distances. First and second may be nearly tied or far apart.' },
       { es: 'Agrupa los años en periodos para que los cruces sean legibles.', en: 'Group years into periods so that crossings stay readable.' },
     ] },
-  timeHeat: { family: 'trend', art: 'timeHeat', slots: [{ ...S.colorMeasure, required: true, timeMeasures: true, label: { es: 'Indicador (color)', en: 'Indicator (colour)' } }, { ...S.splitReq, place: 'left', label: { es: 'Filas', en: 'Rows' } }],
+  timeHeat: { family: 'trend', art: 'timeHeat', slots: [{ ...SERIES_REQ, place: 'left', label: { es: 'Nivel de análisis (filas)', en: 'Level of analysis (rows)' } }, { ...S.colorMeasure, required: true, timeMeasures: true, label: { es: 'Indicador (color)', en: 'Indicator (colour)' } }],
     label: { es: 'Mapa de calor temporal', en: 'Temporal heatmap' },
     desc: { es: 'Una fila por elemento y una columna por año, donde la intensidad del color indica la actividad. Ideal para muchos elementos.', en: 'One row per item and one column per year, where colour intensity shows activity. Ideal for many items.' },
     tips: [
@@ -273,16 +279,103 @@ export const TYPES = {
     ] },
 
   /* ---------------- table ---------------- */
-  tableRank: { family: 'table', art: 'tableRank', slots: [ROWS],
+  tableRank: { family: 'table', art: 'tableRank', slots: [{ ...ROWS, label: { es: 'Nivel de análisis (filas)', en: 'Level of analysis (rows)' } }, COLUMNS],
     label: { es: 'Tabla de indicadores', en: 'Indicators table' },
-    desc: { es: 'Una fila por unidad y varias columnas de indicadores, con barras y tendencia integradas. Lista para un informe.', en: 'One row per unit and several indicator columns, with built-in bars and trend. Report-ready.' },
+    desc: { es: 'Una fila por unidad y una columna por indicador. Cada columna se enseña como cifra, barra, mapa de calor, círculo, densidad o tendencia. Lista para un informe.', en: 'One row per unit and one column per indicator. Each column is shown as a figure, a bar, a heat cell, a circle, a density or a trend. Report-ready.' },
     tips: [
       { es: 'Una buena tabla reúne de forma orgánica indicadores de volumen, impacto y contexto.', en: 'A good table brings together indicators of volume, impact and context organically.' },
       { es: 'Debe entenderse sola, con título completo, periodo y fuente de los datos.', en: 'It must stand alone, with full title, period and data source.' },
       { es: 'Evita tablas largas. Con 10–20 filas suele bastar. Interpretar una tabla no es leerla.', en: 'Avoid long tables. 10–20 rows are usually enough. Interpreting a table is not reading it out.' },
+      { es: 'Elige cómo se enseña cada columna según lo que quieras que se vea. La barra compara magnitudes, el mapa de calor deja ver patrones entre columnas y la densidad enseña cómo se reparten los documentos de cada fila.', en: 'Choose how each column is shown by what you want to be seen. The bar compares magnitudes, the heat cell lets patterns across columns show and the density tells how the documents of each row are spread.' },
     ] },
 };
 for (const [id, t] of Object.entries(TYPES)) t.id = id;
+
+/* ---------- what a figure is made of ---------- */
+// A figure first takes its level of analysis, who or what it is about, and then its indicators,
+// each in the zone of the chart that draws it; some charts also take a breakdown or a colour.
+// Each zone belongs to one of those three parts, and a part with no zone shows what the chart
+// sets by itself. The builder asks for the level before anything else.
+/** The part a zone belongs to: 'level', 'measure' for the indicators the chart needs, 'extra' for whatever refines it. */
+export const layerOf = (slot) => slot.layer || (slot.kind === 'level' ? 'level' : (slot.kind === 'measure' || slot.kind === 'columns') && slot.required ? 'measure' : 'extra');
+/** The value that says the level is the dataset taken as one, where a chart allows it. */
+export const WHOLE = '__all';
+export const WHOLE_LABEL = { es: 'Todos los documentos juntos', en: 'All documents together' };
+// What a chart sets by itself: its level when it draws one kind of unit only, and what it
+// counts when no indicator is chosen, with the dimension that count belongs to.
+const GIVEN = {
+  boxplot: { level: 'documents' }, density: { level: 'documents' },
+  heatmap: { measure: { dim: 'output', label: { es: 'Documentos en común', en: 'Documents in common' } } },
+  barShare: { measure: { dim: 'output', label: { es: 'Porcentaje de documentos', en: 'Share of documents' } } },
+  pictogram: { measure: { dim: 'output', label: { es: 'Parte de cada cien', en: 'Share out of a hundred' } } },
+  upset: { level: 'dbs', measure: { dim: 'output', label: { es: 'Documentos de cada combinación', en: 'Documents in each combination' } } },
+  netCollab: { measure: { dim: 'collab', label: { es: 'Documentos firmados en común', en: 'Documents signed together' } } },
+  netCooc: { measure: { dim: 'output', label: { es: 'Documentos en los que coinciden', en: 'Documents where they meet' } } },
+  netCitation: { level: 'documents', measure: { dim: 'impact', label: { es: 'Citas entre documentos del conjunto', en: 'Citations between documents of the dataset' } } },
+  netCocit: { measure: { dim: 'impact', label: { es: 'Documentos que los citan juntos', en: 'Documents citing them together' } } },
+  netCoupling: { measure: { dim: 'output', label: { es: 'Referencias compartidas', en: 'Shared references' } } },
+  mapChoro: { level: 'countries' }, mapBubbles: { level: 'countries' }, mapPoints: { level: 'institutions' },
+  mapFlows: { level: 'countries', measure: { dim: 'collab', label: { es: 'Documentos firmados en común', en: 'Documents signed together' } } },
+};
+/** What the chart of a view sets by itself: { level?: id, measure?: { dim, label } }. */
+export function givenBy(view) {
+  const g = GIVEN[view.type] || {};
+  // a pictogram coloured by inferred gender speaks of that dimension
+  if (view.type === 'pictogram' && DIMS[view.enc?.color]?.gender) return { ...g, measure: { ...g.measure, dim: 'gender' } };
+  return g;
+}
+/** What a zone holds: the level, an indicator, the columns of a table (when it has any) or, where allowed, the whole dataset. */
+export function slotValue(view, slot) {
+  if (slot.kind === 'level') return view.level || null;
+  if (slot.kind === 'columns') return tableColumns(view).length ? 'columns' : null;
+  const v = view.enc?.[slot.id] || null;
+  // a figure saved before the level was asked for has its indicator and no series: it speaks of the whole dataset
+  if (!v && slot.whole && (view.whole === true || (view.whole == null && Object.entries(view.enc || {}).some(([k, x]) => k !== slot.id && x)))) return WHOLE;
+  return v;
+}
+/** Does the figure need this zone filled before it can be drawn? */
+export const slotNeeded = (slot) => !!slot.required || !!slot.whole;
+
+/* ---------- the columns of a table ---------- */
+// How a column of the indicators table can show its values.
+export const COLUMN_FORMS = {
+  num: { icon: 'hash', label: { es: 'Cifra', en: 'Figure' }, tip: { es: 'Solo el valor.', en: 'The value alone.' } },
+  bar: { icon: 'summary', label: { es: 'Barra', en: 'Bar' }, tip: { es: 'Una barra proporcional al valor. Los porcentajes se miden sobre 100.', en: 'A bar in proportion to the value. Percentages are measured against 100.' } },
+  heat: { icon: 'table', label: { es: 'Mapa de calor', en: 'Heat cell' }, tip: { es: 'El fondo de la celda se oscurece con el valor.', en: 'The background of the cell darkens with the value.' } },
+  circle: { icon: 'iScatter', label: { es: 'Círculo', en: 'Circle' }, tip: { es: 'Un círculo de área proporcional al valor o, en los porcentajes, la parte del círculo que le corresponde.', en: 'A circle with its area in proportion to the value or, for percentages, the part of the circle that share takes.' } },
+  density: { icon: 'iDist', label: { es: 'Densidad', en: 'Density' }, tip: { es: 'Cómo se reparten los documentos de la fila según el dato del que sale el indicador, con la mediana marcada.', en: 'How the documents of the row are spread over the figure the indicator comes from, with the median marked.' } },
+  trend: { icon: 'iTrend', label: { es: 'Tendencia por año', en: 'Trend by year' }, tip: { es: 'La evolución año a año, por año de publicación.', en: 'The evolution year by year, by publication year.' } },
+};
+// The figure of each document an indicator is built from, which is what its density draws.
+const DOC_OF = { docs: 'year', frac: 'year', share: 'year', firstYear: 'year', lastYear: 'year', meanYear: 'year', cites: 'cites', cpd: 'cites', uncited: 'cites', citesWos: 'citesWos', citesScopus: 'citesScopus', citesOpenalex: 'citesOpenalex',
+  fwci: 'fwci', top10: 'pctile', avgAuthors: 'nAuthors', intl: 'nCountries', wShare: 'wShare', citesIn: 'citesIn', selfShare: 'selfShare' };
+// What is added up year by year for the trend of an indicator.
+const YEARLY = { docs: 'docs', frac: 'docs', share: 'docs', cites: 'cites', citesWos: 'citesWos', citesScopus: 'citesScopus', citesOpenalex: 'citesOpenalex', citesIn: 'citesIn' };
+/** The document-level figure behind an indicator, or null. */
+export const docFigure = (id) => DOC_OF[id] || null;
+/** The document-level figure a yearly trend of an indicator adds up, or null. */
+export const yearlyFigure = (id) => YEARLY[id] || null;
+/** Can a column of this indicator be shown in this form, at this level? */
+export function formFits(form, id, level) {
+  if (!COLUMN_FORMS[form]) return false;
+  if (level === 'documents') return form !== 'density' && form !== 'trend' && (form !== 'circle' || id !== 'year');
+  if (form === 'density') return !!DOC_OF[id];
+  if (form === 'trend') return !!YEARLY[id];
+  return true;
+}
+/**
+ * The columns of a table as they are drawn: [{ id, as, value }], with `as` one of
+ * COLUMN_FORMS and `value` whether the figure is written. Tables saved before each column
+ * had a form get what they showed then, a bar on the column that sorts and figures elsewhere.
+ */
+export function tableColumns(view) {
+  const o = view.opts || {}; const docs = view.level === 'documents'; const known = docs ? DOC_MEASURES : MEASURES;
+  let ids = Array.isArray(o.columns) ? o.columns : [];
+  if (!ids.length && !view.proposal) ids = docs ? ['year', 'cites', 'nAuthors'] : ['docs', 'cites', 'cpd'];   // a table from before the columns were chosen
+  ids = ids.filter((id, i) => known[id] && ids.indexOf(id) === i);
+  const show = o.colShow && typeof o.colShow === 'object' ? o.colShow : null; const sort = ids.includes(o.sortCol) ? o.sortCol : ids[0];
+  return ids.map((id) => { const want = show?.[id]?.as || (show ? 'num' : id === sort ? 'bar' : 'num'); return { id, as: formFits(want, id, view.level) ? want : 'num', value: show?.[id]?.value !== false }; });
+}
 /**
  * What a chart draws on an axis without anyone choosing it: the years of a trend, the count of
  * a histogram. [{ place, label, value }], for the builder to show beside the zones.
@@ -399,7 +492,7 @@ export function newView(typeId, p) {
     case 'mapChoro': v.enc = { color: 'docs' }; break;
     case 'mapBubbles': v.enc = { size: 'docs', color: null }; break;
     case 'mapPoints': v.enc = { size: 'docs' }; break;
-    case 'tableRank': v.opts.columns = ['docs', 'cites', 'cpd', ...(p.norm >= 0.5 ? ['fwci', 'top10'] : []), 'oaShare', 'intl']; v.opts.spark = true; break;
+    case 'tableRank': v.opts.columns = ['docs', 'cites', 'cpd', ...(p.norm >= 0.5 ? ['fwci', 'top10'] : []), 'oaShare', 'intl']; v.opts.colShow = { docs: { as: 'bar' } }; v.opts.spark = false; break;
     default: break;
   }
   if (t.family === 'network') Object.assign(v.opts, { minOcc: null, maxNodes: 150, counting: 'full', normalize: 'association', algorithm: 'leiden', resolution: 1, starts: 10, layout: 'vos', sizeBy: 'occ', view: 'clusters', labels: 'auto', linkShare: 100, linkShape: 'curve', unit: 'items', exclude: [] });
@@ -416,18 +509,16 @@ export function blankView(v) {
   const slots = TYPES[v.type].slots; if (!slots.length) return v;
   v.proposal = { level: v.level, enc: { ...v.enc } };
   if (slots.some((s) => s.kind === 'level')) v.level = null;
-  for (const s of slots) if (s.kind !== 'level') v.enc[s.id] = null;
+  for (const s of slots) if (s.kind !== 'level' && s.kind !== 'columns') v.enc[s.id] = null;
+  // where the level may be the whole dataset, that is chosen too
+  if (slots.some((s) => s.whole)) v.whole = false;
   // the columns of a table are its indicators: they are chosen too, never placed beforehand
   if (v.type === 'tableRank') { v.proposal.columns = v.opts.columns || []; v.opts.columns = []; }
   return v;
 }
-/** The columns of the indicators table, as one more thing a figure may lack. */
-export const COLUMNS_SLOT = { id: 'columns', kind: 'columns', required: true, label: { es: 'Columnas', en: 'Columns' } };
-/** The required slots of a view that are still empty, in the order of the chart. */
+/** The zones of a view that must be filled and are still empty, in the order of the chart. */
 export function missingSlots(view) {
-  const out = TYPES[view.type].slots.filter((s) => s.required && (s.kind === 'level' ? !view.level : !view.enc[s.id]));
-  if (view.type === 'tableRank' && view.proposal && !(view.opts.columns || []).length) out.push(COLUMNS_SLOT);
-  return out;
+  return TYPES[view.type].slots.filter((s) => slotNeeded(s) && !slotValue(view, s));
 }
 /** Is every required slot of the view filled? Returns the first missing slot or null. */
 export const missingSlot = (view) => missingSlots(view)[0] || null;

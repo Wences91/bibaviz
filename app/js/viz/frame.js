@@ -4,6 +4,7 @@
 import { INK, INK2, INK3, GRID, AXIS, SURFACE, SERIF, typography } from './theme.js';
 import { fmt, fmtCompact, pct, escapeHtml } from '../core/util.js';
 import { MEASURES, DOC_MEASURES } from '../data/entities.js';
+import { inLang } from '../core/ca.js';
 
 const d3 = window.d3;
 let ctx = null;
@@ -43,7 +44,7 @@ export function measureFormat(id, compact = false) {
 }
 export function measureLabel(id, lang) {
   const m = MEASURES[id] || DOC_MEASURES[id];
-  return m ? m.label[lang] || m.label.es : id;
+  return m ? inLang(m.label, lang) || m.label.es : id;
 }
 
 /* ---------- stage ---------- */

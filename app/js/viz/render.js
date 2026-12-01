@@ -13,6 +13,7 @@ import * as dist from './charts-dist.js';
 import * as net from './charts-net.js';
 import * as geo from './charts-map.js';
 import * as table from './charts-table.js';
+import { inLang, tr } from '../core/ca.js';
 
 const RENDERERS = {
   timeBars: trend.timeBars, timeLine: trend.timeLine, timeArea: trend.timeArea, timeStream: trend.timeStream, timeBump: trend.timeBump, timeHeat: trend.timeHeat,
@@ -39,9 +40,8 @@ export function autoNote(ctx) {
   const dbs = [...new Set(ctx.records.flatMap((r) => r.db))].map((d) => DBS[d]?.name || d);
   const yr = yearRange(ctx.records); const n = ctx.records.length;
   const filtered = n !== ctx.ws.records.length;
-  return ctx.lang === 'es'
-    ? `Fuente: ${dbs.join(', ')}. ${fmt(n)} documentos${filtered ? ` (de ${fmt(ctx.ws.records.length)})` : ''}${yr ? `, ${yr[0]}–${yr[1]}` : ''}`
-    : `Source: ${dbs.join(', ')}. ${fmt(n)} documents${filtered ? ` (of ${fmt(ctx.ws.records.length)})` : ''}${yr ? `, ${yr[0]}–${yr[1]}` : ''}`;
+  const of = filtered ? tr(ctx.lang, ` (de ${fmt(ctx.ws.records.length)})`, ` (of ${fmt(ctx.ws.records.length)})`) : ''; const span = yr ? `, ${yr[0]}–${yr[1]}` : '';
+  return tr(ctx.lang, `Fuente: ${dbs.join(', ')}. ${fmt(n)} documentos${of}${span}`, `Source: ${dbs.join(', ')}. ${fmt(n)} documents${of}${span}`);
 }
 
 /* ---------- defence against views that cannot be drawn ---------- */
@@ -99,12 +99,12 @@ export function renderView(el, view, ctx, w, h) {
   try {
     const fn = RENDERERS[view.type];
     const why = unusable(view);
-    if (!ctx.records.length) emptyMessage(st, ctx.lang === 'es' ? 'Ningún registro cumple los filtros' : 'No records match the filters');
-    else if (why) emptyMessage(st, why[ctx.lang] || why.es);
+    if (!ctx.records.length) emptyMessage(st, tr(ctx.lang, 'Ningún registro cumple los filtros', 'No records match the filters'));
+    else if (why) emptyMessage(st, inLang(why, ctx.lang) || why.es);
     else out = fn ? fn(st, view, ctx) || {} : {};
   } catch (e) {
     console.error(e);
-    emptyMessage(st, (ctx.lang === 'es' ? 'No se pudo dibujar. ' : 'Could not draw. ') + (e.message || e));
+    emptyMessage(st, tr(ctx.lang, 'No se pudo dibujar. ', 'Could not draw. ') + (e.message || e));
   }
   if (out.plot) drawAnnotations(st, view, out.plot, ctx.onAnnotationMove);
   return { ...out, svg: st.svg.node() };

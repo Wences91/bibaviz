@@ -19,7 +19,7 @@ window.__bibaviz = { state, setState, importPicked };
 // The desktop window asks before closing: finish any save in progress first.
 window.bibavizDesktop?.onBeforeClose?.(flushSaves);
 
-initLang();
+await initLang();
 initTheme();
 await loadCountries();
 render(html`<${App} />`, document.getElementById('app'));

@@ -64,29 +64,48 @@ program. The full references, with their links, are under *About* inside the app
 
 ## The figures
 
-They are built by dragging fields onto the zones of the chart (axes, size, colour, breakdown) or
-onto the figure itself. A new figure starts empty and says what it lacks, including those the
-guided analysis advises, because what matters is deciding what is measured, at which level and
-with which indicator. What fits the data is suggested, but never placed on its own. If the zone
-already holds a field, the one dropped replaces it, and any zone can be emptied. Each zone sits
-where the chart draws what it holds, with the Y axis upright on the left, the X axis below and
-colour and size above, next to the legend. Fields are arranged as in the author's own writings,
-first the **dimension** (scientific output, scientific impact, collaboration, societal impact,
-open access, leadership and inferred gender), then the **level of analysis** and last the
-**indicators** of that dimension. Levels are grouped by what they answer (who, where it is
-published, about what, document by document) and are the same, in the same order, in every chart
-that compares units. Indicators of one kind are gathered under a category, such as citations,
-normalised impact or self-citations. The remaining options live in a side panel that can stay
-closed. Every chart type comes with **tips** on how to use and read it.
+A figure is built in two moves, the same in every chart. First comes the **level of analysis**,
+that is, who or what it is about. Levels are shown as a stack of layers in perspective. The largest,
+on top, is the one that gathers most, such as a country or a field, and the smallest, at the
+bottom, is the finest, such as an author, a keyword or each document on its own. In the trends,
+the layer of all documents together, not divided, goes on top of them all. Tabs with an icon, above the stack, change the
+question (who, where it is published, about what or, in some figures, the characteristics of the
+document, such as its type or its open access route) and the layers shown with it, and a line
+under them says what each one answers. Each layer is
+tied to its name and is chosen with a click. Layers with no data appear dimmed with their
+coverage. Nothing else is offered until there is a level.
+
+Then come the **indicators**, each to its space. The figure shows its skeleton with large spaces
+where the chart draws what they hold, the Y axis upright on the left, the X axis below and
+colour and size above, next to the legend. At the left sit the **dimensions** (scientific
+output, scientific impact, collaboration, societal impact, open access, leadership and inferred
+gender, as in the author's own writings), each with its indicators, which are dragged to the
+space they belong to. Starting to drag marks the spaces the indicator fits. A new figure starts
+empty, including those the guided analysis advises, and what fits the data is suggested, but
+never placed on its own, because what matters is deciding what is measured, at which level and
+with which indicator. What a chart sets by itself, such as the level of a map or what a network
+counts, is shown as given. Once the figure is drawn, dragging a field over it brings up the
+spaces it fits, with what it would replace in each, and any space can be emptied. Indicators of
+one kind are gathered under a category, such as citations, normalised impact or self-citations.
+The remaining options live in a side panel that can stay closed. Every chart type comes with
+**tips** on how to use and read it.
+
+In the **indicators table** every indicator chosen is a column, and each column decides how it
+is shown. It can be the figure alone, a bar, a heat cell, a circle (with its area in proportion
+to the value or, for percentages, with the part that share takes), the density of the documents
+of the row over the figure the indicator comes from, with the median marked, or its trend by
+publication year. In all of them the figure can be written or left out. Columns can be
+reordered, and a click on the name of one sorts the table by it. The density of citations and of
+other highly skewed figures is drawn on a logarithmic scale, and the header says so.
 
 | Family | Types |
 |---|---|
 | Evolution & trends | bars per year, lines and points, stacked areas, streamgraph, ranking over time, temporal heatmap |
 | Comparison & benchmarking | scatter plot, lollipop, ranked bars, dumbbell, heatmap, slope chart between two periods |
 | Distributions | histogram, box plot, density, treemap, concentration curve (Lorenz/Gini), composition, people pictogram, overlap between databases |
-| Network analysis | collaboration, thematic co-occurrence map, direct citation, co-citation, bibliographic coupling; with four layouts, Leiden or Louvain clusters, clusters with an editable name written in their colour on the map, which can be taken as the unit (network of clusters and scatter plot), centralities, nodes that keep apart or are left to overlap, and adjustable opacity |
+| Network analysis | collaboration, thematic co-occurrence map, direct citation, co-citation, bibliographic coupling; with four layouts, Leiden or Louvain clusters, clusters with an editable name written in their colour on the map, which can be taken as the unit (network of clusters and scatter plot), centralities, nodes that keep apart or are left to overlap, adjustable opacity, Pathfinder pruning of the links and the detail of what is behind each one |
 | Geographic map | choropleths, bubbles, collaboration between countries, geolocated institutions |
-| Tables | indicators table with bars and trend |
+| Tables | indicators table, with each column as a figure, a bar, a heat cell, a circle, a density or a trend |
 
 All analysis options and levels are always shown. The corner of each one carries the share of
 records that hold the data it needs, and those that cannot be built with the dataset appear
@@ -150,6 +169,23 @@ of the team (women only, mixed, men only). The colours are violet and green, not
   links as they are normalised, and the medians as reference. Each cluster carries the name of
   its two main items until another one is written, which goes to the legend, the map, the diagram
   and the exported data.
+- **Pruning of the links.** When a network has too many links to be read, Pathfinder pruning
+  leaves only the strongest paths. It is the PFNET(r = ∞, q = n − 1) network of Schvaneveldt,
+  Durso and Dearholt (1989), in which the strength of a path is that of its weakest link and a
+  link is kept when no other path between its two ends is stronger than it. It is computed with
+  the MST-Pathfinder algorithm of Quirin, Cordón, Guerrero-Bote, Vargas-Quesada and Moya-Anegón
+  (2008), which takes the links from the strongest to the weakest as Kruskal's algorithm does
+  and judges together those that weigh the same, so the result is the union of all the maximum
+  spanning trees and no node is cut off. It is applied to the links as they are normalised. It
+  only affects what is drawn, because clusters, layout and centrality always use every link. In
+  direct citation every link weighs the same and there is nothing to prune. Checked against the
+  definition on the karate club network.
+- **What is behind a link.** A click on a link opens, under the network, a window with what that
+  link stands for, read again from the records. These are the documents two authors,
+  institutions or countries sign together, the documents where two keywords meet, the document
+  that cites and the one cited, the documents of the dataset that cite two references together,
+  or the references shared by two documents or by the documents of two units. Between two
+  clusters they are the links of their items.
 - **Network centrality.** Degree and strength (Freeman, 1978; Barrat et al., 2004), betweenness
   (Freeman, 1977) with the algorithm of Brandes (2001) on unweighted shortest paths, harmonic
   closeness (Marchiori and Latora, 2000) and eigenvector (Bonacich, 1972) on the weights of the

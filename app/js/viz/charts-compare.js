@@ -6,9 +6,9 @@ import { fold } from '../core/util.js';
 import { colorScale, ramp, palette, textOn, isGenderKey, genderColor, genderSort, OTHER, NEUTRAL, INK, INK2, INK3, SURFACE, GRID, EMPTY } from './theme.js';
 import { GENDER, TEAM } from '../data/gender.js';
 import { legendRow, axisX, axisY, numScale, logTicks, hover, measureFormat, measureLabel, textWidth, fitText, emptyMessage, refValue, placeLabels, drawLabels, labelSet, yLabelWidth } from './frame.js';
+import { inLang, tr } from '../core/ca.js';
 
 const d3 = window.d3;
-const tr = (lang, es, en) => (lang === 'es' ? es : en);
 
 /** Units of the view's level, after the minimum-documents threshold. */
 export function unitsOf(view, ctx, level = view.level) {
@@ -31,10 +31,10 @@ export function unitLabel(e, ctx, view) {
 export function dimLabel(dim, value, lang) {
   if (value == null || value === '') return tr(lang, 'Sin dato', 'No data');
   if (dim === 'mainCountry' || dim === 'firstCountry') return countryName(value, lang);
-  if (dim === 'teamGender') return TEAM[value]?.[lang] || value;
-  if (isGenderKey(dim)) return GENDER[value]?.[lang] || value;
-  if (dim === 'type') return DOC_TYPES[value]?.[lang] || value;
-  if (dim === 'oa') return OA[value]?.[lang] || value;
+  if (dim === 'teamGender') return inLang(TEAM[value], lang) || value;
+  if (isGenderKey(dim)) return inLang(GENDER[value], lang) || value;
+  if (dim === 'type') return inLang(DOC_TYPES[value], lang) || value;
+  if (dim === 'oa') return inLang(OA[value], lang) || value;
   return String(value);
 }
 /** Colour encoding of a set of units: categorical dimension, sequential measure or none. */
@@ -43,21 +43,21 @@ export function colorEncoding(view, units, lang, channel = 'color') {
   if (!c) return { kind: 'none', of: () => palette(view)[0], legend: null };
   if (isGenderKey(c)) { // fixed colours and order: women, (mixed,) men, undetermined
     const keys = genderSort([...new Set(units.map((e) => e[c] || 'U'))]);
-    return { kind: 'cat', of: (e) => genderColor(e[c] || 'U'), legend: { type: 'cat', title: DIMS[c].label[lang], items: keys.map((k) => ({ name: dimLabel(c, k, lang), color: genderColor(k) })) } };
+    return { kind: 'cat', of: (e) => genderColor(e[c] || 'U'), legend: { type: 'cat', title: inLang(DIMS[c].label, lang), items: keys.map((k) => ({ name: dimLabel(c, k, lang), color: genderColor(k) })) } };
   }
   if (DIMS[c]) {
     const counts = d3.rollup(units, (v) => v.length, (e) => e[c] || '');
     const keys = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     const top = keys.slice(0, 7); const scale = colorScale(top, view);
     return { kind: 'cat', of: (e) => (top.includes(e[c] || '') ? scale(e[c] || '') : OTHER),
-      legend: { type: 'cat', title: DIMS[c].label[lang], items: [...top.map((k) => ({ name: dimLabel(c, k, lang), color: scale(k) })), ...(keys.length > 7 ? [{ name: tr(lang, 'Otros', 'Other'), color: OTHER }] : [])] } };
+      legend: { type: 'cat', title: inLang(DIMS[c].label, lang), items: [...top.map((k) => ({ name: dimLabel(c, k, lang), color: scale(k) })), ...(keys.length > 7 ? [{ name: tr(lang, 'Otros', 'Other'), color: OTHER }] : [])] } };
   }
   const vals = units.map((e) => e[c]).filter((v) => v != null); const lo = d3.min(vals) ?? 0; const hi = d3.max(vals) ?? 1; const fn = ramp(view);
   const t = d3.scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([0.12, 1]).clamp(true);
   return { kind: 'seq', of: (e) => (e[c] == null ? NEUTRAL : fn(t(e[c]))), legend: { type: 'ramp', title: measureLabel(c, lang), fn: (x) => fn(0.12 + x * 0.88), domain: [lo, hi], fmt: measureFormat(c, true) } };
 }
 function tipRows(e, ids, lang) {
-  return ids.filter(Boolean).filter((id, i, a) => a.indexOf(id) === i).map((id) => [DIMS[id] ? DIMS[id].label[lang] : measureLabel(id, lang), DIMS[id] ? dimLabel(id, e[id], lang) : measureFormat(id)(e[id])]);
+  return ids.filter(Boolean).filter((id, i, a) => a.indexOf(id) === i).map((id) => [DIMS[id] ? inLang(DIMS[id].label, lang) : measureLabel(id, lang), DIMS[id] ? dimLabel(id, e[id], lang) : measureFormat(id)(e[id])]);
 }
 const needLevel = (st) => emptyMessage(st, tr(st.lang, 'Elige el nivel de análisis para empezar', 'Choose the level of analysis to begin'));
 

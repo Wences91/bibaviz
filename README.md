@@ -21,9 +21,9 @@
 
 Bib-a-Viz is an open-source app to process bibliographic data and build bibliometric
 visualisations in a quick, guided and very visual way. It runs on the desktop (macOS, Windows
-and Linux) and in the browser, in English and Spanish. It serves those who are starting as much
-as those who already master these analyses, because it proposes, warns and explains, but does
-not decide for you.
+and Linux) and in the browser, in English, Spanish and Catalan. It serves those who are starting
+as much as those who already master these analyses, because it proposes, warns and explains,
+but does not decide for you.
 
 > **Beta.** Bib-a-Viz is a made-to-measure tool that EC3metrics is designing out of its experience
 > in bibliometrics. It may contain errors and its features may change, so check what you get
@@ -57,20 +57,22 @@ not decide for you.
 
 **Figures that do not decide for you.**
 
-<p align="center"><img src="docs/img/builder.gif" width="860" alt="Building a figure. It starts empty, an indicator and a breakdown are dragged to their zones and it is exported with its method note"></p>
+<p align="center"><img src="docs/img/builder.gif" width="860" alt="Building a figure. It starts empty, the level of analysis is chosen on a stack of layers, an indicator is dragged to its space and it is exported with its method note"></p>
 
-A new figure starts empty and says what it lacks. You drag each field to its zone, which sits
-where the chart draws it, and what fits the data is suggested but never placed on its own. Every
-option is always in view, with the share of records that hold the data it needs.
+A new figure starts empty. First you choose the level of analysis on a stack of layers, from the
+largest, which gathers most, such as a country, to the finest, such as an author or each document.
+Then you drag each indicator, arranged by dimension, to its space, which sits where the chart
+draws it. What fits the data is suggested but never placed on its own. Every option is always in
+view, with the share of records that hold the data it needs.
 
 | Family | Charts |
 |---|---|
 | Evolution & trends | bars per year, lines, stacked areas, streamgraph, ranking over time, temporal heatmap |
 | Comparison & benchmarking | scatter plot, lollipop, ranked bars, dumbbell, heatmap, slope chart |
 | Distributions | histogram, box plot, density, treemap, concentration curve, composition, people pictogram, overlap between databases |
-| Network analysis | collaboration, thematic map, direct citation, co-citation and bibliographic coupling, with four layouts, Leiden or Louvain clusters and centralities |
+| Network analysis | collaboration, thematic map, direct citation, co-citation and bibliographic coupling, with four layouts, Leiden or Louvain clusters, centralities, Pathfinder pruning and the detail of what is behind each link |
 | Geographic map | choropleths, bubbles, collaboration between countries, geolocated institutions |
-| Tables | indicators table with bars and trend |
+| Tables | indicators table, with each column as a figure, a bar, a heat cell, a circle, a density or a trend |
 
 Figures are exported to SVG, PNG and CSV, by default with a **method note** next to them that
 states the sources, the indicators, the method and the limits.
@@ -165,7 +167,7 @@ limitations.
 
 If you use Bib-a-Viz in a piece of work, cite the app with the version you used.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.3.1) [Computer software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.4.0) [Computer software]. EC3metrics.
 
 The methods and resources of others are cited apart, with the references of
 [Methods](docs/METHODS.md) and of *About* inside the app.

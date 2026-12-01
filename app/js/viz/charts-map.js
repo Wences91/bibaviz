@@ -4,9 +4,9 @@ import { allCountries, countryName } from '../data/countries.js';
 import { ramp, palette, NEUTRAL, INK, INK2, SURFACE, LAND } from './theme.js';
 import { legendRow, sizeKey, showTip, hideTip, emptyMessage, placeLabels, drawLabels, labelSet, measureFormat, measureLabel } from './frame.js';
 import { fmt } from '../core/util.js';
+import { tr } from '../core/ca.js';
 
 const d3 = window.d3; const topojson = window.topojson;
-const tr = (lang, es, en) => (lang === 'es' ? es : en);
 const REGIONS = { europe: [[-24, 34], [44, 71]], americas: [[-168, -56], [-30, 72]], asia: [[42, -47], [179, 56]], africa: [[-20, -36], [54, 38]] };
 
 let world = null; let loading = null;

@@ -8,9 +8,9 @@ import { colorScale, palette, textOn, isGenderKey, genderColor, genderSort, OTHE
 import { DIMS } from '../data/entities.js';
 import { legendRow, axisX, axisY, numScale, logTicks, hover, measureFormat, measureLabel, textWidth, fitText, wrapText, emptyMessage, yLabelWidth } from './frame.js';
 import { unitsOf, colorEncoding, unitLabel, dimLabel } from './charts-compare.js';
+import { inLang, tr } from '../core/ca.js';
 
 const d3 = window.d3;
-const tr = (lang, es, en) => (lang === 'es' ? es : en);
 const needLevel = (st) => emptyMessage(st, tr(st.lang, 'Elige el nivel de análisis para empezar', 'Choose the level of analysis to begin'));
 
 /** Records grouped by a level (top N groups by size). 'years' sorts chronologically. */
@@ -42,7 +42,7 @@ export function histogram(st, view, ctx) {
   const left = st.pad + yLabelWidth(yt.map((v) => fmt(v)), th) + 8; const top = st.top + th.label + 30; const bottom = st.h - st.bottom - th.tick - th.label * 1.25 - 20; const right = st.w - st.pad - 6;
   y.range([bottom, top]);
   const x = d3.scaleLinear().domain([bins[0].x0, bins[bins.length - 1].x1]).range([left, right]);
-  const g = st.svg.append('g'); const unit = LEVELS[view.level].label[lang];
+  const g = st.svg.append('g'); const unit = inLang(LEVELS[view.level].label, lang);
   axisY(g, y, { x: left, x1: right, th, values: yt, fmtTick: (v) => fmt(v), title: unit + (view.opts.logY ? ' (log)' : ''), grid: view.opts.grid !== false, y0: top });
   axisX(g, x, { y: bottom, th, x0: left, x1: right, fmtTick: f, ticks: Math.min(10, bins.length), title: measureLabel(M, lang) + (view.opts.clipTail ? tr(lang, ' (cola agrupada en el último tramo)', ' (tail grouped in the last bin)') : '') });
   for (const b of bins) {
@@ -183,7 +183,7 @@ export function lorenz(st, view, ctx) {
   const size = Math.min(st.w - st.pad * 2 - 60, st.h - st.top - st.bottom - th.tick - th.label * 2.6 - 30);
   const left = st.pad + 46 + Math.max(0, (st.w - st.pad * 2 - 60 - size) / 2); const top = st.top + th.label + 18; const bottom = top + size; const right = left + size;
   const x = d3.scaleLinear().domain([0, 1]).range([left, right]); const y = d3.scaleLinear().domain([0, 1]).range([bottom, top]);
-  const g = st.svg.append('g'); const unit = LEVELS[view.level].label[lang].toLowerCase();
+  const g = st.svg.append('g'); const unit = inLang(LEVELS[view.level].label, lang).toLowerCase();
   axisY(g, y, { x: left, x1: right, th, fmtTick: pc, ticks: 5, title: tr(lang, `% acumulado de ${measureLabel(M, lang).toLowerCase()}`, `Cumulative % of ${measureLabel(M, lang).toLowerCase()}`), grid: view.opts.grid !== false, y0: top });
   axisX(g, x, { y: bottom, th, x0: left, x1: right, fmtTick: pc, ticks: 5, title: tr(lang, `% acumulado de ${unit} (de menor a mayor)`, `Cumulative % of ${unit} (lowest to highest)`) });
   g.append('line').attr('x1', left).attr('y1', bottom).attr('x2', right).attr('y2', top).attr('stroke', INK3).attr('stroke-dasharray', '4 3');
@@ -213,8 +213,8 @@ export function barShare(st, view, ctx) {
   if (!rows.length) return emptyMessage(st, tr(lang, 'No hay datos para esa composición', 'No data for that composition'));
   const order = isGenderKey(view.level) ? genderSort([...totals.keys()]) : [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k); const parts = order.slice(0, 7); const hasOther = order.length > 7;
   const color = colorScale(parts, view, view.level);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'rect', title: P.label[lang], items: [...parts.map((k) => ({ name: displayName(view.level, k, lang), color: color(k) })), ...(hasOther ? [{ name: tr(lang, 'Otros', 'Other'), color: OTHER }] : [])] }]);
-  const names = rows.map((g) => g.name || tr(lang, 'Todo el conjunto', 'Whole dataset')); const labelW = Math.min(st.w * 0.3, Math.max(...names.map((n) => textWidth(n, th.tick))) + 4);
+  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'rect', title: inLang(P.label, lang), items: [...parts.map((k) => ({ name: displayName(view.level, k, lang), color: color(k) })), ...(hasOther ? [{ name: tr(lang, 'Otros', 'Other'), color: OTHER }] : [])] }]);
+  const names = rows.map((g) => g.name || tr(lang, 'Todos los documentos', 'All documents')); const labelW = Math.min(st.w * 0.3, Math.max(...names.map((n) => textWidth(n, th.tick))) + 4);
   const left = st.pad + labelW + 10; const top = st.top + lh + 8; const right = st.w - st.pad - 60; const bottom = st.h - st.bottom - th.tick - 16;
   const rowH = Math.min(46, (bottom - top) / rows.length);
   const y = d3.scaleBand().domain(rows.map((g) => g.key)).range([top, top + rowH * rows.length]).padding(0.24);
@@ -299,11 +299,11 @@ export function pictogram(st, view, ctx) {
   for (const cols of [10, 20, 25, 5, 50]) { if (N % cols) continue; const rows = N / cols; const cell = Math.min(areaW / cols, areaH / (rows * 2.25)); if (!best || cell > best.cell) best = { cols, rows, cell }; }
   const { cols, cell } = best; const cw = cell; const chh = cell * 2.25; const k = (cell * 0.78) / 10;
   const gx = st.pad + Math.max(0, (areaW - cols * cw) / 2); const gy = top + Math.max(0, (areaH - best.rows * chh) / 2);
-  const g = st.svg.append('g'); const unit = LEVELS[view.level].label[lang].toLowerCase();
+  const g = st.svg.append('g'); const unit = inLang(LEVELS[view.level].label, lang).toLowerCase();
   seq.forEach((c, i) => {
     const x = gx + (i % cols) * cw + (cw - 10 * k) / 2; const y = gy + Math.floor(i / cols) * chh + (chh - 22.4 * k) / 2;
     hover(g.append('path').attr('d', PERSON).attr('transform', `translate(${x},${y}) scale(${k})`).attr('fill', colorOf(c)).datum(c),
-      (d) => ({ title: d.name, rows: [['%', fmt(d.share * 100, 1) + ' %'], [LEVELS[view.level].label[lang], fmt(d.n)]] }));
+      (d) => ({ title: d.name, rows: [['%', fmt(d.share * 100, 1) + ' %'], [inLang(LEVELS[view.level].label, lang), fmt(d.n)]] }));
   });
   g.append('text').attr('x', gx).attr('y', gy + best.rows * chh + th.note * 1.5).attr('font-size', th.note).attr('fill', INK3)
     .text(tr(lang, `Cada figura representa el ${fmt(100 / N, 1)} % de ${fmt(total)} ${unit}`, `Each figure stands for ${fmt(100 / N, 1)}% of ${fmt(total)} ${unit}`)
@@ -312,7 +312,7 @@ export function pictogram(st, view, ctx) {
   const headH = th.label + 12; const sx = st.w - st.pad - sideW; const rowH = Math.min(86, (areaH + capH - headH) / cats.length);
   let sy = top + Math.max(0, (areaH + capH - headH - rowH * cats.length) / 2);
   const digits = d3.sum(cats, (c) => Math.round(c.share * 100)) === 100 ? 0 : 1; const pc = (c) => fmt(c.share * 100, digits) + ' %';
-  g.append('text').attr('x', sx).attr('y', sy + th.label).attr('font-size', th.label).attr('font-weight', 600).attr('fill', INK).text(DIMS[D]?.label[lang] || '');
+  g.append('text').attr('x', sx).attr('y', sy + th.label).attr('font-size', th.label).attr('font-weight', 600).attr('fill', INK).text(inLang(DIMS[D]?.label, lang) || '');
   sy += headH;
   for (const c of cats) {
     const big = Math.min(34, rowH * 0.42) * th.s;
@@ -322,5 +322,5 @@ export function pictogram(st, view, ctx) {
     g.append('text').attr('x', tx).attr('y', sy + big * 0.86 + th.label * 1.35).attr('font-size', th.label).attr('fill', INK2).text(`${fitText(c.name, sideW - big - 70, th.label)} | ${fmt(c.n)}`);
     sy += rowH;
   }
-  return { plot: null, shown: total, csv: () => [[DIMS[D]?.label[lang] || '', unit, '%'], ...cats.map((c) => [c.name, c.n, (c.share * 100).toFixed(2)])].map((r) => r.join(',')).join('\r\n') };
+  return { plot: null, shown: total, csv: () => [[inLang(DIMS[D]?.label, lang) || '', unit, '%'], ...cats.map((c) => [c.name, c.n, (c.share * 100).toFixed(2)])].map((r) => r.join(',')).join('\r\n') };
 }

@@ -62,9 +62,12 @@ export function countryCode(raw) {
   k = k.replace(/^\d+\s+|\s+\d+$/g, '');
   return byName.get(k) || '';
 }
+let catalan = null;
 export function countryName(code, lang = 'es') {
   const c = byCode.get(code);
-  return c ? (lang === 'es' ? c.es : c.en) : code;
+  if (!c) return code;
+  if (lang === 'ca') { try { return (catalan ||= new Intl.DisplayNames(['ca'], { type: 'region' })).of(code) || c.es; } catch { return c.es; } }
+  return lang === 'es' ? c.es : c.en;
 }
 export const countryInfo = (code) => byCode.get(code) || null;
 export const allCountries = () => TABLE;

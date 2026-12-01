@@ -21,8 +21,9 @@
 
 Bib-a-Viz es una aplicación de código abierto para procesar datos bibliográficos y construir
 visualizaciones bibliométricas de forma rápida, guiada y muy visual. Funciona en el escritorio
-(macOS, Windows y Linux) y en el navegador, en español y en inglés. Sirve tanto a quien empieza
-como a quien ya domina estos análisis, porque propone, avisa y explica, pero no decide por ti.
+(macOS, Windows y Linux) y en el navegador, en español, en inglés y en catalán. Sirve tanto a
+quien empieza como a quien ya domina estos análisis, porque propone, avisa y explica, pero no
+decide por ti.
 
 > **Versión beta.** Bib-a-Viz es una herramienta a medida que EC3metrics está diseñando a partir
 > de su experiencia en bibliometría. Puede contener errores y sus funciones pueden cambiar, así
@@ -57,21 +58,22 @@ como a quien ya domina estos análisis, porque propone, avisa y explica, pero no
 
 **Figuras que no deciden por ti.**
 
-<p align="center"><img src="docs/img/builder.gif" width="860" alt="Construcción de una figura. Nace vacía, se arrastran a sus zonas un indicador y un desglose y se exporta con su ficha de método"></p>
+<p align="center"><img src="docs/img/builder.gif" width="860" alt="Construcción de una figura. Nace vacía, se elige el nivel de análisis en una pila de capas, se arrastra un indicador a su espacio y se exporta con su ficha de método"></p>
 
-Una figura nueva nace vacía y dice qué le falta. Arrastras cada campo a su zona, que está donde
-el gráfico lo dibuja, y lo que encaja con los datos se sugiere, pero nunca se coloca solo. Todas
-las opciones están siempre a la vista, con el porcentaje de registros que tiene los datos que
-necesitan.
+Una figura nueva nace vacía. Primero eliges el nivel de análisis en una pila de capas, de la más
+grande, que es la que más reúne, como un país, a la más fina, como un autor o cada documento. Después arrastras cada
+indicador, ordenados por dimensión, a su espacio, que está donde el gráfico lo dibuja. Lo que
+encaja con los datos se sugiere, pero nunca se coloca solo. Todas las opciones están siempre a
+la vista, con el porcentaje de registros que tiene los datos que necesitan.
 
 | Familia | Gráficos |
 |---|---|
 | Evolución y tendencias | barras por año, líneas, áreas apiladas, flujo (streamgraph), ranking en el tiempo, mapa de calor temporal |
 | Comparativas y benchmarking | dispersión, piruleta, barras ordenadas, mancuernas, mapa de calor, pendientes |
 | Distribuciones | histograma, cajas, densidad, treemap, curva de concentración, composición, pictograma de personas, solapamiento entre bases de datos |
-| Análisis de redes | colaboración, mapa temático, citación directa, cocitación y emparejamiento bibliográfico, con cuatro disposiciones, clústeres de Leiden o Louvain y centralidades |
+| Análisis de redes | colaboración, mapa temático, citación directa, cocitación y emparejamiento bibliográfico, con cuatro disposiciones, clústeres de Leiden o Louvain, centralidades, poda Pathfinder y el detalle de lo que hay detrás de cada enlace |
 | Mapa geográfico | coropletas, burbujas, colaboración entre países, instituciones geolocalizadas |
-| Tablas | tabla de indicadores con barras y tendencia |
+| Tablas | tabla de indicadores, con cada columna como cifra, barra, mapa de calor, círculo, densidad o tendencia |
 
 Las figuras se exportan a SVG, PNG y CSV, por defecto con una **ficha de método** al lado que
 recoge las fuentes, los indicadores, el método y los límites.
@@ -170,7 +172,7 @@ aplicación, los recursos de terceros y las limitaciones conocidas.
 
 Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.3.1) [Software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.4.0) [Software]. EC3metrics.
 
 Los métodos y recursos de terceros se citan aparte, con las referencias de
 [Métodos](docs/METHODS.es.md) y de *Acerca de* dentro de la aplicación.

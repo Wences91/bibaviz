@@ -1,16 +1,17 @@
-// Visualisation tabs: the gallery (family → chart type) and the builder, where fields
-// are dragged onto the parts of the chart skeleton and everything else lives in a
-// side panel that can stay closed.
+// Visualisation tabs: the gallery (family → chart type) and the builder. A figure first takes
+// its level of analysis, chosen among layers piled up from the one that gathers most to the
+// finest, and then its indicators, each dragged to the space of the chart that draws it.
+// Everything else lives in a side panel that can stay closed.
 import { html, useState, useMemo, useRef, useEffect } from '../core/ui.js';
 import { state, setState, toast } from '../core/store.js';
 import { L, tx } from '../core/i18n.js';
 import { Icon } from '../core/icons.js';
 import { fmt, slug } from '../core/util.js';
-import { saveFile, joinPath, appVersion, prefs } from '../core/platform.js';
+import { saveFile, joinPath, appVersion, prefs, openExternal } from '../core/platform.js';
 import { touchView, yearRange, filterCount } from '../data/workspace.js';
 import { LEVELS, MAIN_LEVELS, SPLIT_LEVELS, UNIT_LEVELS, PART_LEVELS, GENDER_LEVELS, LEVEL_GROUPS, levelGroup, inGroupOrder, MEASURES, DOC_MEASURES, MEASURE_CATS, DIMS, DIMENSIONS, levelCoverage } from '../data/entities.js';
 import { DOC_TYPES, DBS } from '../data/schema.js';
-import { FAMILIES, TYPES, typesOf, profile, availability, familyAvailability, coverageOf, familyCoverage, newView, blankView, missingSlot, missingSlots, fixedAxes } from '../viz/catalog.js';
+import { FAMILIES, TYPES, typesOf, profile, availability, familyAvailability, coverageOf, familyCoverage, newView, blankView, missingSlots, fixedAxes, layerOf, WHOLE, WHOLE_LABEL, givenBy, slotValue, slotNeeded, COLUMN_FORMS, formFits, tableColumns } from '../viz/catalog.js';
 import { PALETTES, RAMPS, paletteColors, rampFn, palette as viewPalette, setChartMode, isGenderKey } from '../viz/theme.js';
 import { makeContext, renderView } from '../viz/render.js';
 import { svgString, svgToPng, hideTip } from '../viz/frame.js';
@@ -21,14 +22,16 @@ import { createView, openRefs, refSources } from './refsmodal.js';
 import { LAYOUTS } from '../net/layout.js';
 import { ALGORITHMS } from '../net/cluster.js';
 import { CENTRALITY, NODE_AGG, EDGE_AGG } from '../net/metrics.js';
+import { PRUNING } from '../net/prune.js';
 import { Choice, Cov, Note, Seg, Switch, Acc, Opt, LazyInput, openMenu } from './components.js';
 import { Art } from './art.js';
 import { RAW_CITES, measuresUsed, comparesPeople, comparesOnRawCites, useNormalised, PEOPLE_NOTE, ASSESS_NOTE } from '../data/responsible.js';
 import { methodNote } from '../viz/methodnote.js';
 import { openResponsible } from './responsible.js';
+import { tr, inLang } from '../core/ca.js';
 
 export const viewTitle = (v) => tx(TYPES[v.type]?.label);
-export const levelLabel = (id, lang = state.lang) => (LEVELS[id]?.label || NET_LEVELS[id]?.label || { es: id, en: id })[lang];
+export const levelLabel = (id, lang = state.lang) => inLang((LEVELS[id]?.label || NET_LEVELS[id]?.label || { es: id, en: id }), lang);
 const levelDesc = (id) => tx(LEVELS[id]?.desc || NET_LEVELS[id]?.desc);
 const useProfile = (ws) => useMemo(() => profile(ws.records, ws.geo), [ws, ws.dataVersion]);
 
@@ -57,12 +60,12 @@ export function NewVizTab({ ws, onCreate, onCancel, embedded }) {
 // units and each document on its own), always in the order of the groups, and a chart departs
 // from it only where what it draws asks for it.
 const LEVELS_FOR = {
-  netCollab: ['authors', 'institutions', 'countries'], netCooc: ['kwAuthor', 'kwIndex', 'keywords'],
-  netCocit: ['refs', 'refSources', 'refAuthors'], netCoupling: ['authors', 'institutions', 'countries', 'sources', 'documents'],
+  netCollab: inGroupOrder(['authors', 'institutions', 'countries']), netCooc: inGroupOrder(['kwAuthor', 'kwIndex', 'keywords']),
+  netCocit: ['refSources', 'refAuthors', 'refs'], netCoupling: inGroupOrder(['authors', 'institutions', 'countries', 'sources', 'documents']),
   slope: UNIT_LEVELS, heatmap: UNIT_LEVELS,                       // a document has a single year, and is no row of a cross table
   treemap: inGroupOrder([...UNIT_LEVELS, ...PART_LEVELS]),        // the parts of a whole
   barShare: inGroupOrder([...PART_LEVELS, ...GENDER_LEVELS, 'countries', 'sources', 'categories', 'areas', 'subfields', 'fields']),
-  pictogram: ['authors', 'institutions', 'documents'],            // its figures stand for people
+  pictogram: inGroupOrder(['authors', 'institutions', 'documents']),   // its figures stand for people
 };
 /** Charts whose groups can also be the years. */
 const SPLIT_BY_YEAR = ['boxplot', 'barShare', 'density', 'heatmap'];
@@ -75,10 +78,10 @@ export function byCategory(list) {
   }
   return out;
 }
-/** A list of levels by group: [{ group, label, items }], in the order of the groups. */
+/** A list of levels by group: [{ group, label, items }], in the order of the groups. What belongs to no group ('*', the whole dataset) goes first, with no name. */
 export function byLevelGroup(list, lang = state.lang) {
   const out = [];
-  for (const o of list) { const g = o.group || ''; let e = out.find((x) => x.group === g); if (!e) out.push(e = { group: g, label: g ? LEVEL_GROUPS[g].label[lang] : (lang === 'es' ? 'Referencias citadas' : 'Cited references'), items: [] }); e.items.push(o); }
+  for (const o of list) { const g = o.group || ''; let e = out.find((x) => x.group === g); if (!e) out.push(e = { group: g, label: g === '*' ? '' : g ? inLang(LEVEL_GROUPS[g].label, lang) : tr(lang, 'Referencias citadas', 'Cited references'), items: [] }); e.items.push(o); }
   return out;
 }
 const covCache = new WeakMap();
@@ -98,34 +101,37 @@ const NEED_SELF = { es: 'Calcula antes las autocitas en Datos → Enriquecer.', 
 function measureOk(id, p) { const m = MEASURES[id] || DOC_MEASURES[id]; if (m?.gender) return p.gender > 0; if (m?.self) return p.self > 0; if (['fwci', 'top10', 'pctile'].includes(id)) return p.norm > 0; return !m?.db || p.dbs.includes(m.db); }
 /** Options a slot accepts: [{ id, label, kind }]. */
 export function slotOptions(slot, view, ws, p, lang) {
-  const out = [];
-  const lev = (id) => { const cov = levelCov(ws, p, id); return { id, kind: 'level', group: levelGroup(id), label: levelLabel(id, lang), tip: (LEVELS[id]?.gender && cov <= 0 ? NEED_GENDER[lang] + ' ' : '') + levelDesc(id), cov, off: cov <= 0 }; };
+  const lev = (id) => { const cov = levelCov(ws, p, id); return { id, kind: 'level', group: levelGroup(id), label: levelLabel(id, lang), tip: (LEVELS[id]?.gender && cov <= 0 ? inLang(NEED_GENDER, lang) + ' ' : '') + levelDesc(id), cov, off: cov <= 0 }; };
   if (slot.kind === 'level') return (LEVELS_FOR[view.type] || MAIN_LEVELS).map(lev);
   if (slot.kind === 'split') {
     const list = SPLIT_BY_YEAR.includes(view.type) ? inGroupOrder([...SPLIT_LEVELS, 'years']) : SPLIT_LEVELS;
-    return list.filter((id) => id !== view.level).map(lev);
+    const out = list.filter((id) => id !== view.level).map(lev);
+    // where the chart allows it, the level may be the dataset taken as one
+    return slot.whole ? [{ id: WHOLE, kind: 'level', group: '*', label: inLang(WHOLE_LABEL, lang), tip: tr(lang, 'Todos los documentos del conjunto como una sola serie, sin dividirlos por nada.', 'Every document of the dataset as one series, not divided by anything.'), cov: null, off: false }, ...out] : out;
   }
   const measures = () => {
     const src = slot.timeMeasures ? TIME_MEASURES : (slot.docMeasures || view.level === 'documents') ? Object.keys(DOC_MEASURES) : Object.keys(MEASURES);
-    return src.map((id) => { const m = MEASURES[id] || DOC_MEASURES[id]; const fits = !m.levels || !view.level || m.levels.includes(view.level); const ok = fits && measureOk(id, p);
-      return { id, kind: 'measure', dim: m.dim, cat: m.cat || null, label: m.label[lang], tip: ok ? tx(m.tip) : !fits ? L(`Solo se calcula para ${m.levels.map((l) => levelLabel(l, lang).toLowerCase()).join(', ')}`, `Only computed for ${m.levels.map((l) => levelLabel(l, lang).toLowerCase()).join(', ')}`) : m.gender ? NEED_GENDER[lang] : m.self ? NEED_SELF[lang] : L(`Necesita datos de ${DBS[m.db]?.name}`, `Needs data from ${DBS[m.db]?.name}`), off: !ok, cov: ok ? (m.gender ? p.gender : m.self ? p.self : null) : fits ? 0 : null }; });
+    const level = view.level || givenBy(view).level || null;         // the level the user chose, or the one the chart draws
+    return src.map((id) => { const m = MEASURES[id] || DOC_MEASURES[id]; const fits = !m.levels || !level || m.levels.includes(level); const ok = fits && measureOk(id, p);
+      return { id, kind: 'measure', dim: m.dim, cat: m.cat || null, label: inLang(m.label, lang), tip: ok ? tx(m.tip) : !fits ? L(`Solo se calcula para ${m.levels.map((l) => levelLabel(l, lang).toLowerCase()).join(', ')}`, `Only computed for ${m.levels.map((l) => levelLabel(l, lang).toLowerCase()).join(', ')}`) : m.gender ? inLang(NEED_GENDER, lang) : m.self ? inLang(NEED_SELF, lang) : L(`Necesita datos de ${DBS[m.db]?.name}`, `Needs data from ${DBS[m.db]?.name}`), off: !ok, cov: ok ? (m.gender ? p.gender : m.self ? p.self : null) : fits ? 0 : null }; });
   };
-  const dims = () => Object.entries(DIMS).filter(([, d]) => view.level && d.levels.includes(view.level)).map(([id, d]) => { const need = !!d.gender && !(p.gender > 0); return { id, kind: 'dim', label: d.label[lang], off: need, cov: d.gender ? p.gender : null, tip: need ? NEED_GENDER[lang] : null }; });
-  if (slot.kind === 'measure') return measures();
+  const dims = () => Object.entries(DIMS).filter(([, d]) => view.level && d.levels.includes(view.level)).map(([id, d]) => { const need = !!d.gender && !(p.gender > 0); return { id, kind: 'dim', label: inLang(d.label, lang), off: need, cov: d.gender ? p.gender : null, tip: need ? inLang(NEED_GENDER, lang) : null }; });
+  if (slot.kind === 'measure' || slot.kind === 'columns') return measures();
   if (slot.kind === 'dim') return dims();
   return [...dims(), ...measures()];
 }
 export function fieldLabel(id, lang = state.lang) {
   if (!id) return '';
-  if (MEASURES[id] || DOC_MEASURES[id]) return (MEASURES[id] || DOC_MEASURES[id]).label[lang];
-  if (DIMS[id]) return DIMS[id].label[lang];
+  if (id === WHOLE) return inLang(WHOLE_LABEL, lang);
+  if (MEASURES[id] || DOC_MEASURES[id]) return inLang((MEASURES[id] || DOC_MEASURES[id]).label, lang);
+  if (DIMS[id]) return inLang(DIMS[id].label, lang);
   return levelLabel(id, lang);
 }
-const slotValue = (view, slot) => (slot.kind === 'level' ? view.level : view.enc[slot.id]);
+const slotKey = (s) => s.id + s.kind;
 
 /* =================== chart canvas =================== */
-function ChartCanvas({ ws, view, annotate, onAnnotate, update, canvasRef, onDrawn }) {
-  const box = useRef(null); const out = useRef(null);
+function ChartCanvas({ ws, view, annotate, onAnnotate, update, canvasRef, onDrawn, onLink }) {
+  const box = useRef(null); const out = useRef(null); const hooks = useRef({}); hooks.current = { onLink };
   const [size, setSize] = useState(null);
   const lang = state.lang;
   useEffect(() => {
@@ -137,6 +143,10 @@ function ChartCanvas({ ws, view, annotate, onAnnotate, update, canvasRef, onDraw
     onPick: (key) => update((v) => { const cur = new Set(v.opts.labels === 'manual' ? v.opts.manualLabels : []); if (cur.has(key)) cur.delete(key); else cur.add(key); v.opts.labels = 'manual'; v.opts.manualLabels = [...cur]; }),
     onAnnotationMove: () => update(() => {}),
     onLayout: () => update(() => {}),
+    // what is behind a link of a network, to be shown under the figure
+    onLink: (ev) => hooks.current.onLink?.(ev),
+    // a click on the head of a column of a table sorts by it, and a second one turns the order round
+    onSort: (id) => update((v) => { const cur = v.opts.sortCol || tableColumns(v)[0]?.id; if (cur === id) v.opts.sortDir = v.opts.sortDir === 'asc' ? 'desc' : 'asc'; else { v.opts.sortCol = id; v.opts.sortDir = 'desc'; } }),
   }), [ws.dataVersion, filterKey, lang, view.id]);
   useEffect(() => {
     if (!size) return;
@@ -159,35 +169,141 @@ function ChartCanvas({ ws, view, annotate, onAnnotate, update, canvasRef, onDraw
 
 /* =================== shelves =================== */
 let dragging = null;
-function Chip({ opt }) {
+/** A field of the list. It can be dragged to a zone, and a click puts it in the zone the list is for. */
+function Chip({ opt, on, hint, onPick }) {
   const off = !!opt.off;
-  return html`<div class=${'chip ' + (opt.kind === 'measure' ? 'mea' : 'dim') + (off ? ' off' : '')} draggable=${!off} title=${opt.tip || opt.label}
+  return html`<div class=${'chip ' + (opt.kind === 'measure' ? 'mea' : 'dim') + (off ? ' off' : '') + (on ? ' on' : '')} draggable=${!off} title=${opt.tip || opt.label}
+    onClick=${() => { if (!off) onPick?.(opt); }}
     onDragStart=${(e) => { if (off) { e.preventDefault(); return; } dragging = opt; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', opt.id); setState({ dragKind: opt.kind + ':' + opt.id }); }}
     onDragEnd=${() => { dragging = null; setState({ dragKind: null }); }}>
-    <span class="ty">${opt.kind === 'measure' ? '#' : opt.kind === 'dim' ? 'Aa' : html`<${Icon} name=${LEVELS[opt.id]?.icon || NET_LEVELS[opt.id]?.icon || 'layers'} size=${13} />`}</span><span class="ellipsis">${opt.label}</span>
-    ${opt.cov != null && opt.cov < 0.995 && html`<${Cov} value=${opt.cov} />`}</div>`;
+    <span class="ty">${opt.kind === 'measure' ? '#' : opt.kind === 'dim' ? 'Aa' : html`<${Icon} name=${opt.id === WHOLE ? 'database' : LEVELS[opt.id]?.icon || NET_LEVELS[opt.id]?.icon || 'layers'} size=${13} />`}</span><span class="ellipsis">${opt.label}</span>
+    ${hint && !on && html`<span class="badge box sug">${L('sugerido', 'suggested')}</span>`}
+    ${opt.cov != null && opt.cov < 0.995 && html`<${Cov} value=${opt.cov} />`}
+    ${on && html`<${Icon} name="check" size=${13} style="margin-left:auto;flex:none" />`}</div>`;
 }
 /** What Bib-a-Viz proposes for a zone, when the figure brings a proposal and it can be used now. */
-const suggestionFor = (view, slot, options) => { const id = slot.kind === 'level' ? view.proposal?.level : view.proposal?.enc?.[slot.id]; return id && options.some((o) => o.id === id && !o.off) ? id : null; };
-function Shelf({ slot, view, options, onAssign, compact, upright }) {
-  const [over, setOver] = useState(false);
-  const value = slotValue(view, slot); const accepts = dragging && options.some((o) => o.id === dragging.id && !o.off);
-  const hint = suggestionFor(view, slot, options);
-  const item = (o) => ({ label: o.label, hint: o.tip, on: o.id === value, off: o.off, right: html`${o.id === hint && o.id !== value && html`<span class="badge box">${L('sugerido', 'suggested')}</span>`}${o.cov != null && (o.kind === 'level' || o.off) ? html`<${Cov} value=${o.cov} />` : null}`, onClick: () => onAssign(slot, o.id) });
+const suggestionFor = (view, slot, options) => {
+  if (!view.proposal) return null;
+  const id = (slot.kind === 'level' ? view.proposal.level : view.proposal.enc?.[slot.id]) || (slot.whole ? WHOLE : null);
+  return id && options.some((o) => o.id === id && !o.off) ? id : null;
+};
+/** The items of a menu for a list of options: levels under their group, attributes, and indicators under dimension and category. */
+function optionItems(options, item) {
   const levels = byLevelGroup(options.filter((o) => o.kind === 'level'));
-  const menu = (e) => openMenu(e.currentTarget, [
-    ...(levels.length > 1 ? levels.flatMap((g) => [{ head: g.label }, ...g.items.map(item)]) : levels.flatMap((g) => g.items.map(item))),
+  return [
+    ...(levels.length > 1 ? levels.flatMap((g) => [...(g.label ? [{ head: g.label }] : []), ...g.items.map(item)]) : levels.flatMap((g) => g.items.map(item))),
     ...options.filter((o) => o.kind === 'dim').map(item),
     ...Object.entries(DIMENSIONS).flatMap(([d, D]) => { const list = options.filter((o) => o.kind === 'measure' && o.dim === d); return list.length ? [{ head: tx(D.label) },
       ...byCategory(list).flatMap((c) => (c.cat ? [{ sub: tx(MEASURE_CATS[c.cat].label) }, ...c.items.map((o) => ({ ...item(o), indent: true }))] : c.items.map(item)))] : []; }),
-    ...(value ? [{ sep: true }, { label: L('Quitar', 'Remove'), icon: 'x', onClick: () => onAssign(slot, null) }] : []),
-  ], { width: 330 });
-  return html`<div data-help=${slot.kind === 'level' ? 'b-shelves' : null} class=${'shelf' + (upright ? ' upright' : '') + (value ? ' full' : '') + (over && accepts ? ' over' : '') + (!value && slot.required ? ' need' : '') + (state.dragKind && accepts && !over ? ' hint' : '')}
+  ];
+}
+/**
+ * A zone of the chart: what it holds, or that it is empty. A click opens what it takes, a field
+ * dropped on it goes in and replaces what was there. With `locked` it waits for an earlier layer.
+ */
+function Shelf({ slot, view, options, onAssign, compact, upright, locked, why, bare, label, big }) {
+  const [over, setOver] = useState(false);
+  const value = slotValue(view, slot); const accepts = !locked && dragging && options.some((o) => o.id === dragging.id && !o.off);
+  const hint = suggestionFor(view, slot, options);
+  // an empty zone of a figure that is being built is a space: large, and saying what it waits for
+  const space = big && !value && !locked; const needed = slotNeeded(slot);
+  const waits = slot.kind === 'measure' ? L('arrastra aquí un indicador', 'drag an indicator here') : slot.kind === 'dim' ? L('arrastra aquí un atributo', 'drag an attribute here') : slot.kind === 'dimOrMeasure' ? L('arrastra aquí un atributo o un indicador', 'drag an attribute or an indicator here') : L('arrastra aquí un nivel', 'drag a level here');
+  const item = (o) => ({ label: o.label, hint: o.tip, on: o.id === value, off: o.off, right: html`${o.id === hint && o.id !== value && html`<span class="badge box">${L('sugerido', 'suggested')}</span>`}${o.cov != null && (o.kind === 'level' || o.off) ? html`<${Cov} value=${o.cov} />` : null}`, onClick: () => onAssign(slot, o.id) });
+  const menu = (e) => { if (locked) return; openMenu(e.currentTarget, [...optionItems(options, item), ...(value ? [{ sep: true }, { label: L('Quitar', 'Remove'), icon: 'x', onClick: () => onAssign(slot, null) }] : [])], { width: 330 }); };
+  return html`<div data-help=${slot.kind === 'level' || slot.layer === 'level' ? 'b-shelves' : null} title=${locked ? why : null}
+      class=${'shelf' + (upright ? ' upright' : '') + (space ? ' space' : '') + (value ? ' full' : '') + (locked ? ' locked' : '') + (over && accepts ? ' over' : '') + (!value && needed && !locked ? ' need' : '') + (state.dragKind && accepts && !over ? ' hint' : '') + (state.dragKind && !accepts ? ' deny' : '')}
       onClick=${menu} onDragOver=${(e) => { if (accepts) { e.preventDefault(); setOver(true); } }} onDragLeave=${() => setOver(false)}
       onDrop=${(e) => { e.preventDefault(); setOver(false); if (accepts) onAssign(slot, dragging.id); }}>
+    ${!bare && html`<span class="lab">${label || tx(slot.label)}</span>`}
+    ${value ? html`<span class="val ellipsis">${fieldLabel(value)}</span>` : space ? html`<span class="waits">${waits}${needed ? '' : ' ' + L('(opcional)', '(optional)')}</span>` : html`<span class="ellipsis">${locked ? (bare ? '—' : '') : compact ? L('elige', 'choose') : L('arrastra aquí o haz clic', 'drag here or click')}</span>`}
+    ${locked ? null : value ? html`<span class="clear" title=${L('Quitar', 'Remove')} onClick=${(e) => { e.stopPropagation(); onAssign(slot, null); }}><${Icon} name="x" size=${13} /></span>` : html`<${Icon} name="chevD" size=${12} style="margin-left:auto;color:var(--ink-3)" />`}
+  </div>`;
+}
+/** What a table shows in each column, as the user left it. */
+function writeColumns(v, list) {
+  v.opts.columns = list.map((c) => c.id); v.opts.colShow = Object.fromEntries(list.map((c) => [c.id, { as: c.as, value: c.value !== false }])); v.opts.spark = false;
+  if (!v.opts.columns.includes(v.opts.sortCol)) { delete v.opts.sortCol; delete v.opts.sortDir; }
+}
+/**
+ * The columns of a table: one piece per indicator, in the order they are drawn. A field dropped
+ * at the end adds a column and one dropped on a column takes its place. A click on a column
+ * says how it is shown, whether its figure is written, and moves or removes it.
+ */
+function ColumnsShelf({ slot, view, options, update, locked, why, big }) {
+  const [over, setOver] = useState(null); const lang = state.lang;
+  const cols = tableColumns(view); const ids = cols.map((c) => c.id);
+  const accepts = !locked && dragging && options.some((o) => o.id === dragging.id && !o.off);
+  const change = (fn) => update((v) => writeColumns(v, fn(tableColumns(v).map((c) => ({ ...c })))));
+  const add = (id) => change((list) => (list.some((c) => c.id === id) ? list : [...list, { id, as: 'num', value: true }]));
+  const toggle = (id) => change((list) => (list.some((c) => c.id === id) ? list.filter((c) => c.id !== id) : [...list, { id, as: 'num', value: true }]));
+  const sorted = ids.includes(view.opts.sortCol) ? view.opts.sortCol : ids[0];
+  const colMenu = (e, c, i) => { e.stopPropagation(); if (locked) return; openMenu(e.currentTarget, [
+    { head: L('Mostrar como', 'Show as') },
+    ...Object.entries(COLUMN_FORMS).map(([f, F]) => { const fits = formFits(f, c.id, view.level); return { label: tx(F.label), hint: fits ? tx(F.tip) : view.level === 'documents' ? L('No aplica cuando cada fila es un solo documento.', 'It does not apply when each row is a single document.') : L('Este indicador no sale de un dato de cada documento que se pueda repartir así.', 'This indicator does not come from a figure of each document that can be spread this way.'), icon: F.icon, on: c.as === f, off: !fits, onClick: () => change((list) => list.map((x) => (x.id === c.id ? { ...x, as: f, value: f === 'num' ? true : x.value } : x))) }; }),
+    { sep: true },
+    ...(c.as !== 'num' ? [{ label: L('Escribir la cifra', 'Write the figure'), icon: c.value ? 'boxOn' : 'boxOff', onClick: () => change((list) => list.map((x) => (x.id === c.id ? { ...x, value: !x.value } : x))) }] : []),
+    { label: L('Ordenar la tabla por esta columna', 'Sort the table by this column'), icon: 'chevD', on: sorted === c.id, onClick: () => update((v) => { v.opts.sortCol = c.id; }) },
+    ...(i > 0 ? [{ label: L('Mover a la izquierda', 'Move left'), icon: 'arrowL', onClick: () => change((list) => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; }) }] : []),
+    ...(i < cols.length - 1 ? [{ label: L('Mover a la derecha', 'Move right'), icon: 'arrowR', onClick: () => change((list) => { const n = [...list]; [n[i + 1], n[i]] = [n[i], n[i + 1]]; return n; }) }] : []),
+    { sep: true }, { label: L('Quitar la columna', 'Remove the column'), icon: 'x', onClick: () => change((list) => list.filter((x) => x.id !== c.id)) },
+  ], { width: 320 }); };
+  const addMenu = (anchor) => { if (locked) return; const now = tableColumns(view).map((c) => c.id);
+    openMenu(anchor, optionItems(options, (o) => ({ label: o.label, hint: o.off ? o.tip : null, off: o.off, icon: now.includes(o.id) ? 'boxOn' : 'boxOff', keep: true, onClick: () => { toggle(o.id); setTimeout(() => addMenu(anchor), 0); } })), { width: 330 }); };
+  const dropOn = (e, i) => { e.preventDefault(); e.stopPropagation(); setOver(null); if (!accepts) return; const id = dragging.id;
+    if (i == null) add(id); else change((list) => (list.some((c) => c.id === id) ? list : list.map((c, k) => (k === i ? { ...c, id, as: formFits(c.as, id, view.level) ? c.as : 'num' } : c)))); };
+  return html`<div data-help="b-columns" title=${locked ? why : null} class=${'shelf cols' + (big && !cols.length && !locked ? ' space' : '') + (cols.length ? ' full' : '') + (locked ? ' locked' : '') + (!cols.length && !locked ? ' need' : '') + (state.dragKind && accepts ? ' hint' : '') + (state.dragKind && !accepts ? ' deny' : '')}>
     <span class="lab">${tx(slot.label)}</span>
-    ${value ? html`<span class="val ellipsis">${fieldLabel(value)}</span>` : html`<span class="ellipsis">${compact ? L('elige', 'choose') : L('arrastra aquí o haz clic', 'drag here or click')}</span>`}
-    ${value ? html`<span class="clear" title=${L('Quitar', 'Remove')} onClick=${(e) => { e.stopPropagation(); onAssign(slot, null); }}><${Icon} name="x" size=${13} /></span>` : html`<${Icon} name="chevD" size=${12} style="margin-left:auto;color:var(--ink-3)" />`}
+    ${cols.map((c, i) => html`<button key=${c.id} type="button" class=${'colchip' + (over === i && accepts ? ' over' : '')} title=${L('Cómo se enseña esta columna', 'How this column is shown')}
+        onClick=${(e) => colMenu(e, c, i)} onDragOver=${(e) => { if (accepts) { e.preventDefault(); setOver(i); } }} onDragLeave=${() => setOver(null)} onDrop=${(e) => dropOn(e, i)}>
+      <${Icon} name=${COLUMN_FORMS[c.as].icon} size=${13} /><span class="ellipsis">${fieldLabel(c.id, lang)}</span>${sorted === c.id && html`<span class="faint">${view.opts.sortDir === 'asc' ? '↑' : '↓'}</span>`}</button>`)}
+    ${!locked && html`<button type="button" class=${'colchip add' + (over === 'add' && accepts ? ' over' : '')} onClick=${(e) => addMenu(e.currentTarget)}
+        onDragOver=${(e) => { if (accepts) { e.preventDefault(); setOver('add'); } }} onDragLeave=${() => setOver(null)} onDrop=${(e) => dropOn(e, null)}>
+      <${Icon} name="plus" size=${13} />${cols.length ? L('columna', 'column') : L('arrastra aquí un indicador o haz clic', 'drag an indicator here or click')}</button>`}
+  </div>`;
+}
+
+/**
+ * The levels a figure can be about, as one stack of slabs seen in perspective: the largest
+ * layer, on top, is the one that gathers most (the whole dataset, a country, a field) and the
+ * smallest, at the bottom, the finest (an author, a keyword, each document on its own). A line
+ * ties every slab to its name. The stack shows the levels of one question at a time, chosen
+ * with the tabs above it (who, where it is published, about what), each with its icon.
+ */
+function LevelStack({ options, value, hint, onPick }) {
+  const lang = state.lang;
+  const whole = options.find((o) => o.id === WHOLE); const docs = options.find((o) => o.id === 'documents');
+  const groups = byLevelGroup(options.filter((o) => o.id !== WHOLE && o.id !== 'documents'), lang).map((g) => ({ ...g, graded: g.group === '' || !!LEVEL_GROUPS[g.group]?.graded, icon: LEVEL_GROUPS[g.group]?.icon || 'quote' }));
+  const home = (groups.find((g) => g.items.some((o) => o.id === (value || hint))) || groups[0])?.group;
+  const [tab, setTab] = useState(null); const cur = groups.find((g) => g.group === (tab ?? home)) || groups[0] || null;
+  const items = [...(whole ? [whole] : []), ...(cur ? cur.items : []), ...(docs ? [docs] : [])]; const n = items.length;
+  // the slabs: each one a rhombus with some thickness, narrower the finer its level, and set so that the front of each shows under the one above
+  const CX = 360; const WMAX = n > 6 ? 268 : 300; const WMIN = 116; const FLAT = n > 6 ? 0.27 : 0.3; const T = 12; const graded = !cur || cur.graded;
+  const W = items.map((o, i) => (n === 1 || o.id === WHOLE ? WMAX : o.id === 'documents' ? WMIN : graded ? WMAX - ((WMAX - WMIN) * i) / (n - 1) : WMAX * 0.8));
+  const H = W.map((w) => w * FLAT); const Y = []; let y = 12;
+  items.forEach((o, i) => { Y.push(y); if (i < n - 1) y += H[i] + T - H[i + 1] / 2 - 3; });
+  const height = n ? Math.round(Y[n - 1] + H[n - 1] + T + 14) : 0; const r1 = (v) => Math.round(v * 10) / 10;
+  const slab = (o, i) => {
+    const w = W[i] / 2; const h = H[i]; const top = Y[i]; const mid = top + h / 2; const left = i % 2 === 0; const sx = left ? CX - w : CX + w; const lx = left ? CX - WMAX / 2 - 34 : CX + WMAX / 2 + 34; const ly = mid + T / 2;
+    const pc = o.cov == null ? null : Math.round(o.cov * 100); const sub = [o.id === WHOLE ? L('sin dividir', 'not divided') : null, o.off ? L('sin datos', 'no data') : pc != null && o.cov < 0.995 ? L(`${o.cov > 0 && pc === 0 ? '<1' : pc} % de los registros`, `${o.cov > 0 && pc === 0 ? '<1' : pc}% of the records`) : null, o.id === hint && o.id !== value ? L('sugerido', 'suggested') : null].filter(Boolean).join(' | ');
+    // the more a layer gathers, the deeper its tone
+    return html`<g key=${o.id} class=${'lv' + (o.off ? ' off' : '') + (o.id === value ? ' on' : '')} style=${`--tone:${Math.round((n > 1 ? 20 - (15 * i) / (n - 1) : 14))}%`} role="button" aria-disabled=${o.off ? 'true' : null} onClick=${() => { if (!o.off) onPick(o.id); }}>
+      <title>${o.tip || o.label}</title>
+      <g class="lv-slab">
+        <path class="side" d=${`M${r1(CX - w)},${r1(mid)}L${CX},${r1(top + h)}L${CX},${r1(top + h + T)}L${r1(CX - w)},${r1(mid + T)}Z`} />
+        <path class="side b" d=${`M${r1(CX + w)},${r1(mid)}L${CX},${r1(top + h)}L${CX},${r1(top + h + T)}L${r1(CX + w)},${r1(mid + T)}Z`} />
+        <path class="top" d=${`M${CX},${r1(top)}L${r1(CX + w)},${r1(mid)}L${CX},${r1(top + h)}L${r1(CX - w)},${r1(mid)}Z`} />
+      </g>
+      <path class="lead" d=${`M${r1(sx)},${r1(ly)}H${left ? lx + 8 : lx - 8}`} />
+      <rect class="lv-hit" x=${left ? 0 : lx - 8} y=${r1(ly - 18)} width=${left ? lx + 8 : 2 * CX - lx + 8} height="38" />
+      <text class="lv-name" x=${lx} y=${r1(ly + (sub ? -1 : 4.5))} text-anchor=${left ? 'end' : 'start'}>${o.label}</text>
+      ${sub && html`<text class="lv-sub" x=${lx} y=${r1(ly + 14)} text-anchor=${left ? 'end' : 'start'}>${sub}</text>`}
+    </g>`;
+  };
+  return html`<div class="lstack-box" data-help="b-layers">
+    ${groups.length > 1 && html`<div class="ptabs" role="tablist">${groups.map((g) => { const live = g.items.filter((o) => !o.off).length; return html`<button key=${g.group} type="button" role="tab" aria-selected=${g === cur ? 'true' : 'false'} class=${'ptab' + (g === cur ? ' on' : '') + (live ? '' : ' none')} onClick=${() => setTab(g.group)}>
+      <${Icon} name=${g.icon} size=${17} /><span>${g.label}</span><span class="num">${live || '—'}</span></button>`; })}</div>`}
+    ${groups.length > 1 && cur && html`<div class="ptab-what">${tx(LEVEL_GROUPS[cur.group]?.desc) || L('Lo que citan los documentos, es decir, las referencias de su bibliografía.', 'What the documents cite, that is, the references of their lists.')}</div>`}
+    ${n > 0 && html`<svg class="lstack" width=${2 * CX} height=${height} viewBox=${`0 0 ${2 * CX} ${height}`} role="group" aria-label=${cur?.label || L('Nivel de análisis', 'Level of analysis')}>${items.map((o, i) => [o, i]).reverse().map(([o, i]) => slab(o, i))}</svg>`}
   </div>`;
 }
 
@@ -227,14 +343,14 @@ function OptionsPanel({ ws, view, p, update, annotate, setAnnotate, lastOut }) {
   const refAxes = t === 'scatter' ? ['x', 'y'] : HAS(view, 'lollipop', 'barRank') ? ['x'] : HAS(view, 'timeBars', 'timeLine') ? ['y'] : [];
   const refs = o.refLines || [];
   const addRef = (axis, kind) => update((x) => { x.opts.refLines = [...(x.opts.refLines || []).filter((r) => r.axis !== axis), { axis, kind, value: kind === 'value' ? 0 : null }]; });
-  const usesRamp = HAS(view, 'timeHeat', 'heatmap', 'mapChoro') || (view.enc.color && (MEASURES[view.enc.color] || DOC_MEASURES[view.enc.color])) || (fam === 'network' && o.view === 'overlay' && o.overlay !== 'gender');
+  const usesRamp = HAS(view, 'timeHeat', 'heatmap', 'mapChoro') || (t === 'tableRank' && tableColumns(view).some((c) => c.as === 'heat')) || (view.enc.color && (MEASURES[view.enc.color] || DOC_MEASURES[view.enc.color])) || (fam === 'network' && o.view === 'overlay' && o.overlay !== 'gender');
   return html`<div>
     <${Acc} title=${L('Datos', 'Data')} icon="filter" open=${true} badge=${filterCount(f) || null}>
       ${!HAS(view, 'upset', 'lorenz', 'histogram', 'netCitation', 'pictogram') && fam !== 'network' && html`<${Opt} label=${fam === 'trend' || HAS(view, 'boxplot', 'density', 'barShare') ? L('Máx. de series o grupos', 'Max. series or groups') : L('Máx. de elementos', 'Max. items')}><${Num} value=${o.topN} onCommit=${(v) => set('topN', v || 10)} max=${t === 'scatter' ? 500 : 60} /><//>`}
       ${t === 'heatmap' && html`<${Opt} label=${L('Máx. de columnas', 'Max. columns')}><${Num} value=${o.topCols || 10} onCommit=${(v) => set('topCols', v || 10)} max=${30} /><//>`}
       ${entityType && !HAS(view, 'lorenz', 'barShare') && html`<${Opt} label=${L('Mín. de documentos', 'Min. documents')} tip=${L('Descarta unidades con menos documentos para evitar que casos anecdóticos dominen los indicadores relativos.', 'Drops units with fewer documents, which keeps anecdotal cases from dominating relative indicators.')}><${Num} value=${o.minDocs || 1} onCommit=${(v) => set('minDocs', v || 1)} max=${10000} /><//>`}
       ${yr && html`<${Opt} label=${L('Periodo', 'Period')}><span class="row" style="gap:5px"><${Num} value=${f.yearFrom ?? ''} onCommit=${(v) => setF('yearFrom', v)} min=${1500} max=${2200} w=${66} />–<${Num} value=${f.yearTo ?? ''} onCommit=${(v) => setF('yearTo', v)} min=${1500} max=${2200} w=${66} /></span><//>`}
-      ${types.length > 1 && html`<${Opt} label=${L('Tipos documentales', 'Document types')}><${MultiPick} label=${L('Todos', 'All')} options=${types.map((k) => [k, DOC_TYPES[k]?.[lang] || k])} value=${f.types || []} onChange=${(v) => setF('types', v)} /><//>`}
+      ${types.length > 1 && html`<${Opt} label=${L('Tipos documentales', 'Document types')}><${MultiPick} label=${L('Todos', 'All')} options=${types.map((k) => [k, inLang(DOC_TYPES[k], lang) || k])} value=${f.types || []} onChange=${(v) => setF('types', v)} /><//>`}
       ${dbs.length > 1 && html`<${Opt} label=${L('Bases de datos', 'Databases')}><${MultiPick} label=${L('Todas', 'All')} options=${dbs.map((k) => [k, DBS[k]?.name || k])} value=${f.dbs || []} onChange=${(v) => setF('dbs', v)} /><//>`}
       ${filterCount(f) > 0 && html`<a class="small" onClick=${() => update((x) => { x.filters = {}; })}>${L('Quitar filtros', 'Clear filters')}</a>`}
       ${HAS(view, 'timeBars', 'timeLine') && html`<${Opt} label=${L('Acumulado', 'Cumulative')}><${Switch} on=${!!o.cumulative} onChange=${(v) => set('cumulative', v)} /><//>`}
@@ -251,9 +367,7 @@ function OptionsPanel({ ws, view, p, update, annotate, setAnnotate, lastOut }) {
       ${t === 'pictogram' && html`<${Opt} label=${L('Figuras', 'Figures')} tip=${L('Con 100 figuras cada una equivale a un 1 %; con 10, «una de cada diez».', 'With 100 figures each one stands for 1%; with 10, "one in ten".')}><${Seg} value=${o.icons || 100} onChange=${(v) => set('icons', v)} options=${[[10, '10'], [50, '50'], [100, '100'], [200, '200']]} /><//>
         ${isGenderKey(view.enc.color) && html`<${Opt} label=${L('Solo género determinado', 'Determined gender only')} tip=${L('Deja fuera a quienes no tienen género inferido. El porcentaje de mujeres se calcula entonces sobre los casos determinados; indica siempre cuántos quedan fuera.', 'Leaves out those with no inferred gender. The share of women is then computed over determined cases; always state how many are left out.')}><${Switch} on=${!!o.known} onChange=${(v) => set('known', v)} /><//>`}`}
       ${t === 'boxplot' && html`<${Opt} label=${L('Mostrar valores extremos', 'Show outliers')}><${Switch} on=${o.outliers !== false} onChange=${(v) => set('outliers', v)} /><//>`}
-      ${t === 'tableRank' && html`<${Opt} label=${L('Tendencia anual', 'Yearly trend')}><${Switch} on=${o.spark !== false} onChange=${(v) => set('spark', v)} /><//>
-        <div class="field"><span>${L('Columnas', 'Columns')}</span><${MultiPick} label=${L('Elegir', 'Choose')} options=${Object.entries(MEASURES).filter(([id]) => measureOk(id, p)).map(([id, m]) => [id, m.label[lang]])} value=${o.columns || []} onChange=${(v) => set('columns', v)} /></div>
-        <${Opt} label=${L('Ordenar por', 'Sort by')}><select class="select sm" value=${o.sortCol || 'docs'} onChange=${(e) => set('sortCol', e.target.value)}>${(o.columns || []).map((id) => html`<option value=${id}>${MEASURES[id]?.label[lang]}</option>`)}</select><//>`}
+      ${t === 'tableRank' && html`<${TableOptions} view=${view} set=${set} update=${update} />`}
       ${fam === 'network' && html`<${NetworkOptions} ws=${ws} view=${view} set=${set} lastOut=${lastOut} update=${update} />`}
       ${fam === 'map' && html`<${MapOptions} view=${view} set=${set} />`}
     <//>
@@ -275,7 +389,7 @@ function OptionsPanel({ ws, view, p, update, annotate, setAnnotate, lastOut }) {
       <${Opt} label=${L('En negrita', 'In bold')} tip=${L('Las etiquetas van en letra normal para que no compitan con los títulos ni con los nombres de los clústeres.', 'Labels are set in regular weight so that they do not compete with the titles or with the names of the clusters.')}><${Switch} on=${!!o.labelBold} onChange=${(v) => set('labelBold', v)} /><//>
     <//>`}
     <${Acc} title=${L('Estilo', 'Style')} icon="palette">
-      ${!HAS(view, 'timeHeat', 'heatmap', 'mapChoro', 'lorenz', 'upset', 'tableRank') && !(t === 'pictogram' && isGenderKey(view.enc.color)) && html`<${Opt} label=${L('Paleta', 'Palette')}><${PaletteMenu} view=${view} set=${set} update=${update} /><//>
+      ${!HAS(view, 'timeHeat', 'heatmap', 'mapChoro', 'lorenz', 'upset') && !(t === 'pictogram' && isGenderKey(view.enc.color)) && html`<${Opt} label=${L('Paleta', 'Palette')}><${PaletteMenu} view=${view} set=${set} update=${update} /><//>
         ${o.palette === 'custom' && html`<div class="row wrap" style="gap:5px">${(o.customPalette || []).map((c, i) => html`<input type="color" key=${i} value=${c} title=${L('Color', 'Colour') + ' ' + (i + 1)} onChange=${(e) => update((x) => { x.opts.customPalette = x.opts.customPalette.map((q, k) => (k === i ? e.target.value : q)); })} />`)}</div>`}`}
       ${usesRamp && html`<${Opt} label=${L('Degradado', 'Colour ramp')}><${RampMenu} view=${view} set=${set} /><//>`}
       <${Opt} label=${L('Tamaño del texto', 'Text size')}><input type="range" min="0.8" max="1.6" step="0.05" value=${o.textScale || 1} style="width:120px" onInput=${(e) => set('textScale', +e.target.value)} /><//>
@@ -301,6 +415,23 @@ function OptionsPanel({ ws, view, p, update, annotate, setAnnotate, lastOut }) {
   </div>`;
 }
 
+/** The table: its order, its numbering and, column by column, how each one is shown. */
+function TableOptions({ view, set, update }) {
+  const o = view.opts; const lang = state.lang; const cols = tableColumns(view); const legacy = o.spark !== false && !o.colShow && view.level !== 'documents';
+  const change = (fn) => update((v) => writeColumns(v, fn(tableColumns(v).map((c) => ({ ...c })))));
+  return html`
+    ${cols.length > 0 && html`<${Opt} label=${L('Ordenar por', 'Sort by')}><select class="select sm" style="max-width:150px" value=${cols.some((c) => c.id === o.sortCol) ? o.sortCol : cols[0].id} onChange=${(e) => set('sortCol', e.target.value)}>${cols.map((c) => html`<option value=${c.id}>${fieldLabel(c.id, lang)}</option>`)}</select><//>
+      <${Opt} label=${L('Orden', 'Order')}><${Seg} value=${o.sortDir === 'asc' ? 'asc' : 'desc'} onChange=${(v) => set('sortDir', v)} options=${[['desc', L('Descendente', 'Descending')], ['asc', L('Ascendente', 'Ascending')]]} /><//>`}
+    <${Opt} label=${L('Numerar las filas', 'Number the rows')}><${Switch} on=${o.rank !== false} onChange=${(v) => set('rank', v)} /><//>
+    ${legacy && html`<${Opt} label=${L('Tendencia anual', 'Yearly trend')} tip=${L('La columna de tendencia de las tablas hechas con versiones anteriores. Ahora la tendencia es una forma de enseñar una columna.', 'The trend column of tables made with earlier versions. The trend is now a way of showing a column.')}><${Switch} on=${true} onChange=${() => set('spark', false)} /><//>`}
+    ${cols.length > 0 && html`<div class="field"><span title=${L('También se cambia con un clic en la columna, encima de la tabla.', 'It also changes with a click on the column, above the table.')}>${L('Cómo se enseña cada columna', 'How each column is shown')}</span>
+      <div class="col" style="gap:6px">${cols.map((c) => html`<div class="row" key=${c.id} style="gap:6px">
+        <span class="grow ellipsis small" title=${fieldLabel(c.id, lang)}>${fieldLabel(c.id, lang)}</span>
+        <select class="select sm" style="width:112px;flex:none" value=${c.as} onChange=${(e) => change((list) => list.map((x) => (x.id === c.id ? { ...x, as: e.target.value, value: e.target.value === 'num' ? true : x.value } : x)))}>
+          ${Object.entries(COLUMN_FORMS).map(([f, F]) => html`<option value=${f} disabled=${!formFits(f, c.id, view.level)}>${tx(F.label)}</option>`)}</select>
+        <button class=${'btn ghost sm icon' + (c.value ? '' : ' dim')} disabled=${c.as === 'num'} title=${c.value ? L('Se escribe la cifra. Clic para ocultarla.', 'The figure is written. Click to hide it.') : L('La cifra no se escribe. Clic para mostrarla.', 'The figure is not written. Click to show it.')}
+          onClick=${() => change((list) => list.map((x) => (x.id === c.id ? { ...x, value: !x.value } : x)))}><${Icon} name=${c.value ? 'hash' : 'minus'} size=${13} /></button></div>`)}</div></div>`}`;
+}
 function NetworkOptions({ ws, view, set, lastOut, update }) {
   const o = view.opts; const info = lastOut?.net; const t = view.type;
   const [term, setTerm] = useState('');
@@ -320,7 +451,7 @@ function NetworkOptions({ ws, view, set, lastOut, update }) {
     ${info && html`<div class="small muted">${fmt(info.nodes)} ${L('nodos', 'nodes')} | ${fmt(info.links)} ${L('enlaces', 'links')}${info.giant && info.dropped
       ? L(` | componente principal, quedan fuera ${fmt(info.dropped)} nodos de otras ${fmt(info.components - 1)}`, ` | main component, ${fmt(info.dropped)} nodes of ${fmt(info.components - 1)} others left out`)
       : info.components > 1 ? ` | ${fmt(info.components)} ${L('componentes sin enlaces entre sí', 'components with no links between them')}` : info.components === 1 ? ` | ${L('una sola componente', 'a single component')}` : ''}${
-      info.refDbs?.length ? ` | ${L('referencias de', 'references from')} ${info.refDbs.map((d) => DBS[d]?.short).join(', ')}` : ''}</div>`}`;
+      info.refDbs?.length ? ' | ' + L(`referencias de ${info.refDbs.map((d) => DBS[d]?.short).join(', ')}`, `references from ${info.refDbs.map((d) => DBS[d]?.short).join(', ')}`) : ''}</div>`}`;
 }
 /** A slider for the usual range and a box to type any value between min and top. */
 function Slide({ value, onCommit, min = 0, max = 3, top = max, step = 0.05, fallback = 1, unit = '' }) {
@@ -337,12 +468,12 @@ function NetworkSections({ view, set, lastOut, update, p }) {
   // options that move every node also forget the positions set by hand
   const move = (k, v) => update((x) => { x.opts[k] = v; x.opts.positions = null; });
   const layout = LAYOUTS[o.layout] ? o.layout : 'vos'; const algorithm = ALGORITHMS[o.algorithm] ? o.algorithm : 'leiden';
-  const measures = [['occ', lastOut?.sizeTitle || L('Documentos', 'Documents')], ...Object.entries(CENTRALITY).map(([id, c]) => [id, c.label[lang]])];
+  const measures = [['occ', lastOut?.sizeTitle || L('Documentos', 'Documents')], ...Object.entries(CENTRALITY).map(([id, c]) => [id, inLang(c.label, lang)])];
   const clusters = isClusterUnit(o); const scatter = clusters && o.clusterView === 'scatter';
   const genderOk = view.level === 'authors' && !clusters;
   return html`
     <${Acc} title=${L('Clústeres', 'Clusters')} icon="layers" badge=${info ? info.clusters : null} open=${true}>
-      <${Opt} label=${L('Algoritmo', 'Algorithm')} tip=${tx(ALGORITHMS[algorithm].tip)}><${Seg} value=${algorithm} onChange=${(v) => set('algorithm', v)} options=${Object.entries(ALGORITHMS).map(([id, a]) => [id, a.label[lang]])} /><//>
+      <${Opt} label=${L('Algoritmo', 'Algorithm')} tip=${tx(ALGORITHMS[algorithm].tip)}><${Seg} value=${algorithm} onChange=${(v) => set('algorithm', v)} options=${Object.entries(ALGORITHMS).map(([id, a]) => [id, inLang(a.label, lang)])} /><//>
       <${Opt} label=${L('Resolución', 'Resolution')} tip=${L('Cuanto más alta, más clústeres y más pequeños. Con 1 se obtiene la modularidad estándar y con 0, un clúster por cada componente de la red. El deslizador llega a 3 y en la casilla puedes escribir cualquier valor entre 0 y 10.', 'The higher, the more and smaller the clusters. 1 gives standard modularity and 0, one cluster per component of the network. The slider goes up to 3 and the box takes any value between 0 and 10.')}><${Slide} value=${o.resolution ?? 1} max=${3} top=${10} onCommit=${(v) => set('resolution', v)} /><//>
       <${Opt} label=${L('Tamaño mínimo', 'Minimum size')} tip=${L('Los clústeres con menos elementos se fusionan con el vecino con el que están más enlazados. Es un paso posterior, ajeno al algoritmo; los que no tienen enlaces con el resto se mantienen.', 'Clusters with fewer items are merged into the neighbour they are most linked to. This is a later step, not part of the algorithm; those with no links to the rest are kept.')}><${Num} value=${o.minCluster ?? info?.minCluster ?? 1} onCommit=${(v) => set('minCluster', v)} max=${500} /><//>
       <${Opt} label=${L('Arranques aleatorios', 'Random starts')} tip=${L('El algoritmo parte de un orden al azar; se repite este número de veces y se conserva la mejor partición.', 'The algorithm starts from a random order; it is repeated this many times and the best partition is kept.')}><${Num} value=${o.starts || 10} onCommit=${(v) => set('starts', v || 10)} max=${50} /><//>
@@ -352,16 +483,16 @@ function NetworkSections({ view, set, lastOut, update, p }) {
     <//>
     ${clusters && html`<${Acc} title=${L('Clústeres como unidad', 'Clusters as the unit')} icon="iScatter" open=${true}>
       <span class="small muted">${L('Cada clúster es ahora la unidad de análisis. Aquí decides cómo se resume lo que contiene y con qué indicadores se compara.', 'Each cluster is now the unit of analysis. Here you decide how what it holds is summarised and which indicators it is compared on.')}</span>
-      <${Opt} label=${L('Valor de los nodos', 'Node value')} tip=${L('Cómo se resume el valor de los miembros de cada clúster.', 'How the values of the members of each cluster are summarised.')}><select class="select sm" value=${o.aggNodes || 'sum'} onChange=${(e) => set('aggNodes', e.target.value)}>${Object.entries(NODE_AGG).map(([id, l]) => html`<option value=${id}>${l[lang]}</option>`)}</select><//>
-      ${!scatter && html`<${Opt} label=${L('Valor de los enlaces', 'Link value')} tip=${L('Cómo se resumen los enlaces que unen a los miembros de dos clústeres. Media y mediana se calculan sobre los enlaces existentes.', 'How the links joining the members of two clusters are summarised. Mean and median are taken over existing links.')}><select class="select sm" value=${o.aggEdges || 'sum'} onChange=${(e) => move('aggEdges', e.target.value)}>${Object.entries(EDGE_AGG).map(([id, l]) => html`<option value=${id}>${l[lang]}</option>`)}</select><//>`}
+      <${Opt} label=${L('Valor de los nodos', 'Node value')} tip=${L('Cómo se resume el valor de los miembros de cada clúster.', 'How the values of the members of each cluster are summarised.')}><select class="select sm" value=${o.aggNodes || 'sum'} onChange=${(e) => set('aggNodes', e.target.value)}>${Object.entries(NODE_AGG).map(([id, l]) => html`<option value=${id}>${inLang(l, lang)}</option>`)}</select><//>
+      ${!scatter && html`<${Opt} label=${L('Valor de los enlaces', 'Link value')} tip=${L('Cómo se resumen los enlaces que unen a los miembros de dos clústeres. Media y mediana se calculan sobre los enlaces existentes.', 'How the links joining the members of two clusters are summarised. Mean and median are taken over existing links.')}><select class="select sm" value=${o.aggEdges || 'sum'} onChange=${(e) => move('aggEdges', e.target.value)}>${Object.entries(EDGE_AGG).map(([id, l]) => html`<option value=${id}>${inLang(l, lang)}</option>`)}</select><//>`}
       ${scatter && [['clusterX', L('Eje X', 'X axis'), 'ext'], ['clusterY', L('Eje Y', 'Y axis'), 'dens'], ['clusterSize', L('Tamaño', 'Size'), 'members']].map(([k, label, def]) => { const cur = o[k] === 'none' && k === 'clusterSize' ? 'none' : CLUSTER_MEASURES[o[k]] ? o[k] : def;
         return html`<${Opt} key=${k} label=${label} tip=${tx(CLUSTER_MEASURES[cur]?.tip) || null}><select class="select sm" style="max-width:170px" value=${cur} onChange=${(e) => set(k, e.target.value)}>
-          ${Object.entries(CLUSTER_MEASURES).map(([id, m]) => html`<option value=${id}>${m.label[lang]}</option>`)}${k === 'clusterSize' && html`<option value="none">${L('Todos iguales', 'All the same')}</option>`}</select><//>`; })}
+          ${Object.entries(CLUSTER_MEASURES).map(([id, m]) => html`<option value=${id}>${inLang(m.label, lang)}</option>`)}${k === 'clusterSize' && html`<option value="none">${L('Todos iguales', 'All the same')}</option>`}</select><//>`; })}
       ${scatter && html`<span class="small muted">${L('Con centralidad y densidad es el diagrama estratégico del análisis de palabras asociadas (Callon, Courtial y Laville, 1991). Las líneas discontinuas son las medianas.', 'With centrality and density it is the strategic diagram of co-word analysis (Callon, Courtial & Laville, 1991). The dashed lines are the medians.')}</span>`}
       ${info?.aggregated && html`<div class="small muted">${fmt(info.shownNodes)} ${L('clústeres', 'clusters')}${scatter ? '' : ` | ${fmt(info.shownLinks)} ${L('enlaces entre clústeres', 'links between clusters')}`}</div>`}
     <//>`}
     ${!scatter && html`    <${Acc} title=${L('Disposición', 'Layout')} icon="network">
-      <${Opt} label=${L('Algoritmo', 'Algorithm')}><select class="select sm" value=${layout} onChange=${(e) => move('layout', e.target.value)}>${Object.entries(LAYOUTS).map(([id, l]) => html`<option value=${id}>${l.label[lang]}</option>`)}</select><//>
+      <${Opt} label=${L('Algoritmo', 'Algorithm')}><select class="select sm" value=${layout} onChange=${(e) => move('layout', e.target.value)}>${Object.entries(LAYOUTS).map(([id, l]) => html`<option value=${id}>${inLang(l.label, lang)}</option>`)}</select><//>
       <span class="small muted">${tx(LAYOUTS[layout].tip)}${info?.components > 1 && !info.giant ? ' ' + L('Como la red tiene partes sin enlaces entre sí, cada una se dispone por separado y las menores se colocan alrededor de la mayor, de modo que la distancia entre partes no significa nada.', 'As the network has parts with no links between them, each one is laid out on its own and the smaller ones are placed around the largest, so the distance between parts means nothing.') : ''}</span>
       ${layout === 'fa2' && html`
         <${Opt} label=${L('Gravedad', 'Gravity')} tip=${L('Atrae los nodos hacia el centro; evita que los componentes sueltos se alejen.', 'Pulls nodes towards the centre; keeps loose components from drifting away.')}><${Num} value=${o.faGravity ?? 1} onCommit=${(v) => move('faGravity', v ?? 1)} min=${0} max=${50} step=${0.1} /><//>
@@ -374,17 +505,25 @@ function NetworkSections({ view, set, lastOut, update, p }) {
       <${Opt} label=${L('Tamaño según', 'Size by')} tip=${tx(CENTRALITY[o.sizeBy]?.tip) || null}><select class="select sm" style="max-width:150px" value=${CENTRALITY[o.sizeBy] ? o.sizeBy : 'occ'} onChange=${(e) => set('sizeBy', e.target.value)}>${measures.map(([id, l]) => html`<option value=${id}>${l}</option>`)}</select><//>
       <${Opt} label=${L('Color', 'Colour')}><${Seg} value=${o.view || 'clusters'} onChange=${(v) => set('view', v)} options=${[['clusters', L('Clústeres', 'Clusters')], ['overlay', L('Indicador', 'Indicator')]]} /><//>
       ${o.view === 'overlay' && html`<${Opt} label=${L('Indicador', 'Indicator')} tip=${tx(CENTRALITY[o.overlay]?.tip) || null}><select class="select sm" style="max-width:150px" value=${o.overlay || 'meanYear'} onChange=${(e) => set('overlay', e.target.value)}>
-        ${[['meanYear', L('Año medio', 'Mean year')], ['cpd', L('Citas por documento', 'Citations per document')], ...Object.entries(CENTRALITY).map(([id, c]) => [id, c.label[lang]])].map(([id, l]) => html`<option value=${id}>${l}</option>`)}
+        ${[['meanYear', L('Año medio', 'Mean year')], ['cpd', L('Citas por documento', 'Citations per document')], ...Object.entries(CENTRALITY).map(([id, c]) => [id, inLang(c.label, lang)])].map(([id, l]) => html`<option value=${id}>${l}</option>`)}
         ${genderOk && html`<option value="gender" disabled=${!(p?.gender > 0)}>${L('Género inferido', 'Inferred gender')}${p?.gender > 0 ? '' : L(' (sin inferir)', ' (not inferred)')}</option>`}</select><//>
         ${genderOk && !(p?.gender > 0) && html`<span class="small muted">${tx(NEED_GENDER)}</span>`}`}
-      <${Opt} label=${L('Enlaces que se muestran', 'Links shown')} tip=${L('Qué parte de los enlaces se dibuja, empezando por los de más peso. Por defecto, todos. Los clústeres, la disposición y las centralidades usan siempre todos.', 'What share of the links is drawn, starting with the heaviest. All of them by default. Clusters, layout and centrality always use them all.')}><${Slide} value=${o.linkShare ?? 100} min=${1} max=${100} step=${1} unit="%" fallback=${100} onCommit=${(v) => set('linkShare', v)} /><//>
-      ${info && info.drawnLinks < info.shownLinks && html`<span class="small muted">${L(`Se dibujan ${fmt(info.drawnLinks)} de los ${fmt(info.shownLinks)} enlaces, los de más peso.`, `${fmt(info.drawnLinks)} of the ${fmt(info.shownLinks)} links are drawn, the heaviest ones.`)}${info.drawnLinks >= info.maxLinks ? ' ' + L('Es el máximo que se puede dibujar con soltura.', 'It is the most that can be drawn smoothly.') : ''}</span>`}
       <${Opt} label=${L('Evitar que se solapen', 'Keep nodes from overlapping')} tip=${L('Separa los nodos que quedarían unos encima de otros, sin alejarlos de su sitio. Si lo desactivas, cada nodo queda exactamente donde lo pone la disposición, aunque tape a otro.', 'Moves apart the nodes that would sit on top of each other, without taking them far from their place. If you turn it off, each node stays exactly where the layout puts it, even if it covers another.')}><${Switch} on=${o.overlap !== true} onChange=${(v) => set('overlap', !v)} /><//>
       <${Opt} label=${L('Opacidad de los nodos', 'Node opacity')} tip=${L('Con nodos algo transparentes se ve lo que queda debajo, sean otros nodos o los enlaces.', 'With somewhat see-through nodes, what lies beneath shows, be it other nodes or the links.')}><${Slide} value=${Math.round((o.nodeOpacity ?? 1) * 100)} min=${15} max=${100} step=${5} unit="%" fallback=${100} onCommit=${(v) => set('nodeOpacity', v / 100)} /><//>
-      <${Opt} label=${L('Forma de los enlaces', 'Shape of the links')}><${Seg} value=${o.linkShape === 'straight' ? 'straight' : 'curve'} onChange=${(v) => set('linkShape', v)} options=${[['curve', L('Curvos', 'Curved')], ['straight', L('Rectos', 'Straight')]]} /><//>
       <span class="small muted">${info?.directed
         ? L('Las centralidades se calculan sobre la red mostrada sin tener en cuenta la dirección de los enlaces y se incluyen al exportar los datos de la figura.', 'Centrality is computed on the network shown, leaving the direction of the links aside, and is included when exporting the figure data.')
         : L('Las centralidades se calculan sobre la red mostrada (no dirigida) y se incluyen al exportar los datos de la figura.', 'Centrality is computed on the network shown (undirected) and is included when exporting the figure data.')}</span>
+    <//>
+    <${Acc} title=${L('Enlaces', 'Links')} icon="link" badge=${info && info.drawnLinks < info.shownLinks ? fmt(info.drawnLinks) : null}>
+      <${Opt} label=${L('Poda', 'Pruning')} tip=${L('Pathfinder deja solo los caminos más fuertes. Un enlace se queda cuando ningún otro camino entre sus dos extremos es más fuerte que él, y la fuerza de un camino es la de su enlace más débil. Ningún nodo queda suelto. Es la red PFNET(r = ∞, q = n − 1) de Schvaneveldt, Durso y Dearholt (1989). Los enlaces que pesan lo mismo se conservan todos, así que poda más con la normalización activada.', 'Pathfinder leaves only the strongest paths. A link stays when no other path between its two ends is stronger than it, and the strength of a path is that of its weakest link. No node is cut off. It is the PFNET(r = ∞, q = n − 1) network of Schvaneveldt, Durso and Dearholt (1989). Links that weigh the same are all kept, so it prunes more with normalisation on.')}>
+        ${info?.directed ? html`<span class="small muted" style="text-align:right">${L('No aplica, todos los enlaces pesan lo mismo', 'Not applicable, every link weighs the same')}</span>`
+          : html`<${Seg} value=${PRUNING[o.prune] ? o.prune : 'none'} onChange=${(v) => set('prune', v)} options=${Object.entries(PRUNING).map(([id, x]) => [id, inLang(x.label, lang)])} />`}<//>
+      <${Opt} label=${L('Enlaces que se muestran', 'Links shown')} tip=${L('Qué parte de los enlaces se dibuja, empezando por los de más peso. Por defecto, todos. Con la poda, es la parte de los que quedan tras ella.', 'What share of the links is drawn, starting with the heaviest. All of them by default. With pruning, it is the share of those left after it.')}><${Slide} value=${o.linkShare ?? 100} min=${1} max=${100} step=${1} unit="%" fallback=${100} onCommit=${(v) => set('linkShare', v)} /><//>
+      ${info && info.drawnLinks < info.shownLinks && html`<span class="small muted">${info.pruned != null
+        ? L(`Tras la poda quedan ${fmt(info.pruned)} de los ${fmt(info.shownLinks)} enlaces${info.drawnLinks < info.pruned ? ` y se dibujan ${fmt(info.drawnLinks)}, los de más peso` : ''}.`, `After pruning ${fmt(info.pruned)} of the ${fmt(info.shownLinks)} links are left${info.drawnLinks < info.pruned ? ` and ${fmt(info.drawnLinks)} are drawn, the heaviest ones` : ''}.`)
+        : L(`Se dibujan ${fmt(info.drawnLinks)} de los ${fmt(info.shownLinks)} enlaces, los de más peso.`, `${fmt(info.drawnLinks)} of the ${fmt(info.shownLinks)} links are drawn, the heaviest ones.`)}${info.drawnLinks >= info.maxLinks ? ' ' + L('Es el máximo que se puede dibujar con soltura.', 'It is the most that can be drawn smoothly.') : ''}</span>`}
+      <${Opt} label=${L('Forma de los enlaces', 'Shape of the links')}><${Seg} value=${o.linkShape === 'straight' ? 'straight' : 'curve'} onChange=${(v) => set('linkShape', v)} options=${[['curve', L('Curvos', 'Curved')], ['straight', L('Rectos', 'Straight')]]} /><//>
+      <span class="small muted">${L('Los clústeres, la disposición y las centralidades usan siempre todos los enlaces. Un clic en un enlace enseña debajo de la red qué hay detrás de él.', 'Clusters, layout and centrality always use every link. A click on a link shows under the network what is behind it.')}</span>
     <//>`}`;
 }
 /** Names of the clusters, to rename them: what is typed shows on the legend, the map and the data. */
@@ -434,17 +573,57 @@ function Tips({ ws, view, onClose }) {
   </div>`;
 }
 
+/* =================== what is behind a link =================== */
+/** The small window under a network that tells what a link stands for. */
+function LinkPanel({ ev, onClose }) {
+  const lang = state.lang; const [all, setAll] = useState(false);
+  const n = ev.total; const shown = all ? ev.rows : ev.rows.slice(0, 60); const one = n === 1;
+  const what = ev.kind === 'pairs' ? (one ? L('enlace entre elementos de los dos clústeres', 'link between items of the two clusters') : L('enlaces entre elementos de los dos clústeres', 'links between items of the two clusters'))
+    : ev.kind === 'citation' ? ''
+    : ev.kind === 'refs' ? (ev.level === 'documents' ? (one ? L('referencia que citan los dos', 'reference cited by both') : L('referencias que citan los dos', 'references cited by both')) : (one ? L('referencia que comparten sus documentos', 'reference shared by their documents') : L('referencias que comparten sus documentos', 'references shared by their documents')))
+    : ev.type === 'netCocit' ? (one ? L('documento del conjunto que los cita juntos', 'document of the dataset citing them together') : L('documentos del conjunto que los citan juntos', 'documents of the dataset citing them together'))
+    : ev.type === 'netCollab' ? (one ? L('documento firmado en común', 'document signed together') : L('documentos firmados en común', 'documents signed together'))
+    : (one ? L('documento en el que coinciden', 'document where they meet') : L('documentos en los que coinciden', 'documents where they meet'));
+  const doc = (r, tag) => html`<div class="lp-row" key=${(tag || '') + r.id}>
+    ${tag && html`<span class="lp-tag">${tag}</span>`}
+    <div class="grow" style="min-width:0"><div class="lp-title">${r.title}</div>
+      <div class="lp-sub">${[r.by, r.year, r.source].filter(Boolean).join(' | ')}</div></div>
+    ${r.cites != null && html`<span class="num small muted" title=${L('Citas', 'Citations')}>${fmt(r.cites)}</span>`}
+    ${r.doi && html`<a class="lp-doi" title=${'https://doi.org/' + r.doi} onClick=${() => openExternal('https://doi.org/' + r.doi)}><${Icon} name="external" size=${13} /></a>`}</div>`;
+  return html`<div class="link-panel" onClick=${(e) => e.stopPropagation()}>
+    <div class="lp-head">
+      <div class="grow" style="min-width:0"><div class="lp-ends ellipsis"><b>${ev.a}</b><span class="faint">${ev.directed && !ev.clusters ? L(' cita a ', ' cites ') : ' | '}</span><b>${ev.b}</b></div>
+        <div class="small muted">${ev.kind === 'citation' ? L('El primero tiene al segundo en su lista de referencias.', 'The first has the second in its reference list.') : html`<span class="num">${fmt(n)}</span> ${what}`}${
+          ev.kind !== 'citation' && ev.weight != null && Math.abs(ev.weight - n) > 1e-9 && html` | ${ev.weightLabel} <span class="num">${fmt(ev.weight, Number.isInteger(ev.weight) ? 0 : 2)}</span>`}</div></div>
+      <button class="btn ghost sm icon" onClick=${onClose} aria-label=${L('Cerrar', 'Close')}><${Icon} name="x" size=${14} /></button>
+    </div>
+    <div class="lp-list">
+      ${ev.kind === 'citation' && ev.rows.map((r, i) => doc(r, i === 0 ? L('Cita', 'Citing') : L('Citado', 'Cited')))}
+      ${ev.kind === 'docs' && shown.map((r) => doc(r))}
+      ${ev.kind === 'refs' && shown.map((r, i) => html`<div class="lp-row" key=${i}><div class="grow lp-title" style="font-weight:400">${r.label}</div>${r.n > 1 && html`<span class="num small muted" title=${L('Pares de documentos que la comparten', 'Pairs of documents sharing it')}>${fmt(r.n)}</span>`}</div>`)}
+      ${ev.kind === 'pairs' && shown.map((r, i) => html`<div class="lp-row" key=${i}><div class="grow lp-title" style="font-weight:400">${r.a}<span class="faint"> | </span>${r.b}</div><span class="num small muted">${fmt(r.w, Number.isInteger(r.w) ? 0 : 2)}</span></div>`)}
+      ${!n && html`<div class="small muted" style="padding:8px 0">${L('No se ha encontrado en los registros qué hay detrás de este enlace.', 'What is behind this link could not be found in the records.')}</div>`}
+      ${n > shown.length && html`<a class="small" style="display:inline-block;margin:6px 0" onClick=${() => setAll(true)}>${L(`Ver los ${fmt(n)}`, `Show all ${fmt(n)}`)}</a>`}
+    </div>
+  </div>`;
+}
+
 /* =================== the builder =================== */
+const measureOf = (id) => MEASURES[id] || DOC_MEASURES[id] || null;
+
 export function VizTab({ ws, view, onBack, tipsOpen = false }) {
   const p = useProfile(ws); const lang = state.lang;
   const [optsOpen, setOptsOpen] = useState(true);
   const [tips, setTips] = useState(tipsOpen);
   const [annotate, setAnnotate] = useState(false); const [, setDrawn] = useState(0);
+  const [link, setLink] = useState(null);
   const canvas = useRef(null);
   const t = TYPES[view.type]; const fam = FAMILIES[view.family];
   const update = (fn) => { fn(view); touchView(ws, view); setState({}); };
-  const options = useMemo(() => Object.fromEntries(t.slots.map((s) => [s.id + s.kind, slotOptions(s, view, ws, p, lang)])), [view.type, view.level, ws.dataVersion, lang]);
-  const optsOf = (s) => options[s.id + s.kind] || [];
+  const options = useMemo(() => Object.fromEntries(t.slots.map((s) => [slotKey(s), slotOptions(s, view, ws, p, lang)])), [view.type, view.level, ws.dataVersion, lang]);
+  const optsOf = (s) => options[slotKey(s)] || [];
+  // the detail of a link belongs to the drawing it was asked on
+  useEffect(() => { setLink(null); }, [view.id, view.rev, ws.dataVersion, lang]);
 
   const assign = (slot, id) => update((v) => {
     if (slot.kind === 'level') {
@@ -452,21 +631,25 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
       // keep only encodings that still make sense for the new level
       for (const s of TYPES[v.type].slots) {
         if (s.kind === 'level' || s.kind === 'split') continue;
-        const opts = slotOptions(s, v, ws, p, lang).filter((o) => !o.off);
-        if (!opts.some((o) => o.id === v.enc[s.id])) v.enc[s.id] = null;
+        const ok = slotOptions(s, v, ws, p, lang).filter((o) => !o.off);
+        if (s.kind === 'columns') { if (v.opts.columns?.length) v.opts.columns = v.opts.columns.filter((c) => ok.some((o) => o.id === c)); continue; }
+        if (!ok.some((o) => o.id === v.enc[s.id])) v.enc[s.id] = null;
       }
       v.opts.manualLabels = []; if (v.opts.labels === 'manual') v.opts.labels = 'auto'; v.opts.positions = null;
-    } else v.enc[slot.id] = id;
+    } else if (slot.whole) { v.enc[slot.id] = id === WHOLE ? null : id; v.whole = !!id; }   // the whole dataset is a choice too
+    else v.enc[slot.id] = id;
   });
   const changeType = (e) => openMenu(e.currentTarget, typesOf(view.family).map((x) => { const a = availability(x.id, p); return { label: tx(x.label), hint: a.ok ? null : tx(a.why), off: !a.ok, on: x.id === view.type,
     onClick: () => update((v) => {
       // the new chart keeps what was already chosen and still fits; nothing else is placed, only proposed
-      const fresh = blankView(newView(x.id, p)); const had = { ...v.enc }; const hadColumns = v.opts.columns;
+      const fresh = blankView(newView(x.id, p)); const had = { ...v.enc }; const hadColumns = v.opts.columns; const hadShow = v.opts.colShow;
+      const wasWhole = TYPES[v.type].slots.some((s) => s.whole && slotValue(v, s) === WHOLE);
       v.type = x.id; v.proposal = fresh.proposal;
       v.level = v.level && slotOptions({ kind: 'level' }, { ...v, type: x.id }, ws, p, lang).some((o) => o.id === v.level && !o.off) ? v.level : fresh.level;
       v.enc = { ...fresh.enc };
-      for (const s of TYPES[x.id].slots) if (s.kind !== 'level' && had[s.id] && slotOptions(s, v, ws, p, lang).some((o) => o.id === had[s.id] && !o.off)) v.enc[s.id] = had[s.id];
-      v.opts = { ...fresh.opts, ...v.opts, positions: null }; if (x.id === 'tableRank') v.opts.columns = hadColumns?.length ? hadColumns : [];
+      for (const s of TYPES[x.id].slots) if (s.kind !== 'level' && s.kind !== 'columns' && had[s.id] && slotOptions(s, v, ws, p, lang).some((o) => o.id === had[s.id] && !o.off)) v.enc[s.id] = had[s.id];
+      if (TYPES[x.id].slots.some((s) => s.whole)) v.whole = wasWhole; else delete v.whole;
+      v.opts = { ...fresh.opts, ...v.opts, positions: null }; if (x.id === 'tableRank') { v.opts.columns = hadColumns?.length ? hadColumns : []; v.opts.colShow = hadShow || fresh.opts.colShow; }
     }) }; }), { width: 300 });
   const addAnnotation = ({ fx, fy }) => { update((v) => { v.opts.annotations = [...(v.opts.annotations || []), { id: 'a' + Date.now().toString(36), fx, fy, tx: Math.min(0.8, fx + 0.06), ty: Math.max(0.06, fy - 0.12), text: L('Nota', 'Note') }]; }); setAnnotate(false); setOptsOpen(true); };
   const exportAs = async (kind, asSeen = false) => {
@@ -477,7 +660,7 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
     const also = prefs.get('exportNote', true) ? { suffix: L('-metodo', '-method') + '.md', data: methodNote(ws, view, { lang, version: appVersion, out: canvas.current }) } : null;
     try {
       if (kind === 'svg') await saveFile({ name: name + '.svg', mime: 'image/svg+xml', data: svgString(node), dir, also });
-      else if (kind === 'csv') await saveFile({ name: name + '.csv', mime: 'text/csv', data: '\uFEFF' + (canvas.current.csv?.() || ''), dir, also });
+      else if (kind === 'csv') await saveFile({ name: name + '.csv', mime: 'text/csv', data: '﻿' + (canvas.current.csv?.() || ''), dir, also });
       else await saveFile({ name: name + '.png', mime: 'image/png', data: await svgToPng(node, kind === 'png4' ? 4 : 2), dir, also });
       toast(also ? L('Figura exportada con su ficha de método', 'Figure exported with its method note') : L('Figura exportada', 'Figure exported'));
     } catch (e) {
@@ -503,63 +686,96 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
   const toNormalised = () => update((v) => { if (!useNormalised(v, TYPES[v.type].slots, accepts)) v.opts.rawCitesOk = true; });
   const keepRaw = () => update((v) => { v.opts.rawCitesOk = true; });
 
-  const lacking = missingSlots(view); const missing = lacking[0] || null; const needLevel = lacking.some((s) => s.kind === 'level'); const unitClusters = isClusterUnit(view.opts);
-  const levelSlot = t.slots.find((s) => s.kind === 'level');
-  const at = (where) => t.slots.filter((s) => s.place === where);
-  const fixed = fixedAxes(view); const fixedAt = (where) => fixed.filter((x) => x.place === where);
-  const [dim, setDim] = useState(null); const [shut, setShut] = useState({}); const [openCat, setOpenCat] = useState({});
-  const lists = useMemo(() => {
-    const pick = (test) => { const seen = new Set(); const out = []; for (const sl of t.slots) if (test(sl)) for (const o of optsOf(sl)) if (!seen.has(o.kind + o.id)) { seen.add(o.kind + o.id); out.push(o); } return out; };
-    const levels = pick((sl) => sl.kind === 'level'); const fields = pick((sl) => sl.kind !== 'level');
-    return { levels, splits: fields.filter((o) => o.kind === 'level'), meas: fields.filter((o) => o.kind === 'measure'), attrs: fields.filter((o) => o.kind === 'dim') };
-  }, [options]);
-  const hasFields = lists.levels.length + lists.splits.length + lists.meas.length + lists.attrs.length > 0;
-  // the dimensions of the indicators this chart takes, with how many of each can be used now
-  const dims = Object.entries(DIMENSIONS).map(([id, D]) => { const all = lists.meas.filter((o) => o.dim === id); return { id, D, n: all.filter((o) => !o.off).length, any: all.length > 0 }; });
-  const shown = dim ? lists.meas.filter((o) => o.dim === dim) : lists.meas;
-  const Sect = (id, title, n, body, what) => html`<div class="f-sect"><button class="f-head" onClick=${() => setShut({ ...shut, [id]: !shut[id] })}><${Icon} name=${shut[id] ? 'chevR' : 'chevD'} size=${12} /><span class="grow">${title}</span>${n != null && html`<span class="num">${n}</span>`}</button>${!shut[id] && html`${what && html`<div class="f-what">${what}</div>`}${body}`}</div>`;
-  const chips = (list) => list.map((o) => html`<${Chip} key=${o.kind + o.id} opt=${o} />`);
-  // levels under the name of their group, when the chart takes levels of more than one
-  const grouped = (list) => { const g = byLevelGroup(list, lang); return g.length > 1 ? g.map((x) => html`<div class="f-sub" key=${x.group}>${x.label}</div>${chips(x.items)}`) : chips(list); };
-  // indicators of one same kind under their category, which opens with a click. It starts open when it holds something in use
+  /* ---- what the figure is made of: its level first, then the indicators in their spaces ---- */
+  const given = givenBy(view); const val = (s) => slotValue(view, s);
+  const inLayer = (id) => t.slots.filter((s) => layerOf(s) === id);
+  const levelSlot = inLayer('level')[0] || null; const measureSlots = inLayer('measure'); const extraSlots = inLayer('extra');
+  const columnsSlot = measureSlots.find((s) => s.kind === 'columns') || null;
+  const levelDone = levelSlot ? !!val(levelSlot) : true;
+  const lacking = missingSlots(view); const building = lacking.length > 0; const unitClusters = isClusterUnit(view.opts);
+  const piling = !!levelSlot && !levelDone;      // nothing else is offered until the figure has its level
+  const [dim, setDim] = useState(null);        // the dimension whose indicators are unfolded in the list
+  const [open, setOpen] = useState({});        // parts of the list opened or closed by hand
+  useEffect(() => { setDim(null); setOpen({}); }, [view.id, view.type]);
+  const placed = t.slots.flatMap((s) => (s.kind === 'columns' ? tableColumns(view).map((c) => c.id) : s.kind === 'level' || s.kind === 'split' ? [] : [val(s)])).filter((id) => id && measureOf(id) && !DIMS[id]);
+  const dimsUsed = [...new Set(placed.map((id) => measureOf(id).dim))];
+  // every indicator some zone of the chart takes, once, and the dimensions they belong to
+  const measures = useMemo(() => { const seen = new Set(); const out = []; for (const s of t.slots) for (const o of optsOf(s)) if (o.kind === 'measure' && !seen.has(o.id)) { seen.add(o.id); out.push(o); } return out; }, [options]);
+  const dims = Object.entries(DIMENSIONS).map(([id, D]) => { const all = measures.filter((o) => o.dim === id); return { id, D, n: all.filter((o) => !o.off).length, any: all.length > 0 }; });
   const inUse = new Set([...Object.values(view.enc || {}), ...(view.opts.columns || [])].filter(Boolean));
-  const categorised = (list, d) => byCategory(list).map((c) => { if (!c.cat) return chips(c.items); const id = d + '.' + c.cat; const open = openCat[id] ?? c.items.some((o) => inUse.has(o.id)); const n = c.items.filter((o) => !o.off).length;
-    return html`<button key=${id} class=${'f-cat' + (n ? '' : ' off')} onClick=${() => setOpenCat({ ...openCat, [id]: !open })} aria-expanded=${open ? 'true' : 'false'}><${Icon} name=${open ? 'chevD' : 'chevR'} size=${11} /><span class="grow ellipsis">${tx(MEASURE_CATS[c.cat].label)}</span><span class="num">${n || '—'}</span></button>${open && html`<div class="f-cat-items">${chips(c.items)}</div>`}`; });
+  const takes = (s, id) => optsOf(s).some((o) => o.id === id && !o.off);
+  // a click on a field of the list puts it in the space that waits for it; where to change one that is taken is said by dragging
+  const pick = (slot, id) => assign(slot, slotValue(view, slot) === id && !slotNeeded(slot) ? null : id);
+  const pickMeasure = (id) => {
+    if (columnsSlot) { update((v) => { const list = tableColumns(v); writeColumns(v, list.some((c) => c.id === id) ? list.filter((c) => c.id !== id) : [...list, { id, as: 'num', value: true }]); }); return; }
+    const fit = t.slots.filter((s) => s.kind !== 'level' && s.kind !== 'split' && takes(s, id)); const holder = fit.find((s) => val(s) === id);
+    if (holder) { if (!slotNeeded(holder)) assign(holder, null); return; }
+    const to = fit.find((s) => slotNeeded(s) && !val(s)) || fit.find((s) => !val(s));
+    if (to) assign(to, id); else toast(L('Los espacios donde encaja ya están ocupados. Arrástralo al que quieras cambiar.', 'The spaces it fits are already taken. Drag it onto the one you want to change.'));
+  };
   const proposedColumns = (view.proposal?.columns || []).filter((id) => MEASURES[id] && measureOk(id, p));
   const fill = () => update((v) => {
     const pr = v.proposal || {}; const free = (sl) => slotOptions(sl, v, ws, p, lang).filter((o) => !o.off);
-    if (levelSlot && !v.level) { const ok = free(levelSlot); v.level = ok.some((o) => o.id === pr.level) ? pr.level : ok[0]?.id || null; }
-    for (const sl of TYPES[v.type].slots) { if (sl.kind === 'level' || v.enc[sl.id]) continue; const ok = free(sl); const want = pr.enc?.[sl.id]; if (ok.some((o) => o.id === want)) v.enc[sl.id] = want; else if (sl.required) v.enc[sl.id] = ok[0]?.id || null; }
-    if (v.type === 'tableRank' && !(v.opts.columns || []).length) v.opts.columns = proposedColumns.length ? proposedColumns : ['docs'];
+    for (const sl of TYPES[v.type].slots) {
+      if (slotValue(v, sl)) continue; const ok = free(sl);
+      if (sl.kind === 'level') { v.level = ok.some((o) => o.id === pr.level) ? pr.level : ok[0]?.id || null; continue; }
+      if (sl.kind === 'columns') { const ids = (proposedColumns.length ? proposedColumns : ['docs']).filter((id) => ok.some((o) => o.id === id)); writeColumns(v, ids.map((id, i) => ({ id, as: i === 0 ? 'bar' : 'num', value: true }))); continue; }
+      const want = pr.enc?.[sl.id];
+      if (ok.some((o) => o.id === want)) v.enc[sl.id] = want; else if (sl.whole) v.whole = true; else if (sl.required) v.enc[sl.id] = ok[0]?.id || null;
+    }
   });
   // what is proposed for each zone that is still empty: shown, and placed only if the user asks
-  const proposals = t.slots.filter((sl) => !slotValue(view, sl)).map((sl) => ({ sl, id: suggestionFor(view, sl, optsOf(sl)) })).filter((x) => x.id);
-  // a field dropped on the figure goes to the first zone that still needs it, or replaces what a zone holds
-  const dropOn = (opt) => {
-    const fits = t.slots.filter((sl) => optsOf(sl).some((o) => o.id === opt.id && !o.off)); if (!fits.length) return;
-    assign(fits.find((sl) => sl.required && !slotValue(view, sl)) || fits.find((sl) => !slotValue(view, sl)) || fits[0], opt.id);
-  };
-  const [dropOver, setDropOver] = useState(false);
-  const untouched = !view.level && !Object.values(view.enc || {}).some(Boolean) && !(view.opts.columns || []).length;
-  const needColumns = lacking.some((s) => s.kind === 'columns');
+  const proposals = t.slots.filter((sl) => sl.kind !== 'columns' && !val(sl)).map((sl) => ({ sl, id: suggestionFor(view, sl, optsOf(sl)) })).filter((x) => x.id);
+  const canFill = proposals.length > 0 || (columnsSlot && !val(columnsSlot) && proposedColumns.length > 0);
+  const at = (where) => t.slots.filter((s) => s.place === where);
+  const fixed = fixedAxes(view); const fixedAt = (where) => fixed.filter((x) => x.place === where);
+  // while the figure is being built its empty zones are large spaces, each where the chart draws what it holds
+  const zoneOf = (s, extra = {}) => (s.kind === 'columns'
+    ? html`<${ColumnsShelf} key=${slotKey(s)} slot=${s} view=${view} options=${optsOf(s)} update=${update} big=${building} ...${extra} />`
+    : html`<${Shelf} key=${slotKey(s)} slot=${s} view=${view} options=${optsOf(s)} onAssign=${assign} big=${building} ...${extra} />`);
+
+  /* ---- the list at the left: the level, then the indicators by dimension and what breaks the figure down ---- */
+  const chips = (list, on, hint, onPick) => list.map((o) => html`<${Chip} key=${o.kind + o.id} opt=${o} on=${on(o)} hint=${hint(o)} onPick=${onPick} />`);
+  const grouped = (list, slot) => { const g = byLevelGroup(list, lang); const draw = (items) => chips(items, (o) => val(slot) === o.id, (o) => suggestionFor(view, slot, optsOf(slot)) === o.id, (o) => pick(slot, o.id));
+    return g.length > 1 ? g.map((x) => html`${x.label && html`<div class="f-sub" key=${x.group}>${x.label}</div>`}${draw(x.items)}`) : draw(list); };
+  const suggested = new Set(proposals.filter((x) => x.sl.kind !== 'level' && x.sl.kind !== 'split').map((x) => x.id)); for (const id of (columnsSlot && !val(columnsSlot) ? proposedColumns : [])) suggested.add(id);
+  const measureChips = (list) => byCategory(list).map((c) => html`${c.cat && html`<div class="f-sub" key=${c.cat}>${tx(MEASURE_CATS[c.cat].label)}</div>`}${chips(c.items, (o) => inUse.has(o.id), (o) => suggested.has(o.id), (o) => pickMeasure(o.id))}`);
+  const lockWhy = L('Antes hay que elegir el nivel de análisis.', 'The level of analysis comes first.');
+  const isOpen = (id) => open[id] ?? (id === 'level' ? piling : true);
+  const part = (id, title, value, body, { locked = false, now = false } = {}) => html`<div class=${'lstep' + (locked ? ' locked' : now ? ' active' : '')}>
+    <button class=${'lstep-head' + (locked ? ' locked' : '')} onClick=${() => { if (!locked) setOpen({ ...open, [id]: !isOpen(id) }); }} title=${locked ? lockWhy : null} aria-expanded=${!locked && isOpen(id) ? 'true' : 'false'}>
+      <span class="grow" style="min-width:0"><span class="lname">${title}</span>${value && html`<span class="lval ellipsis">${value}</span>`}</span>
+      ${!locked && html`<${Icon} name=${isOpen(id) ? 'chevU' : 'chevD'} size=${12} style="color:var(--ink-3);flex:none" />`}</button>
+    ${!locked && isOpen(id) && html`<div class="lstep-body">${body}</div>`}</div>`;
+  const givenLine = (text, why) => html`<div class="lgiven"><b>${text}</b><span>${why || L('lo pone el gráfico', 'set by the chart')}</span></div>`;
+  const levelValue = levelSlot ? (val(levelSlot) ? fieldLabel(val(levelSlot)) : null) : given.level ? levelLabel(given.level) : null;
+  const extraLists = extraSlots.filter((s) => optsOf(s).some((o) => o.kind !== 'measure') || s.kind === 'split');
+  const extraValue = extraSlots.map((s) => val(s)).filter(Boolean).map((id) => fieldLabel(id)).join(', ') || null;
+  const fields = html`<aside class="b-fields" data-help="b-fields">
+    <div class="lsteps-intro">${L('Primero, el nivel de análisis. Después, cada indicador a su espacio.', 'First, the level of analysis. Then, each indicator to its space.')}</div>
+    ${part('level', L('Nivel de análisis', 'Level of analysis'), levelValue, html`
+      <div class="f-what">${L('De quién o de qué habla la figura. Dentro de cada grupo van del que más reúne al más fino.', 'Who or what the figure is about. Within each group they go from the one that gathers most to the finest.')}</div>
+      ${levelSlot ? grouped(optsOf(levelSlot), levelSlot) : givenLine(levelValue)}`, { now: piling })}
+    ${part('measure', L('Indicadores', 'Indicators'), placed.length ? placed.map((id) => fieldLabel(id)).join(', ') : !measures.length && given.measure ? tx(given.measure.label) : null, !measures.length
+      ? givenLine(given.measure ? tx(given.measure.label) : '—', given.measure?.dim ? L(`lo pone el gráfico, y es de ${tx(DIMENSIONS[given.measure.dim].label).toLowerCase()}`, `set by the chart, and it belongs to ${tx(DIMENSIONS[given.measure.dim].label).toLowerCase()}`) : null)
+      : html`<div class="f-what">${columnsSlot ? L('Abre una dimensión y marca sus indicadores, o arrástralos a las columnas. Cada uno es una columna.', 'Open a dimension and tick its indicators, or drag them to the columns. Each one is a column.') : L('Abre una dimensión y arrastra sus indicadores al espacio del gráfico que les toca.', 'Open a dimension and drag its indicators to the space of the chart they belong to.')}</div>
+        <div class="dims">${dims.map(({ id, D, n, any }) => { const on = dim === id; const used = dimsUsed.includes(id); return html`<button key=${id} class=${'dimrow' + (on ? ' on' : '') + (n ? '' : ' off')} aria-disabled=${n ? null : 'true'} aria-expanded=${on ? 'true' : 'false'} onClick=${() => n && setDim(on ? null : id)}
+            title=${tx(D.desc) + (n ? '' : ' ' + (D.off ? tx(D.off) : any ? L('Faltan los datos que necesitan sus indicadores.', 'The data its indicators need are missing.') : L('Este gráfico no admite indicadores de esta dimensión.', 'This chart takes no indicators of this dimension.')))}>
+            <${Icon} name=${D.icon} size=${14} /><span class="grow ellipsis">${tx(D.label)}</span>${used && html`<i class="used" title=${L('Hay un indicador suyo en la figura', 'One of its indicators is in the figure')}></i>`}<span class="num">${n || '—'}</span><${Icon} name=${on ? 'chevU' : 'chevD'} size=${11} /></button>
+          ${on && html`<div class="dim-items">${measureChips(measures.filter((o) => o.dim === id))}</div>`}`; })}</div>`, { locked: piling, now: !piling && building && measureSlots.some((s) => !val(s)) })}
+    ${extraSlots.length > 0 && part('extra', L('Desglose y color', 'Breakdown & colour'), extraValue, html`
+      <div class="f-what">${L('En qué se divide la figura o qué rasgo le da color. Arrástralo a su espacio.', 'What the figure is broken down by, or which trait colours it. Drag it to its space.')}${extraSlots.some((s) => optsOf(s).some((o) => o.kind === 'measure')) ? ' ' + L('El tamaño y el color también admiten un indicador de la lista de arriba.', 'Size and colour also take an indicator of the list above.') : ''}</div>
+      ${extraLists.map((s) => { const o = optsOf(s).filter((x) => x.kind !== 'measure'); return html`<div class="f-zone" key=${slotKey(s)}>${tx(s.label)}${slotNeeded(s) && !val(s) ? html` <span class="faint">${L('falta', 'missing')}</span>` : ''}</div>
+        ${o.length ? html`${grouped(o.filter((x) => x.kind === 'level'), s)}${chips(o.filter((x) => x.kind === 'dim'), (x) => val(s) === x.id, (x) => suggestionFor(view, s, optsOf(s)) === x.id, (x) => pick(s, x.id))}` : html`<div class="f-what wait">${L('No hay atributos para este nivel.', 'There are no attributes for this level.')}</div>`}`; })}`, { locked: piling, now: !piling && building && !measureSlots.some((s) => !val(s)) })}
+  </aside>`;
+
+  // while a field is dragged over a finished figure, the zones that take it show as places to drop it
+  const dropZones = !building && state.dragKind && dragging ? t.slots.filter((sl) => optsOf(sl).some((o) => o.id === dragging.id && !o.off)) : null;
+  const dropInto = (sl) => { if (!dragging) return; if (sl.kind === 'columns') update((v) => { const list = tableColumns(v); if (!list.some((c) => c.id === dragging.id)) writeColumns(v, [...list, { id: dragging.id, as: 'num', value: true }]); }); else assign(sl, dragging.id); };
+  const stillNeeded = lacking.map((s) => tx(s.label));
 
   return html`<div class="builder grow">
-    ${hasFields && html`<aside class="b-fields" data-help="b-fields">
-      <div class="small muted hint" style="margin-bottom:12px">${L('Arrastra un campo a una zona del gráfico o a la propia figura. Si la zona ya tiene uno, lo sustituye.', 'Drag a field onto a chart zone or onto the figure itself. If the zone already holds one, it replaces it.')}</div>
-      ${lists.meas.length > 0 && Sect('dim', L('Dimensión', 'Dimension'), null, html`<div class="dims">
-        <button class=${'dimrow' + (!dim ? ' on' : '')} onClick=${() => setDim(null)}><${Icon} name="layers" size=${14} /><span class="grow">${L('Todas', 'All')}</span><span class="num">${lists.meas.filter((o) => !o.off).length}</span></button>
-        ${dims.map(({ id, D, n, any }) => html`<button key=${id} class=${'dimrow' + (dim === id ? ' on' : '') + (n ? '' : ' off')} aria-disabled=${n ? null : 'true'} onClick=${() => n && setDim(dim === id ? null : id)}
-          title=${tx(D.desc) + (n ? '' : ' ' + (D.off ? tx(D.off) : any ? L('Faltan los datos que necesitan sus indicadores.', 'The data its indicators need are missing.') : L('Este gráfico no admite indicadores de esta dimensión.', 'This chart takes no indicators of this dimension.')))}>
-          <${Icon} name=${D.icon} size=${14} /><span class="grow ellipsis">${tx(D.label)}</span><span class="num">${n || '—'}</span></button>`)}
-      </div>`, L('Qué aspecto de la actividad miras. Al elegir una, abajo quedan solo sus indicadores.', 'Which side of the activity you look at. Choosing one leaves only its indicators below.'))}
-      ${lists.levels.length > 0 && Sect('lev', L('Nivel de análisis', 'Level of analysis'), lists.levels.filter((o) => !o.off).length, grouped(lists.levels), L('De quién o de qué habla la figura.', 'Who or what the figure is about.'))}
-      ${lists.meas.length > 0 && Sect('mea', dim ? L('Indicadores de ', 'Indicators of ') + tx(DIMENSIONS[dim].label).toLowerCase() : L('Indicadores', 'Indicators'), shown.filter((o) => !o.off).length,
-        dim ? categorised(shown, dim)
-          : dims.filter((d) => d.any).map(({ id, D }) => html`<div class="f-sub" key=${id}>${tx(D.label)}</div>${categorised(lists.meas.filter((o) => o.dim === id), id)}`),
-        L('Con qué número se mide. Los del mismo tipo van juntos en una categoría.', 'Which number it is measured with. Those of one kind sit together in a category.'))}
-      ${lists.splits.length > 0 && Sect('spl', L('Variables para desglosar', 'Variables to break down by'), lists.splits.filter((o) => !o.off).length, grouped(lists.splits), L('En qué series, grupos o partes se divide.', 'Which series, groups or parts it is divided into.'))}
-      ${lists.attrs.length > 0 && Sect('att', L('Atributos para el color', 'Attributes for colour'), lists.attrs.filter((o) => !o.off).length, chips(lists.attrs), L('Un rasgo de cada unidad que la colorea.', 'A trait of each unit that colours it.'))}
-    </aside>`}
+    ${fields}
     <div class="b-center">
       <div class="b-bar">
         ${onBack && html`<button class="btn ghost sm" onClick=${onBack}><${Icon} name="arrowL" size=${15} /></button>`}
@@ -575,7 +791,7 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
       <div class="b-stage">
         ${tips && html`<${Tips} ws=${ws} view=${view} onClose=${() => setTips(false)} />`}
         ${(people || assess) && html`<div style="margin-bottom:10px"><${Note} kind="warn">${people ? tx(PEOPLE_NOTE) : tx(ASSESS_NOTE)}${people && assess ? ' ' + tx(ASSESS_NOTE) : ''} <a onClick=${openResponsible}>${L('Uso responsable', 'Responsible use')}</a><//></div>`}
-        ${rawCites && html`<div style="margin-bottom:10px"><${Note}>${L('Estás comparando con citas en bruto, que favorecen a los trabajos antiguos y a las áreas que citan mucho.', 'You are comparing on raw citations, which favour older works and high-citation areas.')} ${p.norm > 0
+        ${rawCites && !building && html`<div style="margin-bottom:10px"><${Note}>${L('Estás comparando con citas en bruto, que favorecen a los trabajos antiguos y a las áreas que citan mucho.', 'You are comparing on raw citations, which favour older works and high-citation areas.')} ${p.norm > 0
           ? L(`El ${Math.round(p.norm * 100)} % de estos registros tiene FWCI y percentil de OpenAlex, que descuentan el campo, el año y el tipo de documento.`, `${Math.round(p.norm * 100)}% of these records carry the OpenAlex FWCI and percentile, which discount field, year and document type.`)
           : L('Este conjunto no tiene indicadores normalizados. Se obtienen al enriquecer los registros con OpenAlex.', 'This dataset has no normalised indicators. They come with enriching the records from OpenAlex.')}
           <div class="row wrap" style="margin-top:8px;gap:8px 14px">
@@ -583,49 +799,57 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
             <a onClick=${keepRaw}>${L('Mantener las citas en bruto', 'Keep raw citations')}</a>
           </div><//></div>`}
         ${usesGender(view) && !(p.gender > 0) && html`<div style="margin-bottom:10px"><${Note} kind="warn">${L('Esta visualización usa el género inferido de los autores, que no está disponible en este conjunto.', 'This visualisation uses the inferred gender of the authors, which is not available in this dataset.')} ${state.screen === 'project' ? html`<a onClick=${() => setState({ tab: 'data', section: 'enrich' })}>${L('Inferirlo en Datos → Enriquecer', 'Infer it under Data → Enrich')}</a>` : tx(NEED_GENDER)}<//></div>`}
-        <div class="row wrap" style="margin-bottom:10px;gap:8px;align-items:stretch">
-          ${at('top').map((s) => html`<${Shelf} key=${s.id + s.kind} slot=${s} view=${view} options=${optsOf(s)} onAssign=${assign} compact />`)}
-          ${view.family === 'network' && !needLevel && html`<div class="shelf full fixed" title=${L('Con Elementos cada nodo es un autor, una palabra, un documento… Con Clústeres la unidad pasa a ser cada grupo detectado, con sus propios indicadores.', 'With Items each node is an author, a word, a document… With Clusters the unit becomes each group found, with indicators of its own.')}>
+        ${!piling && html`<div class="row wrap b-top">
+          ${at('top').map((s) => zoneOf(s, { compact: true }))}
+          ${view.family === 'network' && html`<div class="shelf full fixed" title=${L('Con Elementos cada nodo es un autor, una palabra, un documento… Con Clústeres la unidad pasa a ser cada grupo detectado, con sus propios indicadores.', 'With Items each node is an author, a word, a document… With Clusters the unit becomes each group found, with indicators of its own.')}>
               <span class="lab">${L('Unidad', 'Unit')}</span><${Seg} value=${unitClusters ? 'clusters' : 'items'} onChange=${(v) => update((x) => { x.opts.unit = v; delete x.opts.aggregate; })} options=${[['items', L('Elementos', 'Items')], ['clusters', L('Clústeres', 'Clusters')]]} /></div>
             ${unitClusters && html`<div class="shelf full fixed"><span class="lab">${L('Figura', 'Figure')}</span><${Seg} value=${view.opts.clusterView === 'scatter' ? 'scatter' : 'network'} onChange=${(v) => update((x) => { x.opts.clusterView = v; })} options=${[['network', L('Red', 'Network')], ['scatter', L('Dispersión', 'Scatter')]]} /></div>`}`}
           <div class="grow"></div>
           ${view.family === 'network' && canvas.current?.center && html`<button class="btn sm" style="align-self:center" title=${L('Vuelve a mostrar la red entera y centrada. También con doble clic en el fondo.', 'Shows the whole network again, centred. Also with a double click on the background.')}
             onClick=${() => canvas.current?.center?.()}><${Icon} name="fit" size=${14} /> ${L('Centrar', 'Centre')}</button>`}
-          ${at('legend').map((s) => html`<${Shelf} key=${s.id + s.kind} slot=${s} view=${view} options=${optsOf(s)} onAssign=${assign} compact />`)}
-        </div>
+          ${at('legend').map((s) => zoneOf(s, { compact: true }))}
+        </div>`}
         <div class="b-plot">
-        ${(at('left').length > 0 || fixedAt('left').length > 0) && html`<div class="b-left">
-          ${at('left').map((s) => html`<${Shelf} key=${s.id + s.kind} slot=${s} view=${view} options=${optsOf(s)} onAssign=${assign} compact upright />`)}
+        ${!piling && (at('left').length > 0 || fixedAt('left').length > 0) && html`<div class="b-left">
+          ${at('left').map((s) => zoneOf(s, { compact: true, upright: true }))}
           ${fixedAt('left').map((x) => html`<div class="shelf upright full fixed" key=${tx(x.label)} title=${L('Lo pone el propio gráfico', 'Set by the chart itself')}><span class="lab">${tx(x.label)}</span><span class="val">${tx(x.value)}</span></div>`)}
         </div>`}
-        <div data-help="b-canvas" style="position:relative;flex:1 1 auto;display:flex;min-width:0;min-height:380px"
-            onDragOver=${(e) => { if (dragging) { e.preventDefault(); if (!dropOver) setDropOver(true); } }} onDragLeave=${(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDropOver(false); }}
-            onDrop=${(e) => { e.preventDefault(); setDropOver(false); if (dragging) dropOn(dragging); }}>
-          <${ChartCanvas} ws=${ws} view=${view} annotate=${annotate} onAnnotate=${addAnnotation} update=${update} canvasRef=${canvas} onDrawn=${() => setDrawn((d) => d + 1)} />
-          ${missing && html`<div class=${'blank' + (dropOver ? ' over' : '')}>
-            <div class="blank-art"><${Art} name=${t.art} w=${330} /></div>
-            <h2>${untouched ? L('Esta figura está vacía', 'This figure is empty') : L('A esta figura le falta algo', 'This figure is missing something')}</h2>
-            <p>${L('Decide qué quieres medir, a qué nivel y con qué indicador. Arrastra cada campo desde la izquierda y suéltalo aquí o en una de las zonas marcadas, o haz clic en una zona para elegir.', 'Decide what you want to measure, at which level and with which indicator. Drag each field from the left and drop it here or on one of the marked zones, or click a zone to choose.')}</p>
-            <div class="row wrap" style="justify-content:center;gap:6px"><span class="small muted">${L('Falta', 'Missing')}</span>${lacking.map((sl) => html`<span key=${sl.id + sl.kind} class="need-tag">${tx(sl.label)}</span>`)}</div>
-            ${needColumns && html`<div style="margin-top:12px"><${MultiPick} label=${L('Elegir las columnas', 'Choose the columns')} options=${Object.entries(MEASURES).filter(([id]) => measureOk(id, p)).map(([id, m]) => [id, m.label[lang]])} value=${view.opts.columns || []} onChange=${(v) => update((x) => { x.opts.columns = v; })} /></div>`}
-            ${(proposals.length > 0 || (needColumns && proposedColumns.length > 0)) && html`<div class="suggest">
-              <div class="small muted">${L('Encajan bien con estos datos. Son sugerencias y no se colocan solas.', 'These fit the data well. They are suggestions and are not placed on their own.')}</div>
-              <div class="row wrap" style="justify-content:center;gap:6px;margin-top:8px">
-                ${proposals.map(({ sl, id }) => html`<button key=${sl.id + sl.kind} class="btn sm" onClick=${() => assign(sl, id)} title=${L('Colocar esta sugerencia', 'Place this suggestion')}><span class="faint">${tx(sl.label)}</span> ${fieldLabel(id)}</button>`)}
-                ${needColumns && proposedColumns.length > 0 && html`<button class="btn sm" onClick=${() => update((x) => { x.opts.columns = proposedColumns; })} title=${proposedColumns.map((id) => fieldLabel(id)).join(', ')}><span class="faint">${L('Columnas', 'Columns')}</span> ${fieldLabel(proposedColumns[0])}${proposedColumns.length > 1 ? L(` y ${proposedColumns.length - 1} más`, ` and ${proposedColumns.length - 1} more`) : ''}</button>`}
-              </div>
-              ${proposals.length + (needColumns ? 1 : 0) > 1 && html`<a class="small" style="display:inline-block;margin-top:10px" onClick=${fill}>${L('Colocarlas todas', 'Place them all')}</a>`}
-            </div>`}
+        <div data-help="b-canvas" class="b-figure">
+          <${ChartCanvas} ws=${ws} view=${view} annotate=${annotate} onAnnotate=${addAnnotation} update=${update} canvasRef=${canvas} onDrawn=${() => setDrawn((d) => d + 1)} onLink=${setLink} />
+          ${piling && html`<div class="blank">
+            <div class="blank-top"><div class="blank-art"><${Art} name=${t.art} w=${92} /></div>
+              <div><h2>${L('¿De quién o de qué habla esta figura?', 'Who or what is this figure about?')}</h2>
+              <p>${L('Elige una capa. La más grande es la que más reúne y la más pequeña, la más fina. Las pestañas cambian de pregunta.', 'Choose a layer. The largest is the one that gathers most and the smallest, the finest. The tabs change the question.')}</p></div></div>
+            <${LevelStack} options=${optsOf(levelSlot)} value=${val(levelSlot)} hint=${suggestionFor(view, levelSlot, optsOf(levelSlot))} onPick=${(id) => assign(levelSlot, id)} />
+            ${canFill && html`<div class="suggest"><a class="small" onClick=${fill}>${L('Colocar lo que sugiere Bib-a-Viz', 'Place what Bib-a-Viz suggests')}</a>
+              <span class="small muted"> ${L('Encaja con estos datos, pero no se coloca solo.', 'It fits these data, but it is not placed on its own.')}</span></div>`}
           </div>`}
-          ${!missing && dropOver && html`<div class="drop-veil">${L('Suelta para colocar el campo. Sustituye al que haya en su zona.', 'Drop to place the field. It replaces the one in its zone.')}</div>`}
+          ${!piling && building && html`<div class="blank waiting">
+            <div class="blank-art big"><${Art} name=${t.art} w=${250} /></div>
+            <h2>${L('Ahora, cada indicador a su espacio', 'Now, each indicator to its space')}</h2>
+            <p>${L('Los espacios marcados están donde el gráfico dibuja lo que contienen. Abre una dimensión en la lista y arrastra.', 'The marked spaces sit where the chart draws what they hold. Open a dimension in the list and drag.')} ${L('Falta ', 'Missing ')}${stillNeeded.join(', ')}.</p>
+            ${canFill && html`<div class="suggest"><a class="small" onClick=${fill}>${L('Colocar lo que sugiere Bib-a-Viz', 'Place what Bib-a-Viz suggests')}</a>
+              <span class="small muted"> ${L('Encaja con estos datos, pero no se coloca solo.', 'It fits these data, but it is not placed on its own.')}</span></div>`}
+          </div>`}
+          ${dropZones && html`<div class="drop-layer">
+            <div>${dropZones.length ? L('Suelta el campo en la zona donde quieres que vaya', 'Drop the field on the zone where you want it') : L('Este campo no encaja en ninguna zona de este gráfico', 'This field fits no zone of this chart')}</div>
+            <div class="drop-zones">${dropZones.map((sl) => html`<${DropBox} key=${slotKey(sl)} label=${tx(sl.label)} holds=${sl.kind === 'columns' ? null : val(sl) ? fieldLabel(val(sl)) : null} adds=${sl.kind === 'columns'} onDrop=${() => dropInto(sl)} />`)}</div>
+          </div>`}
+          ${link && html`<${LinkPanel} ev=${link} onClose=${() => { setLink(null); canvas.current?.clearLink?.(); }} />`}
         </div>
         </div>
-        ${(at('bottom').length > 0 || fixedAt('bottom').length > 0) && html`<div class="row wrap" style="margin-top:10px;justify-content:center;gap:8px">
-          ${at('bottom').map((s) => html`<${Shelf} key=${s.id + s.kind} slot=${s} view=${view} options=${optsOf(s)} onAssign=${assign} />`)}
+        ${!piling && (at('bottom').length > 0 || fixedAt('bottom').length > 0) && html`<div class="row wrap b-bottom">
+          ${at('bottom').map((s) => zoneOf(s))}
           ${fixedAt('bottom').map((x) => html`<div class="shelf full fixed" style="padding-right:10px" key=${tx(x.label)} title=${L('Lo pone el propio gráfico', 'Set by the chart itself')}><span class="lab">${tx(x.label)}</span><span class="val">${tx(x.value)}</span></div>`)}
         </div>`}
       </div>
     </div>
     <aside class=${'b-opts' + (optsOpen ? '' : ' closed')}>${optsOpen && html`<${OptionsPanel} ws=${ws} view=${view} p=${p} update=${update} annotate=${annotate} setAnnotate=${setAnnotate} lastOut=${canvas.current} />`}</aside>
   </div>`;
+}
+/** A place to drop a field on a finished figure: the zone, and what the field would replace there. */
+function DropBox({ label, holds, adds, onDrop }) {
+  const [over, setOver] = useState(false);
+  return html`<div class=${'drop-box' + (over ? ' over' : '')} onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); onDrop(); }}>
+    <b>${label}</b><span>${adds ? L('añade una columna', 'adds a column') : holds ? L('sustituye a ', 'replaces ') + holds : L('está vacía', 'is empty')}</span></div>`;
 }

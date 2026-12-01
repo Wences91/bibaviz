@@ -39,6 +39,7 @@ function TopBar() {
     <div class="lang" role="group" data-help="lang" aria-label=${L('Idioma', 'Language')}>
       <button class=${state.lang === 'es' ? 'on' : ''} onClick=${() => applyLang('es')}>ES</button>
       <button class=${state.lang === 'en' ? 'on' : ''} onClick=${() => applyLang('en')}>EN</button>
+      <button class=${state.lang === 'ca' ? 'on' : ''} onClick=${() => applyLang('ca')}>CA</button>
     </div>
   </header>`;
 }

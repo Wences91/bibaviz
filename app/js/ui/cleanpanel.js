@@ -14,6 +14,7 @@ import { FIELD } from '../data/schema.js';
 import { Note, Empty, Choice } from './components.js';
 import { PaneHead } from './datapanels.js';
 import { DbPill, afterDataChange } from './importflow.js';
+import { inLang, tr } from '../core/ca.js';
 
 // [id, icon, name, what it does, what depends on it]
 const TOOLS = [
@@ -49,7 +50,7 @@ function VariantTool({ ws, tool }) {
       if (!byField.has(g.field)) byField.set(g.field, []); byField.get(g.field).push(...pairs);
     }
     let recs = 0; for (const [field, pairs] of byField) recs += addRules(ws, field, pairs, { es: 'Normalización de nombres', en: 'Name normalisation' });
-    if (n) { logAction(ws, `Limpieza (${tx(TOOLS.find((t) => t[0] === tool)[2]).toLowerCase()}), ${n} grupos de variantes unificados.`, `Cleaning (${TOOLS.find((t) => t[0] === tool)[2].en.toLowerCase()}), ${n} variant groups unified.`); afterDataChange(ws); toast(L(`${n} grupos unificados en ${recs} registros`, `${n} groups unified across ${recs} records`)); }
+    if (n) { logAction(ws, `Limpieza (${TOOLS.find((t) => t[0] === tool)[2].es.toLowerCase()}), ${n} grupos de variantes unificados.`, `Cleaning (${TOOLS.find((t) => t[0] === tool)[2].en.toLowerCase()}), ${n} variant groups unified.`); afterDataChange(ws); toast(L(`${n} grupos unificados en ${recs} registros`, `${n} groups unified across ${recs} records`)); }
   };
   const safe = list.filter((g) => g.confidence === 'high');
   if (!groups.length) return html`<${Note}>${L('No he encontrado variantes que unificar. Si echas en falta alguna, edítala directamente en la hoja de datos.', 'No variants to unify were found. If you miss one, edit it directly in the data sheet.')}<//>`;
@@ -78,7 +79,7 @@ function VariantTool({ ws, tool }) {
   </div>`;
 }
 
-const some = (names, lang) => (names.length <= 4 ? names.join(', ') : names.slice(0, 4).join(', ') + (lang === 'es' ? ` y ${names.length - 4} más` : ` and ${names.length - 4} more`));
+const some = (names, lang) => (names.length <= 4 ? names.join(', ') : names.slice(0, 4).join(', ') + tr(lang, ` y ${names.length - 4} más`, ` and ${names.length - 4} more`));
 
 /**
  * A list to tick with the two ways of filtering by it: keep only what is ticked, or remove it.
@@ -115,7 +116,7 @@ function TypesTool({ ws }) {
   const { types, kinds } = useMemo(() => {
     const T = new Map(); const S = new Map(); const bump = (m, k, k2) => { let e = m.get(k); if (!e) m.set(k, e = { n: 0, by: new Map() }); e.n++; e.by.set(k2, (e.by.get(k2) || 0) + 1); };
     for (const r of ws.records) { bump(T, r.type || '', r.sourceType || ''); bump(S, r.sourceType || '', r.type || ''); }
-    const typeName = (k) => (k ? (DOC_TYPES[k]?.[lang] || k) : L('Sin tipo', 'No type')); const kindName = (k) => (k ? (SOURCE_TYPES[k]?.[lang] || k) : L('Sin tipo de fuente', 'No source type'));
+    const typeName = (k) => (k ? (inLang(DOC_TYPES[k], lang) || k) : L('Sin tipo', 'No type')); const kindName = (k) => (k ? (inLang(SOURCE_TYPES[k], lang) || k) : L('Sin tipo de fuente', 'No source type'));
     const mix = (by, name) => [...by.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, n]) => `${name(k)} ${fmt(n)}`).join(' | ');
     return {
       types: [...T.entries()].sort((x, y) => y[1].n - x[1].n).map(([k, e]) => ({ key: k, name: typeName(k), n: e.n, minor: !!k && !DOC_TYPES[k]?.citable, tag: k && !DOC_TYPES[k]?.citable ? L('menor', 'minor') : null, sub: mix(e.by, kindName) })),
@@ -167,7 +168,7 @@ function VersionsTool({ ws }) {
   const pairs = useMemo(() => { const d = findDuplicates(ws.records, { useDoi: true, useTitle: true }); const kept = new Set(ws.flags.keptPairs || []); return d.conflicts.map(([i, j]) => [ws.records[i], ws.records[j]]).filter(([a, b]) => !kept.has(a.id + '|' + b.id)); }, [ws.dataVersion, (ws.flags.keptPairs || []).length]);
   if (!pairs.length) return html`<${Note}>${L('No quedan posibles versiones por revisar.', 'No possible versions left to review.')}<//>`;
   const card = (r) => html`<div class="grow" style="min-width:0;flex-basis:0"><div style="font-weight:600" class="small">${r.title}</div>
-    <div class="tiny muted" style="margin-top:3px">${r.db.map((d) => html`<${DbPill} db=${d} />`)} ${r.year ?? '—'}<span class="pipe"></span>${DOC_TYPES[r.type]?.[lang] || r.type || '—'}<span class="pipe"></span>${r.source || '—'}</div><div class="tiny faint">${r.doi || L('sin DOI', 'no DOI')}</div></div>`;
+    <div class="tiny muted" style="margin-top:3px">${r.db.map((d) => html`<${DbPill} db=${d} />`)} ${r.year ?? '—'}<span class="pipe"></span>${inLang(DOC_TYPES[r.type], lang) || r.type || '—'}<span class="pipe"></span>${r.source || '—'}</div><div class="tiny faint">${r.doi || L('sin DOI', 'no DOI')}</div></div>`;
   const done = (msg) => { afterDataChange(ws); toast(msg); };
   return html`<div>
     <${Note} kind="plain">${L('Estos pares comparten título pero difieren en DOI, tipo o fuente. Suelen ser un preprint y su artículo, una comunicación y el artículo posterior, o un conjunto de datos asociado. Decide si cuentan como un trabajo o como dos, porque de ello dependen los recuentos de producción.', 'These pairs share a title but differ in DOI, type or source. They are usually a preprint and its article, a conference paper and the later article, or a companion dataset. Decide whether they count as one work or two, because output counts depend on it.')}<//>
@@ -204,7 +205,7 @@ function ActiveCleaning({ ws, list }) {
           <button class="btn sm" disabled=${!canRestore(ws, x.id)} onClick=${() => back(x)}
             title=${canRestore(ws, x.id) ? L('Devuelve estos registros al conjunto', 'Puts these records back into the dataset') : L('Se aplicó con una versión anterior, que no guardaba los registros apartados. Para recuperarlos usa Restablecer, en Fuentes.', 'It was applied with an earlier version, which did not keep the records set aside. To get them back use Reset, under Sources.')}><${Icon} name="x" size=${13} /> ${L('Quitar filtro', 'Remove filter')}</button>
         </div>` : html`<div class="item" key=${x.id}>
-          <div class="grow" style="min-width:0"><div style="font-weight:560">${FIELD[x.field]?.label[lang] || x.field}</div><div class="tiny faint">${L('Reglas de unificación', 'Unification rules')}</div></div>
+          <div class="grow" style="min-width:0"><div style="font-weight:560">${inLang(FIELD[x.field]?.label, lang) || x.field}</div><div class="tiny faint">${L('Reglas de unificación', 'Unification rules')}</div></div>
           <span class="num small">${fmt(x.n)}</span>
           <span class="small muted" style="width:128px;text-align:right">${L('variantes unificadas', 'variants unified')}</span>
         </div>`))}</div>`}

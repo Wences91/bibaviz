@@ -3,17 +3,17 @@
 // is directed. Nodes can be dragged, the map zoomed, labels toggled by click. With
 // aggregation on, every community is one node. When an option moves the nodes (another
 // layout, other parameters), they travel from where they were to their new place.
-import { computeNetwork, isClusterUnit } from '../net/build.js';
-import { CENTRALITY, NODE_AGG } from '../net/metrics.js';
+import { computeNetwork, isClusterUnit, linkEvidence } from '../net/build.js';
+import { CENTRALITY, NODE_AGG, EDGE_AGG } from '../net/metrics.js';
 import { ALGORITHMS } from '../net/cluster.js';
 import { colorScale, ramp, genderColor, OTHER, NEUTRAL, INK, INK3, SURFACE } from './theme.js';
 import { GENDER } from '../data/gender.js';
 import { legendRow, sizeKey, hover, showTip, hideTip, emptyMessage, placeLabels, drawLabels, labelSet, textWidth, fitText, measureFormat, axisX, axisY, numScale, yLabelWidth } from './frame.js';
 import { toCsv, fmt } from '../core/util.js';
 import { LEVELS } from '../data/entities.js';
+import { inLang, tr } from '../core/ca.js';
 
 const d3 = window.d3;
-const tr = (lang, es, en) => (lang === 'es' ? es : en);
 const OVERLAY = { meanYear: { es: 'Año medio', en: 'Mean year' }, cpd: { es: 'Citas por documento', en: 'Citations per document' }, ...Object.fromEntries(Object.entries(CENTRALITY).map(([k, v]) => [k, v.label])) };
 /** Number format of a node measure. */
 const fmtOf = (id) => (id === 'meanYear' ? (v) => v.toFixed(0) : id === 'betweenness' || id === 'closeness' || id === 'eigenvector' ? (v) => fmt(v, v !== 0 && Math.abs(v) < 0.1 ? 3 : 2) : id === 'degree' ? (v) => fmt(v, 0) : (v) => fmt(v, 1));
@@ -35,6 +35,17 @@ export const CLUSTER_MEASURES = {
   meanYear: { label: { es: 'Año medio', en: 'Mean year' }, tip: { es: 'Año medio de los documentos de sus elementos.', en: 'Mean year of the documents of its items.' } },
   cpd: { label: { es: 'Citas por documento', en: 'Citations per document' }, tip: { es: 'Citas por documento de sus elementos.', en: 'Citations per document of its items.' } },
 };
+/** What the weight of a link counts in each kind of network, to name it wherever it is shown. */
+export function linkWeightLabel(view, net, lang) {
+  const o = view.opts || {};
+  if (net.aggregated) return tr(lang, 'Enlaces entre sus elementos', 'Links between their items') + ` (${inLang((EDGE_AGG[net.agg?.edgeAgg] || EDGE_AGG.sum), lang).toLowerCase()})`;
+  if (view.type === 'netCitation') return tr(lang, 'Citas', 'Citations');
+  if (view.type === 'netCoupling') return tr(lang, 'Referencias compartidas', 'Shared references');
+  if (o.counting === 'fractional') return tr(lang, 'Peso del enlace (recuento fraccionado)', 'Link weight (fractional counting)');
+  if (view.type === 'netCocit') return tr(lang, 'Documentos que los citan juntos', 'Documents citing them together');
+  if (view.type === 'netCollab') return tr(lang, 'Documentos firmados en común', 'Documents signed together');
+  return tr(lang, 'Documentos en los que coinciden', 'Documents where they meet');
+}
 const clusterFmt = (id) => (id === 'members' ? (v) => fmt(v, 0) : id === 'meanYear' ? (v) => v.toFixed(1) : id === 'ext' || id === 'dens' ? (v) => fmt(v, Math.abs(v) < 10 ? 2 : 1) : (v) => fmt(v, 1));
 
 export function network(st, view, ctx) {
@@ -55,13 +66,13 @@ export function network(st, view, ctx) {
   const colorOf = (n) => (byGender ? genderColor(gOf(n)) : overlay ? (n[om] == null ? NEUTRAL : fn(ot(n[om]))) : cScale(n.cluster));
   const maxOcc = d3.max(net.nodes, sizeOf) || 1;
   const rScale = d3.scaleSqrt().domain([0, maxOcc]).range([3.2 * th.k, Math.max(9, Math.min(agg ? 30 : 20, st.w / (agg ? 34 : 52), 0.34 * Math.sqrt((st.w * st.h) / net.nodes.length))) * th.k]);
-  const occTitle = net.sizeLabel ? net.sizeLabel[lang] : tr(lang, 'Documentos', 'Documents');
-  const sizeTitle = sizeBy !== 'occ' ? CENTRALITY[sizeBy].label[lang] : agg ? (net.agg.nodeAgg === 'count' ? tr(lang, 'Elementos agregados', 'Items aggregated') : `${occTitle} (${NODE_AGG[net.agg.nodeAgg][lang].toLowerCase()})`) : occTitle;
+  const occTitle = net.sizeLabel ? inLang(net.sizeLabel, lang) : tr(lang, 'Documentos', 'Documents');
+  const sizeTitle = sizeBy !== 'occ' ? inLang(CENTRALITY[sizeBy].label, lang) : agg ? (net.agg.nodeAgg === 'count' ? tr(lang, 'Elementos agregados', 'Items aggregated') : `${occTitle} (${inLang(NODE_AGG[net.agg.nodeAgg], lang).toLowerCase()})`) : occTitle;
   const sizeFmt = sizeBy === 'occ' ? null : fmtOf(sizeBy);
   const colorTitle = tr(lang, 'Color', 'Colour');
   const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [
-    byGender ? { type: 'cat', title: colorTitle, sub: tr(lang, 'género inferido', 'inferred gender'), items: ['F', 'M', 'U'].map((k) => ({ name: GENDER[k][lang], color: genderColor(k) })) }
-      : overlay && OVERLAY[om] ? { type: 'ramp', title: colorTitle, sub: lc(OVERLAY[om][lang]), fn: (t) => fn(0.1 + t * 0.9), domain: [oLo, oHi], fmt: om === 'cpd' ? measureFormat('cpd', true) : fmtOf(om) }
+    byGender ? { type: 'cat', title: colorTitle, sub: tr(lang, 'género inferido', 'inferred gender'), items: ['F', 'M', 'U'].map((k) => ({ name: inLang(GENDER[k], lang), color: genderColor(k) })) }
+      : overlay && OVERLAY[om] ? { type: 'ramp', title: colorTitle, sub: lc(inLang(OVERLAY[om], lang)), fn: (t) => fn(0.1 + t * 0.9), domain: [oLo, oHi], fmt: om === 'cpd' ? measureFormat('cpd', true) : fmtOf(om) }
       : { type: 'cat', title: colorTitle, sub: tr(lang, 'clústeres', 'clusters'), items: [...net.clusters.slice(0, 8).map((c) => ({ name: fitText(cName(c), 190, th.legend), color: cScale(c.id) })), ...(net.clusters.length > 8 ? [{ name: net.clusters.length === 9 ? tr(lang, 'Otro clúster', '1 more cluster') : tr(lang, `Otros ${net.clusters.length - 8} clústeres`, `${net.clusters.length - 8} more clusters`), color: OTHER }] : [])] },
     net.directed ? { type: 'cat', shape: 'arrow', items: [{ name: agg ? tr(lang, 'del clúster que cita al citado', 'from the citing cluster to the cited one') : tr(lang, 'del documento que cita al citado', 'from the citing document to the cited one'), color: INK3 }] } : null,
   ], { align: 'center' });
@@ -100,7 +111,10 @@ export function network(st, view, ctx) {
   st.svg.append('defs').append('clipPath').attr('id', clip).append('rect').attr('x', plot.x).attr('y', plot.y).attr('width', plot.w).attr('height', plot.h);
   const root = st.svg.append('g').attr('clip-path', `url(#${clip})`); const g = root.append('g');
   const share = Math.max(1, Math.min(100, o.linkShare ?? 100)); const straight = o.linkShape === 'straight';
-  const links = [...net.links].sort((a, b) => b.w - a.w).slice(0, Math.min(MAX_LINKS, Math.max(1, Math.ceil((net.links.length * share) / 100))));
+  // With pruning only the strongest paths are drawn (Pathfinder). In direct citation every link
+  // weighs the same, so there is nothing to prune. Clusters, layout and centrality use every link.
+  const pruned = o.prune === 'pathfinder' && !net.directed; const offered = pruned ? net.pathfinder() : net.links;
+  const links = [...offered].sort((a, b) => b.w - a.w).slice(0, Math.min(MAX_LINKS, Math.max(1, Math.ceil((offered.length * share) / 100))));
   const wExt = d3.extent(links, (l) => l.w); const wSqrt = d3.scaleSqrt().domain([0, wExt[1] || 1]).range([0.5, 3.4]);
   const wScale = wExt[0] === wExt[1] ? () => 1.1 : wSqrt;                 // links that all weigh the same are drawn thin
   // A link is a soft curve between the two nodes, or a straight line. In a directed network it leaves from the
@@ -129,6 +143,9 @@ export function network(st, view, ctx) {
     (which ? linkSel.filter(which) : linkSel).each(function (l) { l.g = geom(l); }).attr('d', (l) => l.g.d);
     if (headSel) (which ? headSel.filter(which) : headSel).attr('d', (l) => l.g.head);
   };
+  // the link under the pointer and the one whose detail is open, drawn again over the rest
+  const hotSel = g.append('path').attr('fill', 'none').attr('stroke', INK).attr('stroke-opacity', 0.55).attr('stroke-linecap', 'round').attr('display', 'none').style('pointer-events', 'none');
+  const pickSel = g.append('path').attr('fill', 'none').attr('stroke', INK).attr('stroke-opacity', 0.9).attr('stroke-linecap', 'round').attr('display', 'none').style('pointer-events', 'none');
   const solid = Math.max(0.15, Math.min(1, o.nodeOpacity ?? 1));           // how see-through the nodes are, set in the options
   const nodeSel = g.append('g').selectAll('circle').data([...pts].sort((a, b) => b.r - a.r)).join('circle').attr('r', (d) => d.r)
     .attr('fill', (d) => colorOf(d.n)).attr('fill-opacity', solid).attr('stroke', SURFACE).attr('stroke-opacity', Math.min(1, solid + 0.25)).attr('stroke-width', 1.4);
@@ -154,6 +171,8 @@ export function network(st, view, ctx) {
     // the colour of the cluster as its nodes wear it, only a touch deeper so that the letters hold against the surface
     .attr('fill', (d) => { if (overlay) return INK; const c = d3.color(cScale(d.c.id)); return String(dark ? c.brighter(0.25) : c.darker(0.3)); })
     .attr('stroke', SURFACE).attr('stroke-width', 4.5).attr('stroke-linejoin', 'round').attr('paint-order', 'stroke').text((d) => d.text);
+  let hot = null; let picked = null;
+  const drawMarked = () => { hotSel.attr('d', hot ? hot.g.d : null); pickSel.attr('d', picked ? picked.g.d : null); };
   const drawNodes = () => {
     titleSel.attr('x', (d) => r1(d3.mean(d.pts, (p) => p.ax))).attr('y', (d) => r1(d3.mean(d.pts, (p) => p.ay) + d.dy + tSize * 0.1));
     nodeSel.attr('cx', (d) => r1(d.ax)).attr('cy', (d) => r1(d.ay));
@@ -180,7 +199,7 @@ export function network(st, view, ctx) {
       const t = Math.min(1, ms / dur); const e = ease(t);
       for (const p of pts) if (p.from && !p.held) { p.ax = p.from[0] + (p.x - p.from[0]) * e; p.ay = p.from[1] + (p.y - p.from[1]) * e; }
       if (t >= 1) { for (const p of pts) { p.ax = p.x; p.ay = p.y; } timer.stop(); keep.stop = null; }
-      drawNodes(); if (!heavy || t >= 1) drawLinks();
+      drawNodes(); if (!heavy || t >= 1) { drawLinks(); drawMarked(); }
       if (heavy && t >= 1) { linkG.attr('opacity', null); headSel?.attr('opacity', null); }
     });
     if (heavy) { linkG.attr('opacity', 0); headSel?.attr('opacity', 0); }
@@ -196,35 +215,76 @@ export function network(st, view, ctx) {
     headSel?.attr('fill-opacity', (l) => (i == null ? 0.8 : l.s === i || l.t === i ? 1 : 0.06));
     labelSel.attr('fill-opacity', (d) => (i == null || d.i === i || nb[i].has(d.i) ? 1 : 0.2));
   };
-  const level = LEVELS[view.level]?.one?.[lang] || '';
-  const cenRows = (n) => Object.keys(CENTRALITY).map((id) => [CENTRALITY[id].label[lang], fmtOf(id)(n[id])]);
+  const level = inLang(LEVELS[view.level]?.one, lang) || '';
+  const cenRows = (n) => Object.keys(CENTRALITY).map((id) => [inLang(CENTRALITY[id].label, lang), fmtOf(id)(n[id])]);
   nodeSel.style('cursor', 'pointer')
     .on('mousemove', (e, d) => showTip(e, agg
       ? { title: names[net.clusters[d.n.cluster]?.key] || tr(lang, 'Clúster', 'Cluster') + ' ' + (d.n.cluster + 1), sub: d.n.top.join(' | ') + (d.n.members > d.n.top.length ? ' …' : ''),
-        rows: [[tr(lang, 'Elementos agregados', 'Items aggregated'), fmt(d.n.members)], [`${occTitle} (${NODE_AGG[net.agg.nodeAgg === 'count' ? 'sum' : net.agg.nodeAgg][lang].toLowerCase()})`, fmt(net.agg.nodeAgg === 'count' ? d.n.total : d.n.occ, 1)], [tr(lang, 'Peso de los enlaces internos', 'Weight of internal links'), fmt(d.n.internal, 1)], ...cenRows(d.n)] }
+        rows: [[tr(lang, 'Elementos agregados', 'Items aggregated'), fmt(d.n.members)], [`${occTitle} (${inLang(NODE_AGG[net.agg.nodeAgg === 'count' ? 'sum' : net.agg.nodeAgg], lang).toLowerCase()})`, fmt(net.agg.nodeAgg === 'count' ? d.n.total : d.n.occ, 1)], [tr(lang, 'Peso de los enlaces internos', 'Weight of internal links'), fmt(d.n.internal, 1)], ...cenRows(d.n)] }
       : { title: d.n.title || d.n.name, sub: d.n.title ? d.n.name : level, rows: [[occTitle, fmt(d.n.occ)], ...(net.directed && d.n.out != null ? [[tr(lang, 'Documentos del conjunto que cita', 'Documents of the dataset it cites'), fmt(d.n.out)]] : []), ...cenRows(d.n), ...(d.n.meanYear != null ? [[tr(lang, 'Año medio', 'Mean year'), d.n.meanYear.toFixed(1)]] : []), [tr(lang, 'Clúster', 'Cluster'), fitText(net.clusters[d.n.cluster] ? cName(net.clusters[d.n.cluster]) : '', 220, 12)]] }))
     .on('mouseenter', (e, d) => emphasise(d.i)).on('mouseleave', () => { hideTip(); emphasise(null); })
     .on('click', (e, d) => { if (e.defaultPrevented) return; ctx.onPick?.(d.n.key); })
     .call(d3.drag().on('start', () => hideTip()).on('drag', function (e, d) {
       d.moved = true; d.held = true; d.x = e.x; d.y = e.y; d.ax = d.x; d.ay = d.y;
-      d3.select(this).attr('cx', d.x).attr('cy', d.y); drawLinks((l) => l.s === d.i || l.t === d.i); labelSel.filter((q) => q.i === d.i).attr('fill-opacity', 0);
+      d3.select(this).attr('cx', d.x).attr('cy', d.y); drawLinks((l) => l.s === d.i || l.t === d.i); drawMarked(); labelSel.filter((q) => q.i === d.i).attr('fill-opacity', 0);
     }).on('end', (e, d) => {
       if (!d.moved) return;
       view.opts.positions = { ...(view.opts.positions || {}), [d.n.key]: [(d.x - ox) / k, (d.y - oy) / k] };
       ctx.onLayout?.();
     }));
+  // A link is too thin to aim at, so it is found by where the pointer is: the nearest one within
+  // a few pixels answers, whatever the zoom. A click on it tells what the link stands for.
+  const bend = straight ? 0 : 0.12; const pieces = straight ? 1 : 8;
+  const nearest = (mx, my, tol) => {
+    let best = null; let bd = tol;
+    for (const l of drawn) {
+      const a = pts[l.s]; const b = pts[l.t]; const dx = b.ax - a.ax; const dy = b.ay - a.ay; const cx = (a.ax + b.ax) / 2 - dy * bend; const cy = (a.ay + b.ay) / 2 + dx * bend;
+      if (mx < Math.min(a.ax, b.ax, cx) - bd || mx > Math.max(a.ax, b.ax, cx) + bd || my < Math.min(a.ay, b.ay, cy) - bd || my > Math.max(a.ay, b.ay, cy) + bd) continue;
+      let px = a.ax; let py = a.ay;
+      for (let i = 1; i <= pieces; i++) {
+        const t = i / pieces; const u = 1 - t; const qx = u * u * a.ax + 2 * u * t * cx + t * t * b.ax; const qy = u * u * a.ay + 2 * u * t * cy + t * t * b.ay;
+        const vx = qx - px; const vy = qy - py; const f = Math.max(0, Math.min(1, ((mx - px) * vx + (my - py) * vy) / (vx * vx + vy * vy || 1)));
+        const d = Math.hypot(mx - px - vx * f, my - py - vy * f); if (d <= bd) { bd = d; best = l; }
+        px = qx; py = qy;
+      }
+    }
+    // not the stretch of a link that runs under one of its own nodes
+    if (best && (Math.hypot(mx - pts[best.s].ax, my - pts[best.s].ay) < pts[best.s].r || Math.hypot(mx - pts[best.t].ax, my - pts[best.t].ay) < pts[best.t].r)) return null;
+    return best;
+  };
+  const wLabel = linkWeightLabel(view, net, lang); const arrow = net.directed ? ' → ' : ' | ';
+  const setHot = (l, e) => {
+    if (l !== hot) { hot = l; hotSel.attr('display', l ? null : 'none').attr('stroke-width', l ? wScale(l.w) + 2.4 : 0); drawMarked(); st.svg.style('cursor', l ? 'pointer' : null); if (!l) hideTip(); }
+    if (l) showTip(e, { title: pts[l.s].text + arrow + pts[l.t].text, sub: tr(lang, 'Haz clic para ver qué hay detrás de este enlace', 'Click to see what is behind this link'), rows: net.directed && !agg ? [] : [[wLabel, fmt(l.w, Number.isInteger(l.w) ? 0 : 2)]] });
+  };
+  let frame = 0;
+  st.svg.on('mousemove.link', (e) => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (e.buttons || e.target.tagName === 'circle' || !st.svg.node().isConnected) { setHot(null); return; }
+      const [mx, my] = d3.pointer(e, g.node()); setHot(nearest(mx, my, 6 / (d3.zoomTransform(st.svg.node()).k || 1)), e);
+    });
+  }).on('mouseleave.link', () => setHot(null))
+    .on('click.link', (e) => {
+      if (e.defaultPrevented || !hot || e.target.tagName === 'circle') return;
+      picked = hot; pickSel.attr('display', null).attr('stroke-width', wScale(picked.w) + 2.4); drawMarked(); hideTip();
+      ctx.onLink?.({ ...linkEvidence(view, ctx, net, picked), weightLabel: wLabel });
+    });
   return {
     plot, shown: pts.length, sizeTitle: occTitle,
     /** Shows the whole map again, undoing zoom and pan. */
     center,
+    /** Forgets the link whose detail was open. */
+    clearLink: () => { picked = null; pickSel.attr('display', 'none'); },
     clusters: net.clusters.map((c) => ({ id: c.id, key: c.key, name: c.name, size: c.size, color: cScale(c.id) })),
     net: { nodes: net.base.nodes, links: net.base.links, clusters: net.clusters.length, minOcc: net.minOcc, refDb: net.refDb, refDbs: net.refDbs || null, modularity: net.modularity, algorithm: net.algorithm, merged: net.merged, minCluster: net.minCluster, aggregated: agg, shownNodes: net.nodes.length, shownLinks: net.links.length,
-      drawnLinks: drawn.length, maxLinks: MAX_LINKS, directed: !!net.directed, components: net.components, dropped: net.dropped, giant: net.giant },
-    csv: () => { const r4 = (v) => Math.round(v * 1e4) / 1e4; const cen = (n) => [n.degree, r4(n.strength), r4(n.betweenness), r4(n.closeness), r4(n.eigenvector)]; const cenHead = Object.values(CENTRALITY).map((c) => c.label[lang]);
+      drawnLinks: drawn.length, maxLinks: MAX_LINKS, directed: !!net.directed, components: net.components, dropped: net.dropped, giant: net.giant, pruned: pruned ? offered.length : null },
+    csv: () => { const r4 = (v) => Math.round(v * 1e4) / 1e4; const cen = (n) => [n.degree, r4(n.strength), r4(n.betweenness), r4(n.closeness), r4(n.eigenvector)]; const cenHead = Object.values(CENTRALITY).map((c) => inLang(c.label, lang));
       return toCsv(agg
-        ? [[tr(lang, 'Clúster', 'Cluster'), tr(lang, 'Elementos agregados', 'Items aggregated'), sizeBy === 'occ' ? sizeTitle : occTitle, tr(lang, 'Peso de los enlaces internos', 'Weight of internal links'), ...cenHead, tr(lang, 'Elementos principales', 'Main items'), `Q (${ALGORITHMS[net.algorithm].label[lang]})`],
+        ? [[tr(lang, 'Clúster', 'Cluster'), tr(lang, 'Elementos agregados', 'Items aggregated'), sizeBy === 'occ' ? sizeTitle : occTitle, tr(lang, 'Peso de los enlaces internos', 'Weight of internal links'), ...cenHead, tr(lang, 'Elementos principales', 'Main items'), `Q (${inLang(ALGORITHMS[net.algorithm].label, lang)})`],
           ...net.nodes.map((n) => [names[net.clusters[n.cluster]?.key] || n.cluster + 1, n.members, r4(n.occ), r4(n.internal), ...cen(n), n.top.join(' | '), r4(net.modularity)])]
-        : [[tr(lang, 'Elemento', 'Item'), occTitle, ...(net.directed ? [tr(lang, 'Documentos del conjunto que cita', 'Documents of the dataset it cites')] : []), tr(lang, 'Clúster', 'Cluster'), ...cenHead, tr(lang, 'Año medio', 'Mean year'), `Q (${ALGORITHMS[net.algorithm].label[lang]})`],
+        : [[tr(lang, 'Elemento', 'Item'), occTitle, ...(net.directed ? [tr(lang, 'Documentos del conjunto que cita', 'Documents of the dataset it cites')] : []), tr(lang, 'Clúster', 'Cluster'), ...cenHead, tr(lang, 'Año medio', 'Mean year'), `Q (${inLang(ALGORITHMS[net.algorithm].label, lang)})`],
           ...net.nodes.map((n) => [n.title || n.name, n.occ, ...(net.directed ? [n.out ?? ''] : []), names[net.clusters[n.cluster]?.key] || n.cluster + 1, ...cen(n), n.meanYear != null ? n.meanYear.toFixed(1) : '', r4(net.modularity)])]); },
   };
 }
@@ -241,8 +301,8 @@ export function clusterScatter(st, view, ctx) {
   if (!net.nodes.length) return emptyMessage(st, net.refDb === null ? tr(lang, 'Los registros no incluyen referencias citadas', 'Records do not include cited references') : tr(lang, 'No hay elementos suficientes. Baja el mínimo de apariciones', 'Not enough items. Lower the minimum occurrences'));
   const names = o.clusterNames || {}; const X = CLUSTER_MEASURES[o.clusterX] ? o.clusterX : 'ext'; const Y = CLUSTER_MEASURES[o.clusterY] ? o.clusterY : 'dens';
   const S = o.clusterSize === 'none' ? null : CLUSTER_MEASURES[o.clusterSize] ? o.clusterSize : 'members';
-  const occTitle = net.sizeLabel ? net.sizeLabel[lang] : tr(lang, 'Documentos', 'Documents'); const occLabel = net.agg.nodeAgg === 'count' ? CLUSTER_MEASURES.members.label[lang] : `${occTitle} (${NODE_AGG[net.agg.nodeAgg][lang].toLowerCase()})`;
-  const label = (id) => (id === 'occ' ? occLabel : CLUSTER_MEASURES[id].label[lang]);
+  const occTitle = net.sizeLabel ? inLang(net.sizeLabel, lang) : tr(lang, 'Documentos', 'Documents'); const occLabel = net.agg.nodeAgg === 'count' ? inLang(CLUSTER_MEASURES.members.label, lang) : `${occTitle} (${inLang(NODE_AGG[net.agg.nodeAgg], lang).toLowerCase()})`;
+  const label = (id) => (id === 'occ' ? occLabel : inLang(CLUSTER_MEASURES[id].label, lang));
   const units = net.nodes.filter((n) => n[X] != null && n[Y] != null).map((n) => ({ n, c: net.clusters[n.cluster], name: names[net.clusters[n.cluster]?.key] || n.name }));
   if (!units.length) return emptyMessage(st, tr(lang, 'Ningún clúster tiene esos dos indicadores', 'No cluster has those two indicators'));
   const cScale = colorScale(net.clusters.map((c) => c.id), view); const fx = clusterFmt(X); const fy = clusterFmt(Y);
