@@ -1,8 +1,11 @@
 # Publishes the interface as a web page, at https://wences91.github.io/bibaviz/.
 #
 # The interface in app/ runs in a browser as it is, with no build step, so the page is that folder
-# and nothing else. This workflow is started by hand (`gh workflow run web.yml`, or the Actions
-# tab), never on its own, so the page only changes when the author decides to publish a version.
+# and nothing else. scripts/site.mjs puts it in a folder named after the commit and leaves at the
+# root only index.html, pointing into it, so that a browser that kept the previous version does
+# not go on showing it, or mix its modules with the new ones. This workflow is started by hand
+# (`gh workflow run web.yml`, or the Actions tab), never on its own, so the page only changes
+# when the author decides to publish a version.
 name: Web version
 
 on:
@@ -32,10 +35,12 @@ jobs:
       - name: Tests
         run: node --test tests/
       - uses: actions/configure-pages@v6
-      - name: Take the interface as the page
+      - name: Put the page together, with the interface in the folder of its commit
+        run: node scripts/site.mjs "$RUNNER_TEMP/site"
+      - name: Take it as the page
         uses: actions/upload-pages-artifact@v5
         with:
-          path: app
+          path: ${{ runner.temp }}/site
       - name: Publish
         id: deploy
         uses: actions/deploy-pages@v5

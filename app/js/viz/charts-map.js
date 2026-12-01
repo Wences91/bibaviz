@@ -5,6 +5,7 @@ import { ramp, palette, NEUTRAL, INK, INK2, SURFACE, LAND } from './theme.js';
 import { legendRow, sizeKey, showTip, hideTip, emptyMessage, placeLabels, drawLabels, labelSet, measureFormat, measureLabel } from './frame.js';
 import { fmt } from '../core/util.js';
 import { tr } from '../core/ca.js';
+import { asset } from '../core/asset.js';
 
 const d3 = window.d3; const topojson = window.topojson;
 const REGIONS = { europe: [[-24, 34], [44, 71]], americas: [[-168, -56], [-30, 72]], asia: [[42, -47], [179, 56]], africa: [[-20, -36], [54, 38]] };
@@ -13,7 +14,7 @@ let world = null; let loading = null;
 function loadWorld(onReady) {
   if (world) return world;
   if (!loading) {
-    loading = fetch('vendor/world-50m.json').then((r) => r.json()).then((topo) => {
+    loading = fetch(asset('vendor/world-50m.json')).then((r) => r.json()).then((topo) => {
       const features = topojson.feature(topo, topo.objects.countries).features.filter((f) => f.id !== '010'); // without Antarctica
       const byNum = new Map(allCountries().filter((c) => c.num).map((c) => [c.num, c]));
       for (const f of features) f.a2 = byNum.get(String(f.id).padStart(3, '0'))?.a2 || null;

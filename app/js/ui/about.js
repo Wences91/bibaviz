@@ -2,6 +2,7 @@ import { html } from '../core/ui.js';
 import { L } from '../core/i18n.js';
 import { Logo, Wordmark } from '../core/icons.js';
 import { appVersion, openExternal } from '../core/platform.js';
+import { asset } from '../core/asset.js';
 import { Modal, Acc, copyText } from './components.js';
 import { BetaBadge, BetaText } from './beta.js';
 import { Brand } from './brands.js';
@@ -104,7 +105,7 @@ export function AboutModal() {
   const Sect = ({ title, icon, children }) => html`<${Acc} cls="big" title=${title} icon=${icon}>${children}<//>`;
   return html`<${Modal} size="wide" title=${html`<span class="row"><${Logo} size=${26} /> <${Wordmark} /> <${BetaBadge} still /></span>`} subtitle=${L('Versión', 'Version') + ' ' + appVersion}>
     <div class="row" style="gap:16px;align-items:center;margin-bottom:14px">
-      <a class="ec3" onClick=${() => openExternal('https://ec3metrics.com')} title="ec3metrics.com"><img src="img/ec3metrics.png" alt="EC3metrics" height="34" /></a>
+      <a class="ec3" onClick=${() => openExternal('https://ec3metrics.com')} title="ec3metrics.com"><img src=${asset('img/ec3metrics.png')} alt="EC3metrics" height="34" /></a>
       <div class="small muted">${L('Una aplicación de ', 'An app by ')}${link('https://ec3metrics.com', 'EC3metrics')}.</div>
     </div>
     <p class="muted" style="margin-bottom:16px">${L('Herramienta de código abierto para procesar datos bibliográficos y construir visualizaciones bibliométricas de forma guiada, visual y transparente.', 'Open-source tool to process bibliographic data and build bibliometric visualisations in a guided, visual and transparent way.')}</p>

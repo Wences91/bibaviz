@@ -16,6 +16,7 @@
 //   5. optionally ask genderize.io about the names still unresolved.
 import { fold } from '../core/util.js';
 import { getJson } from '../core/platform.js';
+import { asset } from '../core/asset.js';
 
 export const GENDER = {
   F: { es: 'Mujeres', en: 'Women', one: { es: 'Mujer', en: 'Woman' } },
@@ -64,7 +65,7 @@ export function teamOf(g) {
 
 /* ---------- dictionary ---------- */
 let loader = async (bucket) => {
-  const res = await fetch(`vendor/gender/${bucket}.dat`);
+  const res = await fetch(asset(`vendor/gender/${bucket}.dat`));
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
 };

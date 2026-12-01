@@ -5,6 +5,7 @@ import { INK, INK2, INK3, GRID, AXIS, SURFACE, SERIF, typography } from './theme
 import { fmt, fmtCompact, pct, escapeHtml } from '../core/util.js';
 import { MEASURES, DOC_MEASURES } from '../data/entities.js';
 import { inLang } from '../core/ca.js';
+import { asset } from '../core/asset.js';
 
 const d3 = window.d3;
 let ctx = null;
@@ -365,7 +366,7 @@ let serifFace = null;
 async function embeddedSerif() {
   if (serifFace == null) {
     try {
-      const bytes = new Uint8Array(await (await fetch(new URL('../../vendor/fonts/SourceSerif4Variable-Roman.otf.woff2', import.meta.url))).arrayBuffer());
+      const bytes = new Uint8Array(await (await fetch(asset('vendor/fonts/SourceSerif4Variable-Roman.otf.woff2'))).arrayBuffer());
       let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
       serifFace = `<style>@font-face{font-family:"Source Serif 4";font-weight:200 900;src:url(data:font/woff2;base64,${btoa(bin)}) format("woff2");}</style>`;
     } catch { serifFace = ''; }

@@ -1,5 +1,6 @@
 // Country recognition and naming. Internally countries are ISO 3166-1 alpha-2 codes.
 import { fold } from '../core/util.js';
+import { asset } from '../core/asset.js';
 
 let TABLE = [];
 const byCode = new Map();
@@ -43,7 +44,7 @@ export function initCountries(table) {
 }
 export async function loadCountries() {
   if (TABLE.length) return;
-  const res = await fetch('vendor/countries.json');
+  const res = await fetch(asset('vendor/countries.json'));
   initCountries(await res.json());
 }
 
