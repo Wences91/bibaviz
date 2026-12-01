@@ -2,11 +2,12 @@
 // two arrowheads sit right under the centre of each eye. The edge is thicker under the large
 // node and thinner under the small one.
 //
-//   node scripts/logo.mjs          writes app/favicon.svg and build/icon.png and prints the
-//                                  paths that `Logo` of app/js/core/icons.js carries
+//   node scripts/logo.mjs          writes app/favicon.svg, build/icon.png and the two marks of
+//                                  the README (docs/img/logo.svg and logo-dark.svg), and prints
+//                                  the paths that `Logo` of app/js/core/icons.js carries
 //
 // No dependencies: the PNG is rasterised here from the same geometry, with signed distances.
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -60,6 +61,14 @@ const favicon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><st
   + `<path class="e" d="${PATHS.head1}" style="fill:none" stroke-width="${PATHS.w1}" stroke-linecap="round" stroke-linejoin="round"/>`
   + EYES.map((e) => `<circle cx="${e.cx}" cy="${e.cy}" r="${e.r}" fill="${e.fill}"/>`).join('') + '</svg>\n';
 
+/* ---------- the mark of the README, one for a light page and one for a dark one ---------- */
+// The favicon follows the colour scheme of the system. A README is shown in the theme the reader
+// chose on GitHub, which picks the file, so here the ink is fixed in each one.
+const mark = (ink) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128"><path fill="${ink}" d="${PATHS.ribbon}"/>`
+  + `<path d="${PATHS.head0}" fill="none" stroke="${ink}" stroke-width="${PATHS.w0}" stroke-linecap="round" stroke-linejoin="round"/>`
+  + `<path d="${PATHS.head1}" fill="none" stroke="${ink}" stroke-width="${PATHS.w1}" stroke-linecap="round" stroke-linejoin="round"/>`
+  + EYES.map((e) => `<circle cx="${e.cx}" cy="${e.cy}" r="${e.r}" fill="${e.fill}"/>`).join('') + '</svg>\n';
+
 /* ---------- application icon: the mark on a white card, 1024 × 1024 ---------- */
 const SIZE = 1024; const CARD = { x: 100, y: 100, w: 824, h: 824, r: 186, line: 3, stroke: '#d8dae2' };
 const SCALE = 17.6; const OFF = 230;       // the 32-unit grid on the card
@@ -106,6 +115,9 @@ function png(rgba, w, h) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(join(ROOT, 'app', 'favicon.svg'), favicon);
   writeFileSync(join(ROOT, 'build', 'icon.png'), icon());
-  console.log('app/favicon.svg and build/icon.png written. Paths for Logo in app/js/core/icons.js:\n');
+  mkdirSync(join(ROOT, 'docs', 'img'), { recursive: true });
+  writeFileSync(join(ROOT, 'docs', 'img', 'logo.svg'), mark(INK));
+  writeFileSync(join(ROOT, 'docs', 'img', 'logo-dark.svg'), mark(INK_DARK));
+  console.log('app/favicon.svg, build/icon.png and docs/img/logo.svg and logo-dark.svg written. Paths for Logo in app/js/core/icons.js:\n');
   for (const [k, v] of Object.entries(PATHS)) console.log(k + ': ' + v + '\n');
 }

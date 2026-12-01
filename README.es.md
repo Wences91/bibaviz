@@ -1,0 +1,188 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.svg">
+    <img src="docs/img/logo.svg" width="104" height="104" alt="Logo de Bib-a-Viz, dos nodos como ojos y una arista curva como sonrisa">
+  </picture>
+</p>
+
+<h1 align="center">Bib-a-Viz</h1>
+
+<p align="center"><b>Análisis bibliométricos con cabeza, de los datos a una figura clara, tomando tú cada decisión.</b></p>
+
+<p align="center">
+  <a href="https://wences91.github.io/bibaviz/">Pruébalo en el navegador</a> |
+  <a href="#instalar-y-ejecutar">Instalar</a> |
+  <a href="docs/METHODS.es.md">Métodos</a> |
+  <a href="docs/RESPONSIBLE-USE.es.md">Uso responsable</a> |
+  <a href="README.md">English</a>
+</p>
+
+<p align="center"><img src="docs/img/welcome.gif" width="860" alt="Bib-a-Viz al abrirse. El logo pestañea, sonríe y ocupa su sitio sobre las tres formas de trabajar"></p>
+
+Bib-a-Viz es una aplicación de código abierto para procesar datos bibliográficos y construir
+visualizaciones bibliométricas de forma rápida, guiada y muy visual. Funciona en el escritorio
+(macOS, Windows y Linux) y en el navegador, en español y en inglés. Sirve tanto a quien empieza
+como a quien ya domina estos análisis, porque propone, avisa y explica, pero no decide por ti.
+
+> **Versión beta.** Bib-a-Viz es una herramienta a medida que EC3metrics está diseñando a partir
+> de su experiencia en bibliometría. Puede contener errores y sus funciones pueden cambiar, así
+> que contrasta los resultados antes de usarlos o publicarlos. Para cualquier duda o sugerencia,
+> <info@ec3metrics.com>.
+
+## Tres formas de trabajar
+
+| Modo | Para qué |
+|---|---|
+| **Análisis guiado** | Parte de lo que quieres saber. Pregunta una cosa cada vez, convierte tu tema en conceptos y en una primera estrategia de búsqueda para Web of Science, Scopus y OpenAlex, indica qué fuentes son prioritarias y propone las figuras que responden a tu objetivo. |
+| **Proyecto** | El modo completo. Una carpeta por proyecto, con una zona de datos (fuentes, hoja de datos, resumen, problemas, limpieza y enriquecimiento) y tantas visualizaciones como necesites, en pestañas ligadas a los datos. |
+| **Visualización rápida** | A tiro hecho. Importar, revisar lo mínimo, elegir una visualización y exportarla. Se puede convertir en proyecto en cualquier momento. |
+
+## De los datos a la figura
+
+**Datos que conoces, porque has decidido cómo se construyen.**
+
+- **Importa** archivos de Web of Science, Scopus, OpenAlex, RIS, BibTeX y CSV genérico, o
+  recupera los registros desde la API de OpenAlex.
+- **Combina bases de datos** en un único conjunto. El asistente pregunta lo que no puede decidir
+  por ti, que es cómo identificar los duplicados y qué base manda, y guarda por separado las
+  citas, los identificadores y las referencias de cada una.
+- **Mira antes de analizar**, con una hoja de datos editable, un resumen hecho de facetas y una
+  lista de problemas que dice cuánto limita cada uno cada análisis.
+- **Limpia sin borrar.** Normaliza variantes de nombres, filtra por tipo documental, tipo de
+  fuente y periodo, y revisa posibles versiones. Un filtro aparta los registros y se puede quitar
+  en cualquier momento, y cada decisión queda en un registro.
+- **Enriquece**, si quieres, con servicios abiertos (OpenAlex, ROR, OpenStreetMap), estima las
+  autocitas e infiere el género de los autores a partir del nombre de pila, siempre junto a la
+  parte sin determinar.
+
+**Figuras que no deciden por ti.**
+
+<p align="center"><img src="docs/img/builder.gif" width="860" alt="Construcción de una figura. Nace vacía, se arrastran a sus zonas un indicador y un desglose y se exporta con su ficha de método"></p>
+
+Una figura nueva nace vacía y dice qué le falta. Arrastras cada campo a su zona, que está donde
+el gráfico lo dibuja, y lo que encaja con los datos se sugiere, pero nunca se coloca solo. Todas
+las opciones están siempre a la vista, con el porcentaje de registros que tiene los datos que
+necesitan.
+
+| Familia | Gráficos |
+|---|---|
+| Evolución y tendencias | barras por año, líneas, áreas apiladas, flujo (streamgraph), ranking en el tiempo, mapa de calor temporal |
+| Comparativas y benchmarking | dispersión, piruleta, barras ordenadas, mancuernas, mapa de calor, pendientes |
+| Distribuciones | histograma, cajas, densidad, treemap, curva de concentración, composición, pictograma de personas, solapamiento entre bases de datos |
+| Análisis de redes | colaboración, mapa temático, citación directa, cocitación y emparejamiento bibliográfico, con cuatro disposiciones, clústeres de Leiden o Louvain y centralidades |
+| Mapa geográfico | coropletas, burbujas, colaboración entre países, instituciones geolocalizadas |
+| Tablas | tabla de indicadores con barras y tendencia |
+
+Las figuras se exportan a SVG, PNG y CSV, por defecto con una **ficha de método** al lado que
+recoge las fuentes, los indicadores, el método y los límites.
+
+## Un vistazo
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/guided.png" alt="Análisis guiado, con un tema convertido en conceptos y en una consulta para cada base de datos"><br><sub><b>Análisis guiado.</b> Un tema descrito con tus palabras se convierte en conceptos y en una estrategia de búsqueda para cada base de datos.</sub></td>
+    <td width="50%"><img src="docs/img/duplicates.png" alt="Asistente de importación preguntando cómo identificar los duplicados sin DOI"><br><sub><b>Combinación de bases.</b> El asistente pregunta cómo tratar los duplicados sin DOI y enseña qué da cada respuesta.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/problems.png" alt="Lista de problemas detectados en los datos, cada uno con cuánto limita el análisis"><br><sub><b>Problemas.</b> Lo que falta o viene mezclado en los datos, y cuánto limita cada análisis.</sub></td>
+    <td><img src="docs/img/network.png" alt="Mapa temático de palabras clave, coloreado por clúster"><br><sub><b>Mapa temático.</b> Coocurrencia de palabras clave con clústeres de Leiden, su modularidad y nombres que se pueden editar.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/map.png" alt="Mapa del mundo con arcos que unen los países que colaboran"><br><sub><b>Mapa geográfico.</b> Colaboración entre países, con las opciones en un panel lateral.</sub></td>
+    <td><img src="docs/img/notice.png" alt="Aviso que se muestra antes de empezar un análisis guiado"><br><sub><b>Antes de empezar.</b> El análisis guiado arranca con los dos malos usos que la bibliometría no sostiene.</sub></td>
+  </tr>
+</table>
+
+<sub>Las imágenes muestran la interfaz en inglés y en modo día, con las publicaciones del propio autor como datos de muestra.</sub>
+
+## Instalar y ejecutar
+
+**En el navegador.** Bib-a-Viz se puede usar sin instalar nada en
+<https://wences91.github.io/bibaviz/>. Los datos se procesan en tu navegador y no salen de tu
+ordenador. Los proyectos se guardan dentro del propio navegador y no en una carpeta, así que
+para trabajar con carpetas de proyecto hace falta la aplicación de escritorio.
+
+**En el escritorio**, desde el código, con Node.js 20 o posterior.
+
+```bash
+git clone https://github.com/Wences91/bibaviz.git
+cd bibaviz
+npm install
+npm start
+```
+
+`npm run dist` genera el instalador de tu sistema (`.dmg` en macOS, `.exe` en Windows,
+`.AppImage` en Linux). Todavía no hay instaladores publicados para descargar. La aplicación de
+macOS no está firmada con un certificado de desarrollador, así que la primera vez hay que abrirla
+con clic derecho y *Abrir*.
+
+La interfaz no tiene paso de compilación, son módulos ES en `app/`. `npm run web` la sirve a un
+navegador en <http://127.0.0.1:8791/app/> (en Windows, `python scripts/dev-server.py 8791`) y
+`npm test` lanza las pruebas. En una carpeta sincronizada (OneDrive, Dropbox…),
+`scripts/desktop.sh run` y `scripts/desktop.sh package mac` dejan las dependencias y los
+instaladores fuera de ella, en `~/.bibaviz-dev`. Las imágenes de esta página se vuelven a tomar
+con `scripts/screenshots.mjs`.
+
+## Un proyecto es una carpeta
+
+```
+mi-proyecto/
+  bibaviz.json         ajustes, fuentes, reglas de limpieza y registro de decisiones
+  README.md            descripción legible de cómo se construyó el conjunto de datos
+  data/records.jsonl   el conjunto unificado, un registro por línea
+  data/removed.jsonl   los registros que apartan los filtros de limpieza, para poder quitarlos
+  sources/             copia intacta de los archivos importados
+  views/<id>.json      un archivo por visualización
+  exports/             figuras y tablas exportadas
+```
+
+Todo son archivos de texto que se pueden versionar con Git y leer sin Bib-a-Viz.
+
+## Privacidad
+
+Los archivos se procesan en tu ordenador. La aplicación solo se conecta a internet cuando lo
+pides, para recuperar o enriquecer registros, y únicamente con los datos imprescindibles
+(términos de búsqueda, DOI, nombres de instituciones), a `api.openalex.org`, `api.ror.org` y
+`nominatim.openstreetmap.org`. La inferencia de género se hace en local. Solo si activas el
+respaldo se envían a `api.genderize.io` los nombres de pila no resueltos (sin apellidos) y el
+código de país.
+
+## Uso responsable
+
+Bib-a-Viz se ha diseñado conforme a DORA y CoARA. Es una declaración de diseño, no una adhesión
+ni una certificación. No hay métricas de revista ni índice h, una nota fija aparece cuando una
+figura compara personas, el impacto normalizado se propone antes que las citas en bruto y el
+análisis guiado empieza con un aviso sobre los dos malos usos que la bibliometría no sostiene,
+que son publicar descripciones sin pregunta y decidir a partir de indicadores. La
+[declaración punto por punto](docs/RESPONSIBLE-USE.es.md) dice qué cubre cada decisión y qué
+queda fuera.
+
+## Métodos y límites
+
+Los métodos se implementan a partir de sus publicaciones y se cita el algoritmo, no un programa.
+Entre ellos están VOS, LinLog, ForceAtlas2 y Fruchterman–Reingold para las disposiciones, Leiden
+y Louvain para los clústeres, y el World Gender-Name Dictionary de la OMPI para el género
+inferido. [Métodos, datos y límites](docs/METHODS.es.md) describe cómo se construye el conjunto
+de datos, cada método con sus referencias, los trabajos del autor en los que se basa la
+aplicación, los recursos de terceros y las limitaciones conocidas.
+
+## Cómo citar
+
+Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado.
+
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.3.1) [Software]. EC3metrics.
+
+Los métodos y recursos de terceros se citan aparte, con las referencias de
+[Métodos](docs/METHODS.es.md) y de *Acerca de* dentro de la aplicación.
+
+## Autoría y uso de IA
+
+Bib-a-Viz ha sido **ideada por Wenceslao Arroyo-Machado**, que ha guiado su elaboración mediante
+**Claude (modelo Fable 5.2, de Anthropic)**. El diseño, los criterios metodológicos y las
+decisiones son del autor; el código ha sido generado con IA bajo su dirección y revisión.
+
+## Licencia
+
+Código bajo licencia [MIT](LICENSE). Guías, textos de ayuda, ilustraciones y paletas bajo
+[CC BY 4.0](LICENSE-CONTENT.md). Los errores y las propuestas de mejora se recogen en las
+[incidencias](https://github.com/Wences91/bibaviz/issues) del repositorio.
