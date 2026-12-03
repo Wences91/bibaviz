@@ -146,13 +146,17 @@ async function main() {
   await run(`const sess = await import('./js/ui/session.js'); window.__bibaviz.setState({ screen: 'home', ws: null }); await S.pause(300);
     await sess.createProject(${JSON.stringify(PROJECT)}, ''); const ws = window.__bibaviz.state.ws;
     const picked = await Promise.all(${JSON.stringify(FILES)}.map(async (n) => ({ name: n, path: null, bytes: new Uint8Array(await (await fetch('/samples/' + n)).arrayBuffer()) })));
-    await window.__bibaviz.importPicked(ws, picked); await S.pause(700);
+    await window.__bibaviz.importPicked(ws, picked);
+    // the files are read in pieces: the assistant goes on once it has read them all
+    await S.until(() => { const b = S.all('.modal button', /^Continue/)[0]; return b && !b.disabled && !document.querySelector('.modal .drop.busy'); }); await S.pause(500);
     await S.press('.modal button', /^Continue/, 800);`);
   await still('duplicates');
   await run(`await S.press('.modal button', /^Continue/, 600); await S.press('.modal button', /^Import/, 1200); await S.until(() => S.all('.modal h3', /Overlap between databases/)[0]);`);
   // the toasts of the import go away before the next still
   await run(`await S.press('.modal button', /^Continue/, 600); window.__bibaviz.setState({ tab: 'data', section: 'issues' }); await S.pause(3600);`);
   await still('problems');
+  await run(`window.__bibaviz.setState({ tab: 'data', section: 'summary' }); await S.pause(900);`);
+  await still('summary');
 
   // 4. figures: a thematic map with its clusters and the collaboration between countries
   await run(`const cat = await import('./js/viz/catalog.js'); const { state, setState } = window.__bibaviz; const ws = state.ws;
@@ -172,6 +176,15 @@ async function main() {
     await S.click(S.one('.b-fields .dimrow', /Scientific output/), 800);
     await S.drag(S.one('.b-fields .chip', /^#?\\s*Documents/), S.one('.shelf.space.need')); await S.pause(1400);
     await S.click(S.one('.b-bar button', /^Export$/), 400); await S.pause(400);`), { tail: 200 });
+
+  // 6. a dashboard: figures of the project laid out on a sheet, with a block of text
+  await run(`const { state, setState } = window.__bibaviz; const ws = state.ws; setState({ menu: null }); await S.pause(200);
+    const B = await import('./js/ui/board.js'); const b = B.newBoard(ws); b.name = 'Overview';
+    const bars = ws.views.find((v) => v.type === 'timeBars'); const map = ws.views.find((v) => v.type === 'mapFlows'); const net = ws.views.find((v) => v.type === 'netCooc');
+    b.items = [{ id: 'i1', kind: 'text', x: 0, y: 0, w: 12, h: 3, md: '# ' + ${JSON.stringify(PROJECT)} + '\\n\\nWhat the dataset holds, **by document type** and *by country*, with the thematic map of its keywords.' },
+      { id: 'i2', kind: 'view', view: bars.id, x: 0, y: 3, w: 5, h: 9 }, { id: 'i3', kind: 'view', view: map.id, x: 5, y: 3, w: 7, h: 9 }, { id: 'i4', kind: 'view', view: net.id, x: 0, y: 12, w: 12, h: 9 }];
+    ws.boards.push(b); B.touchBoard(ws, b); S.pointer().style.display = 'none'; setState({ tab: b.id }); await S.pause(5200);`);
+  await still('dashboard');
 
   server.close();
   await fs.mkdir(OUT, { recursive: true });

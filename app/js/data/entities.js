@@ -6,35 +6,37 @@ import { countryName, countryInfo } from './countries.js';
 import { GENDER, TEAM, GENDER_ORDER, teamOf } from './gender.js';
 import { inLang, tr } from '../core/ca.js';
 
+// Each level has an icon and a hue of its own (`hue`, an angle of the colour wheel), the same
+// wherever the level shows, so that it is told at a glance in every figure.
 export const LEVELS = {
-  documents: { icon: 'book', desc: { es: 'Cada publicación es una unidad, con un punto o una fila por documento.', en: 'Each publication is a unit, with one point or row per document.' }, label: { es: 'Documentos', en: 'Documents' }, one: { es: 'documento', en: 'document' } },
-  authors: { icon: 'user', desc: { es: 'Cada persona firmante. Conviene unificar antes las variantes de nombre.', en: 'Each signing person. Unify name variants first.' }, field: 'authors', label: { es: 'Autores', en: 'Authors' }, one: { es: 'autor', en: 'author' } },
-  institutions: { icon: 'building', desc: { es: 'Cada organización que aparece en las afiliaciones de los firmantes.', en: "Each organisation found in the authors' affiliations." }, field: 'institutions', label: { es: 'Instituciones', en: 'Institutions' }, one: { es: 'institución', en: 'institution' } },
-  countries: { icon: 'flag', desc: { es: 'El país de las instituciones firmantes de cada documento.', en: 'The country of the institutions signing each document.' }, field: 'countries', label: { es: 'Países', en: 'Countries' }, one: { es: 'país', en: 'country' } },
-  sources: { icon: 'book', desc: { es: 'Cada revista, actas de congreso, libro o repositorio donde se publica.', en: 'Each journal, proceedings, book or repository of publication.' }, field: 'source', label: { es: 'Fuentes (revistas)', en: 'Sources (journals)' }, one: { es: 'fuente', en: 'source' } },
-  kwAuthor: { icon: 'tag', desc: { es: 'Los términos con los que los propios autores describen su trabajo.', en: 'The terms authors themselves use to describe their work.' }, field: 'kwAuthor', fold: true, label: { es: 'Palabras clave de autor', en: 'Author keywords' }, one: { es: 'palabra clave', en: 'keyword' } },
-  kwIndex: { icon: 'tag', desc: { es: 'Los términos que asigna la base de datos (Keywords Plus, Index Keywords…).', en: 'The terms assigned by the database (Keywords Plus, Index Keywords…).' }, field: 'kwIndex', fold: true, label: { es: 'Palabras clave indexadas', en: 'Index keywords' }, one: { es: 'palabra clave', en: 'keyword' } },
-  keywords: { icon: 'tag', desc: { es: 'Las de autor y las indexadas juntas, con más cobertura y un vocabulario más heterogéneo.', en: 'Author and index keywords together, with more coverage and a more mixed vocabulary.' }, fields: ['kwAuthor', 'kwIndex'], fold: true, label: { es: 'Palabras clave (todas)', en: 'Keywords (all)' }, one: { es: 'palabra clave', en: 'keyword' } },
-  categories: { icon: 'layers', desc: { es: 'La categoría temática de la revista en Web of Science.', en: 'The subject category of the journal in Web of Science.' }, field: 'categories', label: { es: 'Categorías WoS', en: 'WoS categories' }, one: { es: 'categoría', en: 'category' } },
-  areas: { icon: 'layers', desc: { es: 'Áreas de investigación de Web of Science, más amplias que las categorías.', en: 'Web of Science research areas, broader than categories.' }, field: 'areas', label: { es: 'Áreas de investigación', en: 'Research areas' }, one: { es: 'área', en: 'area' } },
-  topics: { icon: 'layers', desc: { es: 'El tema que OpenAlex asigna automáticamente a cada documento (muy detallado).', en: 'The topic OpenAlex assigns automatically to each document (very detailed).' }, field: 'topic', label: { es: 'Topics (OpenAlex)', en: 'Topics (OpenAlex)' }, one: { es: 'topic', en: 'topic' } },
-  subfields: { icon: 'layers', desc: { es: 'Nivel intermedio de la clasificación de OpenAlex.', en: 'Middle level of the OpenAlex classification.' }, field: 'subfield', label: { es: 'Subcampos (OpenAlex)', en: 'Subfields (OpenAlex)' }, one: { es: 'subcampo', en: 'subfield' } },
-  fields: { icon: 'layers', desc: { es: 'Las 26 grandes áreas de la clasificación de OpenAlex.', en: 'The 26 broad areas of the OpenAlex classification.' }, field: 'field', label: { es: 'Campos (OpenAlex)', en: 'Fields (OpenAlex)' }, one: { es: 'campo', en: 'field' } },
-  funders: { icon: 'building', desc: { es: 'Los organismos que financian los trabajos, según los agradecimientos.', en: 'The bodies funding the works, from the acknowledgements.' }, field: 'funders', label: { es: 'Financiadores', en: 'Funders' }, one: { es: 'financiador', en: 'funder' } },
-  types: { icon: 'copy', desc: { es: 'Artículo, revisión, comunicación de congreso, libro, capítulo…', en: 'Article, review, conference paper, book, chapter…' }, field: 'type', label: { es: 'Tipos documentales', en: 'Document types' }, one: { es: 'tipo', en: 'type' } },
-  sourceTypes: { icon: 'layers', desc: { es: 'Dónde está cada registro, sea una revista, un congreso, un libro o un repositorio.', en: 'Where each record sits, be it a journal, a conference, a book or a repository.' }, field: 'sourceType', label: { es: 'Tipos de fuente', en: 'Source types' }, one: { es: 'tipo de fuente', en: 'source type' } },
-  oa: { icon: 'link', desc: { es: 'La vía de acceso abierto de cada documento (dorada, verde, híbrida…).', en: 'The open access route of each document (gold, green, hybrid…).' }, field: 'oa', label: { es: 'Vías de acceso abierto', en: 'Open access routes' }, one: { es: 'vía', en: 'route' } },
-  years: { icon: 'calendar', desc: { es: 'El año de publicación.', en: 'The year of publication.' }, field: 'year', label: { es: 'Años', en: 'Years' }, one: { es: 'año', en: 'year' } },
-  dbs: { icon: 'database', desc: { es: 'La base de datos de la que procede cada registro.', en: 'The database each record comes from.' }, field: 'db', label: { es: 'Bases de datos', en: 'Databases' }, one: { es: 'base de datos', en: 'database' } },
-  gender: { icon: 'user', gender: true, byCount: true, get: (r) => r.gAuthors || [], label: { es: 'Género inferido (autorías)', en: 'Inferred gender (authorships)' }, one: { es: 'género', en: 'gender' },
+  documents: { icon: 'doc', desc: { es: 'Cada publicación es una unidad, con un punto o una fila por documento.', en: 'Each publication is a unit, with one point or row per document.' }, label: { es: 'Documentos', en: 'Documents' }, one: { es: 'documento', en: 'document' } },
+  authors: { icon: 'user', hue: 30, desc: { es: 'Cada persona firmante. Conviene unificar antes las variantes de nombre.', en: 'Each signing person. Unify name variants first.' }, field: 'authors', label: { es: 'Autores', en: 'Authors' }, one: { es: 'autor', en: 'author' } },
+  institutions: { icon: 'building', hue: 300, desc: { es: 'Cada organización que aparece en las afiliaciones de los firmantes.', en: "Each organisation found in the authors' affiliations." }, field: 'institutions', label: { es: 'Instituciones', en: 'Institutions' }, one: { es: 'institución', en: 'institution' } },
+  countries: { icon: 'flag', hue: 215, desc: { es: 'El país de las instituciones firmantes de cada documento.', en: 'The country of the institutions signing each document.' }, field: 'countries', label: { es: 'Países', en: 'Countries' }, one: { es: 'país', en: 'country' } },
+  sources: { icon: 'book', hue: 255, desc: { es: 'Cada revista, actas de congreso, libro o repositorio donde se publica.', en: 'Each journal, proceedings, book or repository of publication.' }, field: 'source', label: { es: 'Fuentes (revistas)', en: 'Sources (journals)' }, one: { es: 'fuente', en: 'source' } },
+  kwAuthor: { icon: 'edit', hue: 85, desc: { es: 'Los términos con los que los propios autores describen su trabajo.', en: 'The terms authors themselves use to describe their work.' }, field: 'kwAuthor', fold: true, label: { es: 'Palabras clave de autor', en: 'Author keywords' }, one: { es: 'palabra clave', en: 'keyword' } },
+  kwIndex: { icon: 'key', hue: 110, desc: { es: 'Los términos que asigna la base de datos (Keywords Plus, Index Keywords…).', en: 'The terms assigned by the database (Keywords Plus, Index Keywords…).' }, field: 'kwIndex', fold: true, label: { es: 'Palabras clave indexadas', en: 'Index keywords' }, one: { es: 'palabra clave', en: 'keyword' } },
+  keywords: { icon: 'tag', hue: 100, desc: { es: 'Las de autor y las indexadas juntas, con más cobertura y un vocabulario más heterogéneo.', en: 'Author and index keywords together, with more coverage and a more mixed vocabulary.' }, fields: ['kwAuthor', 'kwIndex'], fold: true, label: { es: 'Palabras clave (todas)', en: 'Keywords (all)' }, one: { es: 'palabra clave', en: 'keyword' } },
+  categories: { icon: 'folder', hue: 180, desc: { es: 'La categoría temática de la revista en Web of Science.', en: 'The subject category of the journal in Web of Science.' }, field: 'categories', label: { es: 'Categorías WoS', en: 'WoS categories' }, one: { es: 'categoría', en: 'category' } },
+  areas: { icon: 'grid', hue: 165, desc: { es: 'Áreas de investigación de Web of Science, más amplias que las categorías.', en: 'Web of Science research areas, broader than categories.' }, field: 'areas', label: { es: 'Áreas de investigación', en: 'Research areas' }, one: { es: 'área', en: 'area' } },
+  topics: { icon: 'bulb', hue: 120, desc: { es: 'El tema que OpenAlex asigna automáticamente a cada documento (muy detallado).', en: 'The topic OpenAlex assigns automatically to each document (very detailed).' }, field: 'topic', label: { es: 'Topics (OpenAlex)', en: 'Topics (OpenAlex)' }, one: { es: 'topic', en: 'topic' } },
+  subfields: { icon: 'fork', hue: 135, desc: { es: 'Nivel intermedio de la clasificación de OpenAlex.', en: 'Middle level of the OpenAlex classification.' }, field: 'subfield', label: { es: 'Subcampos (OpenAlex)', en: 'Subfields (OpenAlex)' }, one: { es: 'subcampo', en: 'subfield' } },
+  fields: { icon: 'tree', hue: 150, desc: { es: 'Las 26 grandes áreas de la clasificación de OpenAlex.', en: 'The 26 broad areas of the OpenAlex classification.' }, field: 'field', label: { es: 'Campos (OpenAlex)', en: 'Fields (OpenAlex)' }, one: { es: 'campo', en: 'field' } },
+  funders: { icon: 'coin', hue: 75, desc: { es: 'Los organismos que financian los trabajos, según los agradecimientos.', en: 'The bodies funding the works, from the acknowledgements.' }, field: 'funders', label: { es: 'Financiadores', en: 'Funders' }, one: { es: 'financiador', en: 'funder' } },
+  types: { icon: 'copy', hue: 350, desc: { es: 'Artículo, revisión, comunicación de congreso, libro, capítulo…', en: 'Article, review, conference paper, book, chapter…' }, field: 'type', label: { es: 'Tipos documentales', en: 'Document types' }, one: { es: 'tipo', en: 'type' } },
+  sourceTypes: { icon: 'shelf', hue: 235, desc: { es: 'Dónde está cada registro, sea una revista, un congreso, un libro o un repositorio.', en: 'Where each record sits, be it a journal, a conference, a book or a repository.' }, field: 'sourceType', label: { es: 'Tipos de fuente', en: 'Source types' }, one: { es: 'tipo de fuente', en: 'source type' } },
+  oa: { icon: 'link', hue: 55, desc: { es: 'La vía de acceso abierto de cada documento (dorada, verde, híbrida…).', en: 'The open access route of each document (gold, green, hybrid…).' }, field: 'oa', label: { es: 'Vías de acceso abierto', en: 'Open access routes' }, one: { es: 'vía', en: 'route' } },
+  years: { icon: 'calendar', hue: 195, desc: { es: 'El año de publicación.', en: 'The year of publication.' }, field: 'year', label: { es: 'Años', en: 'Years' }, one: { es: 'año', en: 'year' } },
+  dbs: { icon: 'database', hue: 270, desc: { es: 'La base de datos de la que procede cada registro.', en: 'The database each record comes from.' }, field: 'db', label: { es: 'Bases de datos', en: 'Databases' }, one: { es: 'base de datos', en: 'database' } },
+  gender: { icon: 'scale', hue: 315, gender: true, byCount: true, get: (r) => r.gAuthors || [], label: { es: 'Género inferido (autorías)', en: 'Inferred gender (authorships)' }, one: { es: 'género', en: 'gender' },
     desc: { es: 'El género inferido por nombre de cada firma. Es una estimación estadística y binaria, no la identidad de las personas.', en: 'The gender inferred from the name of each signature. A statistical, binary estimate, not people\'s identity.' } },
-  firstGender: { icon: 'user', gender: true, get: (r) => (r.gAuthors?.length ? [r.gAuthors[0]] : []), label: { es: 'Género de la primera autoría', en: 'Gender of the first author' }, one: { es: 'género', en: 'gender' },
+  firstGender: { icon: 'scale', hue: 325, gender: true, get: (r) => (r.gAuthors?.length ? [r.gAuthors[0]] : []), label: { es: 'Género de la primera autoría', en: 'Gender of the first author' }, one: { es: 'género', en: 'gender' },
     desc: { es: 'Género inferido de quien firma en primer lugar.', en: 'Inferred gender of whoever signs first.' } },
-  lastGender: { icon: 'user', gender: true, get: (r) => (r.gAuthors?.length > 1 ? [r.gAuthors[r.gAuthors.length - 1]] : []), label: { es: 'Género de la última autoría', en: 'Gender of the last author' }, one: { es: 'género', en: 'gender' },
+  lastGender: { icon: 'scale', hue: 340, gender: true, get: (r) => (r.gAuthors?.length > 1 ? [r.gAuthors[r.gAuthors.length - 1]] : []), label: { es: 'Género de la última autoría', en: 'Gender of the last author' }, one: { es: 'género', en: 'gender' },
     desc: { es: 'Género inferido de quien firma en último lugar (documentos con varios firmantes).', en: 'Inferred gender of whoever signs last (documents with several authors).' } },
-  teamGender: { icon: 'user', gender: true, get: (r) => (r.gAuthors?.length ? [teamOf(r.gAuthors)] : []), label: { es: 'Composición del equipo', en: 'Team composition' }, one: { es: 'composición', en: 'composition' },
+  teamGender: { icon: 'scale', hue: 5, gender: true, get: (r) => (r.gAuthors?.length ? [teamOf(r.gAuthors)] : []), label: { es: 'Composición del equipo', en: 'Team composition' }, one: { es: 'composición', en: 'composition' },
     desc: { es: 'Solo mujeres, mixto o solo hombres, cuando se conoce el género inferido de todas las firmas.', en: 'Women only, mixed or men only, when the inferred gender of every signature is known.' } },
-  langs: { icon: 'text', desc: { es: 'El idioma del documento.', en: 'The language of the document.' }, field: 'lang', label: { es: 'Idiomas', en: 'Languages' }, one: { es: 'idioma', en: 'language' } },
+  langs: { icon: 'text', hue: 330, desc: { es: 'El idioma del documento.', en: 'The language of the document.' }, field: 'lang', label: { es: 'Idiomas', en: 'Languages' }, one: { es: 'idioma', en: 'language' } },
 };
 /**
  * The levels by what they answer. Every list of levels the application offers is cut out of
@@ -198,6 +200,13 @@ function genderCounts(r) { let f = 0; let m = 0; let u = 0; for (const g of r.gA
 const wShareOf = (r) => { const [f, m] = genderCounts(r); return f + m ? f / (f + m) : null; };
 const topOf = (m) => { let best = ''; let n = 0; for (const [k, v] of m) if (v > n) { n = v; best = k; } return best; };
 
+/** How many different units of a level the records have, without building them. */
+export function countUnits(records, level) {
+  if (level === 'documents') return records.length;
+  const L = LEVELS[level]; if (!L) return 0; const set = new Set();
+  for (const r of records) for (const v of recordValues(r, level)) set.add(L.fold ? fold(v) : v);
+  return set.size;
+}
 /**
  * Builds the table of units for a level.
  * Returns [{ key, name, docs, frac, cites…, recs: number[] }] sorted by documents.
@@ -287,12 +296,14 @@ export function docMeasure(r, m, citeOrder) {
  * Yearly series. measure: docs | cites | cpd | oaShare | intl | fwci | avgAuthors.
  * split: a level id or null. Returns { years, series: [{ key, name, values[] , total }] }.
  */
-export function timeSeries(records, { measure = 'docs', split = null, topN = 6, citeOrder, lang = 'es', other = true, from = null, to = null, cumulative = false } = {}) {
+export function timeSeries(records, { measure = 'docs', split = null, topN = 6, citeOrder, lang = 'es', other = true, from = null, to = null, cumulative = false, bin = 1 } = {}) {
   const ys = records.map((r) => r.year).filter((y) => y != null && y > 1500 && y < 2200);
   if (!ys.length) return { years: [], series: [] };
   let lo = Infinity; let hi = -Infinity; for (const y of ys) { if (y < lo) lo = y; if (y > hi) hi = y; } // no spread: it fails beyond ~100,000 values
   const y0 = from ?? lo; const y1 = to ?? hi;
-  const years = []; for (let y = y0; y <= y1; y++) years.push(y);
+  // with `bin` the years are gathered in periods of that many, named by their first and last year
+  const step = Math.max(1, Math.round(bin) || 1); const years = [];
+  for (let y = y0; y <= y1; y += step) { const b = Math.min(y1, y + step - 1); years.push(step === 1 ? y : b === y ? String(y) : `${y}–${String(b).slice(-2)}`); }
   const L = split ? LEVELS[split] : null;
   const acc = new Map(); // key → per-year accumulators
   const ensure = (k) => { let a = acc.get(k); if (!a) acc.set(k, a = years.map(() => ({ n: 0, s: 0, m: 0 }))); return a; };
@@ -309,7 +320,7 @@ export function timeSeries(records, { measure = 'docs', split = null, topN = 6, 
     else if (measure === 'cites' || measure === 'cpd') { val = prefCites(r, citeOrder); has = val != null; } else if (measure === 'oaShare') val = isOa(r) ? 1 : 0;
     else if (measure === 'intl') val = r.countries.length > 1 ? 1 : 0;
     else if (measure === 'fwci') { val = r.fwci; has = val != null; } else if (measure === 'avgAuthors') { val = r.authors.length; has = val > 0; } else val = 1;
-    for (const k of keys) { const cell = ensure(k)[r.year - y0]; cell.n++; if (has) { cell.s += val; cell.m += wt; } }
+    for (const k of keys) { const cell = ensure(k)[Math.floor((r.year - y0) / step)]; cell.n++; if (has) { cell.s += val; cell.m += wt; } }
   }
   const ratio = ['cpd', 'oaShare', 'intl', 'fwci', 'avgAuthors', 'wShare'].includes(measure);
   let series = [...acc.entries()].map(([k, cells]) => ({
@@ -321,13 +332,13 @@ export function timeSeries(records, { measure = 'docs', split = null, topN = 6, 
   if (split && series.length > topN) {
     const rest = series.slice(topN); series = series.slice(0, topN);
     if (other && !ratio) {
-      series.push({ key: '__other', name: tr(lang, 'Otros', 'Other'), n: rest.reduce((s, x) => s + x.n, 0), isOther: true,
+      series.push({ key: '__other', name: tr(lang, 'El resto', 'The rest'), n: rest.reduce((s, x) => s + x.n, 0), isOther: true,
         values: years.map((_, i) => rest.reduce((s, x) => s + (x.values[i] || 0), 0)) });
     }
   }
   if (cumulative && !ratio) for (const s of series) { let run = 0; s.values = s.values.map((v) => (run += v || 0)); }
   for (const s of series) { s.total = ratio ? null : (cumulative ? s.values[s.values.length - 1] : s.values.reduce((a, b) => a + (b || 0), 0)); delete s.cells; }
-  return { years, series, ratio };
+  return { years, series, ratio, bin: step };
 }
 
 /** Has the gender of the authors been inferred for (part of) these records? Share of records. */

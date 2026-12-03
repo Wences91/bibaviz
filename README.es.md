@@ -34,8 +34,8 @@ decide por ti.
 
 | Modo | Para qué |
 |---|---|
-| **Análisis guiado** | Parte de lo que quieres saber. Pregunta una cosa cada vez, convierte tu tema en conceptos y en una primera estrategia de búsqueda para Web of Science, Scopus y OpenAlex, indica qué fuentes son prioritarias y propone las figuras que responden a tu objetivo. |
-| **Proyecto** | El modo completo. Una carpeta por proyecto, con una zona de datos (fuentes, hoja de datos, resumen, problemas, limpieza y enriquecimiento) y tantas visualizaciones como necesites, en pestañas ligadas a los datos. |
+| **Análisis guiado** | Parte de lo que quieres saber. Pregunta una cosa cada vez, con una barra que dice por dónde vas, convierte tu tema en conceptos y en una primera estrategia de búsqueda para Web of Science, Scopus y OpenAlex, indica qué fuentes son prioritarias y propone las figuras que responden a tu objetivo. Tu propósito queda siempre a mano y te lo puedes llevar como archivo. |
+| **Proyecto** | El modo completo. Una carpeta por proyecto, con una zona de datos (fuentes, hoja de datos, resumen, problemas, limpieza y enriquecimiento) y tantas visualizaciones y dashboards como necesites, en pestañas ligadas a los datos. |
 | **Visualización rápida** | A tiro hecho. Importar, revisar lo mínimo, elegir una visualización y exportarla. Se puede convertir en proyecto en cualquier momento. |
 
 ## De los datos a la figura
@@ -43,12 +43,15 @@ decide por ti.
 **Datos que conoces, porque has decidido cómo se construyen.**
 
 - **Importa** archivos de Web of Science, Scopus, OpenAlex, RIS, BibTeX y CSV genérico, o
-  recupera los registros desde la API de OpenAlex.
+  recupera los registros desde la API de OpenAlex, con una búsqueda hecha de condiciones sobre
+  términos, personas, revistas, instituciones y topics. Los archivos grandes se leen por
+  trozos, con una barra que dice por dónde va la lectura.
 - **Combina bases de datos** en un único conjunto. El asistente pregunta lo que no puede decidir
   por ti, que es cómo identificar los duplicados y qué base manda, y guarda por separado las
   citas, los identificadores y las referencias de cada una.
-- **Mira antes de analizar**, con una hoja de datos editable, un resumen hecho de facetas y una
-  lista de problemas que dice cuánto limita cada uno cada análisis.
+- **Mira antes de analizar**, con una hoja de datos editable, un resumen en forma de tablero,
+  con los recuentos y los cuadros que elijas, y una lista de problemas, agrupados por lo que
+  afectan, que dice cuánto limita cada uno cada análisis.
 - **Limpia sin borrar.** Normaliza variantes de nombres, filtra por tipo documental, tipo de
   fuente y periodo, y revisa posibles versiones. Un filtro aparta los registros y se puede quitar
   en cualquier momento, y cada decisión queda en un registro.
@@ -64,19 +67,29 @@ Una figura nueva nace vacía. Primero eliges el nivel de análisis en una pila d
 grande, que es la que más reúne, como un país, a la más fina, como un autor o cada documento. Después arrastras cada
 indicador, ordenados por dimensión, a su espacio, que está donde el gráfico lo dibuja. Lo que
 encaja con los datos se sugiere, pero nunca se coloca solo. Todas las opciones están siempre a
-la vista, con el porcentaje de registros que tiene los datos que necesitan.
+la vista, con el porcentaje de registros que tiene los datos que necesitan. Cada nivel tiene un
+icono y un color propios, los mismos en todas las figuras.
+
+Con la figura ya dibujada, lo que va en cada eje se cambia con un clic en el título de ese eje,
+en la propia figura. Los ejes se pueden intercambiar y acotar, o pasar a escala logarítmica, la
+leyenda se arrastra a cualquier esquina o lado, los años se agrupan en periodos, y el tamaño y
+el color se añaden como tercera y cuarta variable.
 
 | Familia | Gráficos |
 |---|---|
 | Evolución y tendencias | barras por año, líneas, áreas apiladas, flujo (streamgraph), ranking en el tiempo, mapa de calor temporal |
 | Comparativas y benchmarking | dispersión, piruleta, barras ordenadas, mancuernas, mapa de calor, pendientes |
 | Distribuciones | histograma, cajas, densidad, treemap, curva de concentración, composición, pictograma de personas, solapamiento entre bases de datos |
-| Análisis de redes | colaboración, mapa temático, citación directa, cocitación y emparejamiento bibliográfico, con cuatro disposiciones, clústeres de Leiden o Louvain, centralidades, poda Pathfinder y el detalle de lo que hay detrás de cada enlace |
+| Análisis de redes | colaboración, mapa temático, citación directa, cocitación y emparejamiento bibliográfico, con cuatro disposiciones, clústeres de Leiden o Louvain, centralidades, poda de los enlaces (Pathfinder o árbol de expansión máxima) y el detalle de lo que hay detrás de cada enlace |
 | Mapa geográfico | coropletas, burbujas, colaboración entre países, instituciones geolocalizadas |
 | Tablas | tabla de indicadores, con cada columna como cifra, barra, mapa de calor, círculo, densidad o tendencia |
 
 Las figuras se exportan a SVG, PNG y CSV, por defecto con una **ficha de método** al lado que
 recoge las fuentes, los indicadores, el método y los límites.
+
+**Dashboards a medida.** Un dashboard es una hoja aparte donde colocas las figuras del proyecto,
+les das el tamaño que quieras y añades bloques de texto escritos en Markdown. Un cambio en una
+figura o en los datos llega solo al dashboard, que se imprime o se guarda como PDF.
 
 ## Un vistazo
 
@@ -91,7 +104,11 @@ recoge las fuentes, los indicadores, el método y los límites.
   </tr>
   <tr>
     <td><img src="docs/img/map.png" alt="Mapa del mundo con arcos que unen los países que colaboran"><br><sub><b>Mapa geográfico.</b> Colaboración entre países, con las opciones en un panel lateral.</sub></td>
-    <td><img src="docs/img/notice.png" alt="Aviso que se muestra antes de empezar un análisis guiado"><br><sub><b>Antes de empezar.</b> El análisis guiado arranca con los dos malos usos que la bibliometría no sostiene.</sub></td>
+    <td><img src="docs/img/notice.png" alt="Aviso que se muestra antes de empezar un análisis guiado"><br><sub><b>Antes de empezar.</b> El análisis guiado arranca con un aviso breve sobre lo que una herramienta así no da.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/summary.png" alt="Resumen del conjunto, con tres recuentos arriba y tres cuadros con barras y un gráfico circular"><br><sub><b>Resumen.</b> Unos pocos recuentos y cuadros, en barras o en circular, para conocer el conjunto antes de analizarlo.</sub></td>
+    <td><img src="docs/img/dashboard.png" alt="Un dashboard con un bloque de texto, barras por año, un mapa de colaboración y un mapa temático"><br><sub><b>Dashboard.</b> Figuras del proyecto colocadas a medida en una hoja, con bloques de texto.</sub></td>
   </tr>
 </table>
 
@@ -100,9 +117,10 @@ recoge las fuentes, los indicadores, el método y los límites.
 ## Instalar y ejecutar
 
 **En el navegador.** Bib-a-Viz se puede usar sin instalar nada en
-<https://wences91.github.io/bibaviz/>. Los datos se procesan en tu navegador y no salen de tu
-ordenador. Los proyectos se guardan dentro del propio navegador y no en una carpeta, así que
-para trabajar con carpetas de proyecto hace falta la aplicación de escritorio.
+<https://wences91.github.io/bibaviz/>. Los datos se procesan en tu navegador y no se envían a
+ningún servidor. Los proyectos se guardan dentro del propio navegador, en tu ordenador, y no en
+una carpeta, así que para trabajar con carpetas de proyecto hace falta la aplicación de
+escritorio, que es además la opción más segura para datos sensibles.
 
 **En el escritorio**, desde el código, con Node.js 20 o posterior.
 
@@ -133,8 +151,10 @@ mi-proyecto/
   README.md            descripción legible de cómo se construyó el conjunto de datos
   data/records.jsonl   el conjunto unificado, un registro por línea
   data/removed.jsonl   los registros que apartan los filtros de limpieza, para poder quitarlos
+  data/gender.json     el género inferido de cada nombre de autor, cuando se ha inferido
   sources/             copia intacta de los archivos importados
   views/<id>.json      un archivo por visualización
+  boards/<id>.json     un archivo por dashboard
   exports/             figuras y tablas exportadas
 ```
 
@@ -154,8 +174,8 @@ código de país.
 Bib-a-Viz se ha diseñado conforme a DORA y CoARA. Es una declaración de diseño, no una adhesión
 ni una certificación. No hay métricas de revista ni índice h, una nota fija aparece cuando una
 figura compara personas, el impacto normalizado se propone antes que las citas en bruto y el
-análisis guiado empieza con un aviso sobre los dos malos usos que la bibliometría no sostiene,
-que son publicar descripciones sin pregunta y decidir a partir de indicadores. La
+análisis guiado empieza con un aviso breve sobre lo que una herramienta así no da, que es que una
+figura sin pregunta dice poco, que un indicador no decide y que todo sale de los datos. La
 [declaración punto por punto](docs/RESPONSIBLE-USE.es.md) dice qué cubre cada decisión y qué
 queda fuera.
 
@@ -163,8 +183,8 @@ queda fuera.
 
 Los métodos se implementan a partir de sus publicaciones y se cita el algoritmo, no un programa.
 Entre ellos están VOS, LinLog, ForceAtlas2 y Fruchterman–Reingold para las disposiciones, Leiden
-y Louvain para los clústeres, y el World Gender-Name Dictionary de la OMPI para el género
-inferido. [Métodos, datos y límites](docs/METHODS.es.md) describe cómo se construye el conjunto
+y Louvain para los clústeres, Pathfinder y el árbol de expansión máxima para la poda, y el World
+Gender-Name Dictionary de la OMPI para el género inferido. [Métodos, datos y límites](docs/METHODS.es.md) describe cómo se construye el conjunto
 de datos, cada método con sus referencias, los trabajos del autor en los que se basa la
 aplicación, los recursos de terceros y las limitaciones conocidas.
 
@@ -172,7 +192,7 @@ aplicación, los recursos de terceros y las limitaciones conocidas.
 
 Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.4.0) [Software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.5.0) [Software]. EC3metrics.
 
 Los métodos y recursos de terceros se citan aparte, con las referencias de
 [Métodos](docs/METHODS.es.md) y de *Acerca de* dentro de la aplicación.

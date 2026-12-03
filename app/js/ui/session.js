@@ -3,9 +3,9 @@ import { html } from '../core/ui.js';
 import { state, setState, toast, openModal, closeModal, notify } from '../core/store.js';
 import { L } from '../core/i18n.js';
 import { slug, debounce } from '../core/util.js';
-import { joinPath, rememberProject, forgetProject, isDesktop, pickProjectFolder, fs } from '../core/platform.js';
+import { joinPath, rememberProject, forgetProject, isDesktop, pickProjectFolder, storedSource, keepStorage } from '../core/platform.js';
 import { newWorkspace, logAction, resetToImported } from '../data/workspace.js';
-import { parseFile } from '../data/parsers.js';
+import { parseSource, bytesSource } from '../data/parsers.js';
 import { saveProject, loadProject, isProject } from '../data/projectio.js';
 import { Modal } from './components.js';
 
@@ -13,7 +13,7 @@ import { Modal } from './components.js';
 // and then saves again if anything changed meanwhile: it is never dropped, so leaving the
 // project or closing the window right after an edit does not lose it.
 let inFlight = null;
-const isDirty = (ws) => ws.dirty.meta || ws.dirty.data || ws.dirty.removed || ws.dirty.views.size > 0 || ws.sources.some((s) => s.raw != null);
+const isDirty = (ws) => ws.dirty.meta || ws.dirty.data || ws.dirty.removed || ws.dirty.views.size > 0 || ws.dirty.boards?.size > 0 || ws.gender !== ws._genderSaved || ws.sources.some((s) => s.raw != null);
 async function doSave(target) {
   const ws = target || state.ws;
   if (!ws || ws.kind !== 'project' || !ws.dir) return;
@@ -27,7 +27,10 @@ async function doSave(target) {
 /** Saves whatever is pending and resolves when nothing is being written (used before closing). */
 export async function flushSaves() { await doSave(); while (inFlight) await inFlight; }
 function setSaveLabel(text) { const el = document.getElementById('save-state'); if (el) el.textContent = text; }
-export const scheduleSave = debounce(() => doSave(), 900);
+// The dataset is written whole, so with a large one the save waits longer for the changes to
+// settle: 0.9 s up to a few thousand records and up to 6 s with tens of thousands.
+const saveSoon = debounce(() => doSave(), 900); const saveLater = debounce(() => doSave(), 6000);
+export const scheduleSave = () => { const ws = state.ws; if (ws?.dirty?.data && ws.records.length > 8000) saveLater(); else saveSoon(); };
 export const saveNow = () => doSave();
 
 export function enterWorkspace(ws, screen) {
@@ -41,6 +44,7 @@ export async function createProject(name, parentDir) {
   logAction(ws, 'Proyecto creado.', 'Project created.');
   await saveProject(ws, true);
   rememberProject(ws.dir, ws.name);
+  keepStorage(); // in the browser, so that it does not clear the project on its own
   enterWorkspace(ws, 'project');
   return true;
 }
@@ -65,7 +69,7 @@ export async function openProjectDialog() {
 
 export function startQuick() { enterWorkspace(newWorkspace('quick', ''), 'quick'); setState({ quickStep: 0 }); }
 /** A guided analysis opens with its notice (see GuidedNotice in guided.js). */
-export function startGuided() { setState({ ws: newWorkspace('guided', ''), screen: 'guided', guidedStep: 0, tab: 'data', guidedNotice: true }); }
+export function startGuided() { setState({ ws: newWorkspace('guided', ''), screen: 'guided', guidedStep: 0, guidedStages: null, tab: 'data', guidedNotice: true }); }
 
 /** Turns a quick visualisation or guided analysis into a project stored in a folder. */
 export async function convertToProject(name, parentDir) {
@@ -81,13 +85,13 @@ export async function convertToProject(name, parentDir) {
 }
 
 /** Can the dataset be rebuilt from the files as they were imported? Projects keep a copy of each. */
-export const canReset = (ws) => ws.sources.length > 0 && ws.sources.every((s) => s.raw != null || (ws.kind === 'project' && !!ws.dir));
+export const canReset = (ws) => ws.sources.length > 0 && ws.sources.every((s) => !s.lost && (s.raw != null || (ws.kind === 'project' && !!ws.dir)));
 /** Reads the imported files again and takes the dataset back to them. Resolves to the number of records. */
 export async function resetProject(ws) {
   const files = [];
   for (const s of ws.sources) {
-    const text = s.raw ?? await fs.readText(joinPath(ws.dir, 'sources', s.name));
-    const parsed = parseFile(s.name, text); if (!parsed.records?.length) throw new Error(s.name);
+    const src = s.raw == null ? await storedSource(joinPath(ws.dir, 'sources', s.name), s.name) : typeof s.raw === 'string' ? bytesSource(s.name, new TextEncoder().encode(s.raw)) : s.raw;
+    const parsed = await parseSource(src); if (!parsed.records?.length) throw new Error(s.name);
     files.push({ name: s.name, records: parsed.records });
   }
   return resetToImported(ws, files);

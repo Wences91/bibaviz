@@ -9,12 +9,12 @@ import { similarities, components, undirected } from './engine.js';
 import { runLayout, LAYOUTS } from './layout.js';
 import { detectCommunities, ALGORITHMS } from './cluster.js';
 import { centralities, aggregateClusters, NODE_AGG, EDGE_AGG } from './metrics.js';
-import { pathfinder } from './prune.js';
+import { pathfinder, spanningTree, PRUNING } from './prune.js';
 
 export const NET_LEVELS = {
-  refs: { icon: 'book', label: { es: 'Referencias citadas', en: 'Cited references' }, desc: { es: 'Cada trabajo citado en las bibliografías de tus documentos.', en: 'Each work cited in the reference lists of your documents.' } },
-  refSources: { icon: 'layers', label: { es: 'Fuentes citadas', en: 'Cited sources' }, desc: { es: 'Las revistas y fuentes de esos trabajos citados.', en: 'The journals and sources of those cited works.' } },
-  refAuthors: { icon: 'user', label: { es: 'Autores citados', en: 'Cited authors' }, desc: { es: 'El primer autor de cada trabajo citado.', en: 'The first author of each cited work.' } },
+  refs: { icon: 'quote', hue: 15, label: { es: 'Referencias citadas', en: 'Cited references' }, desc: { es: 'Cada trabajo citado en las bibliografías de tus documentos.', en: 'Each work cited in the reference lists of your documents.' } },
+  refSources: { icon: 'book', hue: 250, label: { es: 'Fuentes citadas', en: 'Cited sources' }, desc: { es: 'Las revistas y fuentes de esos trabajos citados.', en: 'The journals and sources of those cited works.' } },
+  refAuthors: { icon: 'user', hue: 40, label: { es: 'Autores citados', en: 'Cited authors' }, desc: { es: 'El primer autor de cada trabajo citado.', en: 'The first author of each cited work.' } },
 };
 
 /* ---------- cited references ---------- */
@@ -68,18 +68,24 @@ function select(map, opts) {
 const nodeStats = (n, r, c) => { n.occ++; if (r.year != null) { n.ys += r.year; n.yn++; } if (c != null) { n.cs += c; n.cn++; } };
 const newNode = (k, name) => ({ key: k, name, occ: 0, ys: 0, yn: 0, cs: 0, cn: 0 });
 
-/** The values of a level in one record, as key → form written, without the excluded terms. Null when it has none or too many to pair. */
-function valuesIn(r, level, ex) {
+// A document signed by hundreds of people (a large consortium) would add tens of thousands of
+// links of the same weight among them all and bury the rest of the network, so documents with
+// more values than this are left out of it. How many is told with the figure.
+export const MAX_PER_DOC = 200;
+const TOO_MANY = Symbol('too many');
+/** The values of a level in one record, as key → form written, without the excluded terms. Null when it has none, TOO_MANY when there are more than `cap`. */
+function valuesIn(r, level, ex, cap = MAX_PER_DOC) {
   const L = LEVELS[level]; const seen = new Map();
   for (const v of recordValues(r, level)) { const k = L.fold ? fold(v) : v; if (!ex.has(fold(String(v))) && !seen.has(k)) seen.set(k, v); }
-  return !seen.size || seen.size > 200 ? null : seen;
+  return !seen.size ? null : seen.size > cap ? TOO_MANY : seen;
 }
 /** Co-occurrence of the values of a level within documents (co-authorship, keywords…). */
 function cooccurrence(records, level, opts) {
-  const L = LEVELS[level]; const ex = new Set((opts.exclude || []).map(fold)); const map = new Map(); const per = [];
+  const L = LEVELS[level]; const ex = new Set((opts.exclude || []).map(fold)); const map = new Map(); const per = []; const cap = opts.maxPerDoc || MAX_PER_DOC; let skipped = 0;
   for (const r of records) {
-    const seen = valuesIn(r, level, ex);
-    if (!seen) { per.push(null); continue; }
+    const seen = valuesIn(r, level, ex, cap);
+    if (seen === TOO_MANY) skipped++;
+    if (!seen || seen === TOO_MANY) { per.push(null); continue; }
     const c = prefCites(r, opts.citeOrder);
     for (const [k, v] of seen) { let n = map.get(k); if (!n) { map.set(k, n = newNode(k, v)); n.forms = new Map(); } n.forms.set(v, (n.forms.get(v) || 0) + 1); nodeStats(n, r, c); }
     per.push([...seen.keys()]);
@@ -93,7 +99,7 @@ function cooccurrence(records, level, opts) {
     const w = opts.counting === 'fractional' ? 1 / (keys.length - 1) : 1;
     for (let a = 1; a < ids.length; a++) for (let b = 0; b < a; b++) { const s = Math.min(ids[a], ids[b]); const t = Math.max(ids[a], ids[b]); const kk = s * N + t; lm.set(kk, (lm.get(kk) || 0) + w); }
   }
-  return finish(nodes, [...lm.entries()].map(([kk, w]) => ({ s: Math.floor(kk / N), t: kk % N, w })), opts);
+  return finish(nodes, [...lm.entries()].map(([kk, w]) => ({ s: Math.floor(kk / N), t: kk % N, w })), opts, { skipped, cap });
 }
 
 export const REF_DBS = ['wos', 'scopus', 'openalex'];
@@ -319,9 +325,9 @@ const trim = (map, max) => { while (map.size > max) map.delete(map.keys().next()
 
 function buildBase(view, ctx) {
   const o = view.opts;
-  const sig = JSON.stringify([view.type, view.level, o.minOcc ?? null, o.maxNodes, o.counting, o.exclude || [], o.refDb || null, o.refDbs || null, !!o.giant, view.filters || {}, ctx.ws.dataVersion, ctx.lang]);
+  const sig = JSON.stringify([view.type, view.level, o.minOcc ?? null, o.maxNodes, o.counting, o.exclude || [], o.refDb || null, o.refDbs || null, !!o.giant, o.maxPerDoc || null, view.filters || {}, ctx.ws.dataVersion, ctx.lang]);
   return memo(baseCache, sig, () => {
-    const opts = { minOcc: o.minOcc ?? null, maxNodes: o.maxNodes || 150, counting: o.counting || 'full', exclude: o.exclude, citeOrder: ctx.citeOrder, lang: ctx.lang, refDb: o.refDb, refDbs: o.refDbs, version: ctx.ws.dataVersion };
+    const opts = { minOcc: o.minOcc ?? null, maxNodes: o.maxNodes || 150, counting: o.counting || 'full', exclude: o.exclude, maxPerDoc: o.maxPerDoc || MAX_PER_DOC, citeOrder: ctx.citeOrder, lang: ctx.lang, refDb: o.refDb, refDbs: o.refDbs, version: ctx.ws.dataVersion };
     let net;
     if (view.type === 'netCitation') net = citation(ctx.records, opts);
     else if (view.type === 'netCocit') net = cocitation(ctx.records, view.level || 'refs', opts);
@@ -356,24 +362,29 @@ function layoutOptions(o) {
  * In a directed network (direct citation) a link goes from `s`, which cites, to `t`.
  */
 export function computeNetwork(view, ctx) {
-  const o = view.opts; const base = buildBase(view, ctx); const { net, n, src, dst, w, of } = base;
+  const o = view.opts; const base = buildBase(view, ctx);
   const method = view.type === 'netCitation' ? 'none' : (o.normalize || 'association');
+  // Pruning changes the network itself. What is left of it is what gets clustered, laid out and
+  // measured, so the map changes with it. In direct citation every link weighs the same and
+  // there is nothing to prune.
+  const prune = !base.net.directed && PRUNING[o.prune] && o.prune !== 'none' ? o.prune : null; const pk = prune || '';
+  const { net, n, src, dst, w, of } = prune ? memo(base.parts, 'p' + prune + method, () => prunedBase(base, prune, method)) : base;
   const algorithm = ALGORITHMS[o.algorithm] ? o.algorithm : 'leiden';
   const minSize = Math.max(1, o.minCluster ?? (n > 30 ? 2 : 1));
   const clOpts = { algorithm, method, resolution: o.resolution ?? 1, seed: o.seed || 1, starts: Math.max(1, Math.min(50, o.starts || 10)), minSize };
   const lyOpts = layoutOptions(o);
   const agg = isClusterUnit(o) ? { nodeAgg: NODE_AGG[o.aggNodes] ? o.aggNodes : 'sum', edgeAgg: EDGE_AGG[o.aggEdges] ? o.aggEdges : 'sum' } : null;
-  const outSig = JSON.stringify([base.sig, clOpts, lyOpts, agg]);
+  const outSig = JSON.stringify([base.sig, prune, clOpts, lyOpts, agg]);
   if (outCache.has(outSig)) return outCache.get(outSig);
 
-  const cl = memo(base.parts, 'c' + JSON.stringify(clOpts), () => detectCommunities(n, src, dst, w, clOpts));
+  const cl = memo(base.parts, 'c' + pk + JSON.stringify(clOpts), () => detectCommunities(n, src, dst, w, clOpts));
   let nodes; let links; let g;
   if (agg) {
     const a = aggregateClusters(net.nodes, net.links, cl.membership, cl.nClusters, { ...agg, directed: !!net.directed });
     nodes = a.nodes; links = a.links;
     g = { n: nodes.length, ...undirected(nodes.length, links) };
   } else { nodes = net.nodes.map((nd, i) => ({ ...nd, cluster: cl.membership[i] })); links = net.links.map((l) => ({ ...l })); g = { n, src, dst, w, of }; }
-  const gKey = agg ? 'a' + JSON.stringify([clOpts, agg]) : 'n';
+  const gKey = pk + (agg ? 'a' + JSON.stringify([clOpts, agg]) : 'n');
   const { s } = similarities(g.n, g.src, g.dst, g.w, method);
   const pos = memo(base.parts, 'l' + gKey + JSON.stringify([lyOpts, method]), () => runLayout(g.n, g.src, g.dst, s, lyOpts));
   const cen = memo(base.parts, 'm' + gKey, () => centralities(g.n, g.src, g.dst, g.w));
@@ -386,7 +397,7 @@ export function computeNetwork(view, ctx) {
   // Centrality and density of each cluster (Callon, Courtial & Laville, 1991), on the links as
   // they are normalised in the network: what joins its members to those of other clusters,
   // and what joins them to one another, per member.
-  const sBase = agg ? memo(base.parts, 's' + method, () => similarities(n, src, dst, w, method).s) : s;
+  const sBase = agg ? memo(base.parts, 's' + pk + method, () => similarities(n, src, dst, w, method).s) : s;
   const ext = new Float64Array(cl.nClusters); const inside = new Float64Array(cl.nClusters);
   for (let e = 0; e < src.length; e++) { const a = cl.membership[src[e]]; const b = cl.membership[dst[e]]; if (a === b) inside[a] += sBase[e]; else { ext[a] += sBase[e]; ext[b] += sBase[e]; } }
   // communities are named after their two most prominent members, and known by the first
@@ -395,15 +406,23 @@ export function computeNetwork(view, ctx) {
     return { id: c, key: members[0]?.key ?? String(c), size: members.length, name: members.slice(0, 2).map((m) => m.name).join(' | '), ext: ext[c], dens: members.length ? inside[c] / members.length : 0 };
   });
   if (agg) for (const nd of nodes) { nd.ext = clusters[nd.cluster].ext; nd.dens = clusters[nd.cluster].dens; }
-  const out = { ...net, nodes, links, clusters, modularity: cl.modularity, merged: cl.merged, algorithm, minCluster: minSize, layout: lyOpts.layout, method, aggregated: !!agg, agg, base: { nodes: n, links: net.links.length } };
+  const out = { ...net, nodes, links, clusters, modularity: cl.modularity, merged: cl.merged, algorithm, minCluster: minSize, layout: lyOpts.layout, method, aggregated: !!agg, agg, base: { nodes: n, links: base.net.links.length },
+    // with pruning, which one and how many links of the network it leaves
+    pruned: prune ? { kind: prune, kept: net.links.length, of: base.net.links.length } : null };
   // the items a network of clusters is made of, to tell what a link between two clusters holds
   if (agg) out.items = { nodes: net.nodes, links: net.links, membership: cl.membership };
-  // The links that stay in the Pathfinder network, on the strengths the network works with
-  // (normalised or not). It is worked out the first time it is asked for.
-  let pf = null;
-  out.pathfinder = () => { if (!pf) { const keep = pathfinder(g.n, g.src, g.dst, s); pf = links.filter((l, i) => keep[g.of[i]]); } return pf; };
   trim(outCache, 8); outCache.set(outSig, out);
   return out;
+}
+/**
+ * The network with only the links a pruning leaves, judged on the strengths the network works
+ * with (normalised or not). The nodes are the same, and none is cut off.
+ */
+function prunedBase(base, kind, method) {
+  const { net, n, src, dst, w, of } = base; const s = similarities(n, src, dst, w, method).s;
+  const keep = kind === 'mst' ? spanningTree(n, src, dst, s, w) : pathfinder(n, src, dst, s);
+  const links = net.links.filter((l, i) => keep[of[i]]); const und = undirected(n, links);
+  return { net: { ...net, links }, n, src: und.src, dst: und.dst, w: und.w, of: und.of };
 }
 
 /* ---------- what is behind a link ---------- */
@@ -463,6 +482,6 @@ export function linkEvidence(view, ctx, net, link) {
   }
   // co-occurrence: co-authorship, keywords
   const ex = new Set((o.exclude || []).map(fold)); const rows = [];
-  for (const r of records) { const seen = valuesIn(r, view.level, ex); if (seen && seen.has(A.key) && seen.has(B.key)) rows.push(brief(r, order)); }
+  for (const r of records) { const seen = valuesIn(r, view.level, ex, view.opts.maxPerDoc || MAX_PER_DOC); if (seen && seen !== TOO_MANY && seen.has(A.key) && seen.has(B.key)) rows.push(brief(r, order)); }
   return done('docs', rows.sort(newest));
 }

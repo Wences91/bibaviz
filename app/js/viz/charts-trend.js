@@ -1,7 +1,7 @@
 // Evolution & trends: bars, lines, stacked areas, streamgraph, bump chart, temporal heatmap.
 import { timeSeries } from '../data/entities.js';
-import { colorScale, ramp, textOn, OTHER, INK, INK2, INK3, SURFACE, EMPTY } from './theme.js';
-import { legendRow, axisX, axisY, numScale, hover, showTip, hideTip, measureFormat, measureLabel, textWidth, fitText, emptyMessage, refValue, yLabelWidth } from './frame.js';
+import { colorScale, ramp, textOn, OTHER, INK, INK2, INK3, SURFACE, EMPTY, GRID } from './theme.js';
+import { legend, limits, clip, logTicks, axisX, axisY, numScale, hover, showTip, hideTip, measureFormat, measureLabel, textWidth, fitText, emptyMessage, refValue, yLabelWidth } from './frame.js';
 import { fmt } from '../core/util.js';
 import { tr } from '../core/ca.js';
 
@@ -11,7 +11,7 @@ export const TIME_MEASURES = ['docs', 'cites', 'cpd', 'oaShare', 'intl', 'fwci',
 function series(view, ctx, extra = {}) {
   const measure = extra.measure || view.enc.y || 'docs';
   // colour-coded series are capped at the eight hues of the palette; the rest folds into "Other"
-  return { measure, ...timeSeries(ctx.records, { measure, split: view.enc.split || null, topN: Math.min(view.opts.topN || 6, 8), citeOrder: ctx.citeOrder, lang: ctx.lang, cumulative: !!view.opts.cumulative, other: view.opts.other !== false, ...extra }) };
+  return { measure, ...timeSeries(ctx.records, { measure, split: view.enc.split || null, topN: Math.min(view.opts.topN || 6, 8), citeOrder: ctx.citeOrder, lang: ctx.lang, cumulative: !!view.opts.cumulative, other: view.opts.other !== false, bin: view.opts.yearBin || 1, ...extra }) };
 }
 const nameOf = (s, measure, lang) => s.name || measureLabel(measure, lang);
 function colorsFor(ts, view) {
@@ -36,18 +36,46 @@ export function timeBars(st, view, ctx) {
   const f = measureFormat(ts.measure, true); const color = colorsFor(ts, view); const multi = ts.series.length > 1;
   const percent = !!view.opts.percent && multi && !ts.ratio;
   const stacked = multi && !ts.ratio && view.opts.barMode !== 'grouped';
-  const lh = multi ? legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'rect', items: ts.series.map((s) => ({ name: nameOf(s, ts.measure, lang), color: color(s) })) }]) : 0;
+  const lh = multi ? legend(st, view, [{ type: 'cat', shape: 'rect', items: ts.series.map((s) => ({ name: nameOf(s, ts.measure, lang), color: color(s) })) }]) : 0;
   const totals = ts.years.map((_, i) => d3.sum(ts.series, (s) => s.values[i] || 0));
   const maxV = percent ? 1 : stacked ? d3.max(totals) : d3.max(ts.series, (s) => d3.max(s.values));
-  const y = numScale([0, maxV || 1], [0, 1]); const fy = percent ? (v) => Math.round(v * 100) + ' %' : f;
+  const fy = percent ? (v) => Math.round(v * 100) + ' %' : f; const lim = percent ? {} : limits(view, 'y');
+  const title = percent ? tr(lang, 'Porcentaje', 'Percentage') : measureLabel(ts.measure, lang) + (view.opts.cumulative ? tr(lang, ' (acumulado)', ' (cumulative)') : '');
+  const tipFor = (s, i) => ({ title: `${ts.years[i]}`, sub: multi ? nameOf(s, ts.measure, lang) : null, rows: [[measureLabel(ts.measure, lang), f(s.values[i])], ...(stacked ? [[ts.bin > 1 ? tr(lang, 'Total del periodo', 'Period total') : tr(lang, 'Total del año', 'Year total'), f(totals[i])]] : [])] });
+  if (view.opts.flip) {
+    // the axes swapped: the years down the left and the indicator along the bottom
+    const labelW = Math.max(...ts.years.map((v) => textWidth(String(v), th.tick))) + 4; const vals = stacked ? totals : ts.series[0].values;
+    const valW = view.opts.labels !== 'none' && (!multi || stacked) && !percent ? Math.max(...vals.map((v) => textWidth(f(v), th.mark, 600))) + 10 : 6;
+    const left = st.pad + labelW + 10; const top = st.top + lh + 8; const right = st.w - st.pad - valW; const bottom = st.h - st.bottom - th.tick - th.label * 1.25 - 20;
+    const yb = d3.scaleBand().domain(ts.years).range([top, bottom]).paddingInner(0.22).paddingOuter(0.1);
+    const x = numScale([0, maxV || 1], [left, right], lim); const g = st.svg.append('g'); const ticks = x.ticks(5);
+    if (view.opts.grid !== false) for (const t of ticks) g.append('line').attr('x1', x(t) + 0.5).attr('x2', x(t) + 0.5).attr('y1', top).attr('y2', bottom).attr('stroke', GRID);
+    axisX(g, x, { y: bottom, th, x0: left, x1: right, fmtTick: fy, values: ticks, title, slot: 'y' });
+    ts.years.forEach((yr) => g.append('text').attr('x', left - 10).attr('y', yb(yr) + yb.bandwidth() / 2 + th.tick * 0.35).attr('text-anchor', 'end').attr('font-size', th.tick).attr('fill', INK2).text(yr));
+    const bh = Math.min(yb.bandwidth(), 30); const off = (yb.bandwidth() - bh) / 2; const marks = clip(st, g.append('g'), { x: left, y: top, w: right - left, h: bottom - top });
+    if (stacked) {
+      ts.years.forEach((yr, i) => { let acc = 0; const tot = totals[i] || 1;
+        ts.series.forEach((s, si) => { const v = (s.values[i] || 0) / (percent ? tot : 1); if (!v) return; const x0 = x(acc); const x1 = x(acc + v); acc += v;
+          hover(marks.append('rect').attr('x', x0 + (si > 0 ? 1.5 : 0)).attr('y', yb(yr) + off).attr('width', Math.max(0.5, x1 - x0 - (si > 0 ? 1.5 : 0))).attr('height', bh).attr('fill', color(s)).datum({ s, i }), (d) => tipFor(d.s, d.i)); }); });
+    } else {
+      const inner = d3.scaleBand().domain(ts.series.map((s) => s.key)).range([0, bh]).padding(multi ? 0.08 : 0);
+      ts.series.forEach((s) => ts.years.forEach((yr, i) => { const v = s.values[i]; if (v == null) return;
+        hover(marks.append('rect').attr('x', left).attr('y', yb(yr) + off + inner(s.key)).attr('width', Math.max(0.5, x(v) - left)).attr('height', inner.bandwidth()).attr('fill', color(s)).datum({ s, i }), (d) => tipFor(d.s, d.i)); }));
+    }
+    if (view.opts.labels !== 'none' && (!multi || stacked) && !percent) vals.forEach((v, i) => { if (v == null) return; const px = Math.min(right, x(v)); g.append('text').attr('x', px + 6).attr('y', yb(ts.years[i]) + yb.bandwidth() / 2 + th.mark * 0.36).attr('font-size', th.mark).attr('font-weight', 600).attr('fill', INK).text(f(v)); });
+    g.append('line').attr('x1', left + 0.5).attr('x2', left + 0.5).attr('y1', top).attr('y2', bottom).attr('stroke', INK3);
+    return { plot: { x: left, y: top, w: right - left, h: bottom - top } };
+  }
+  const y = numScale([0, maxV || 1], [0, 1], lim);
   const left = st.pad + yLabelWidth(y.ticks(5).map(fy), th) + 8; const top = st.top + lh + th.label + 18; const bottom = st.h - st.bottom - th.tick - 14;
   y.range([bottom, top]);
   const x = d3.scaleBand().domain(ts.years).range([left, st.w - st.pad]).paddingInner(0.22).paddingOuter(0.1);
-  const g = st.svg.append('g');
-  axisY(g, y, { x: left, x1: st.w - st.pad, th, fmtTick: fy, title: percent ? tr(lang, 'Porcentaje', 'Percentage') : measureLabel(ts.measure, lang) + (view.opts.cumulative ? tr(lang, ' (acumulado)', ' (cumulative)') : ''), grid: view.opts.grid !== false, y0: top });
-  axisX(g, x, { y: bottom, th, x0: left, x1: st.w - st.pad, band: true });
+  const g0 = st.svg.append('g');
+  axisY(g0, y, { x: left, x1: st.w - st.pad, th, fmtTick: fy, title, grid: view.opts.grid !== false, y0: top, slot: 'y' });
+  axisX(g0, x, { y: bottom, th, x0: left, x1: st.w - st.pad, band: true });
+  // with limits set by hand, what falls outside the axis is cut at its edge
+  const g = lim.min != null || lim.max != null ? clip(st, st.svg.append('g'), { x: left, y: top - th.mark - 8, w: st.w - st.pad - left, h: bottom - top + th.mark + 8 }) : st.svg.append('g');
   const bw = Math.min(x.bandwidth(), 30); const off = (x.bandwidth() - bw) / 2;
-  const tipFor = (s, i) => ({ title: `${ts.years[i]}`, sub: multi ? nameOf(s, ts.measure, lang) : null, rows: [[measureLabel(ts.measure, lang), f(s.values[i])], ...(stacked ? [[tr(lang, 'Total del año', 'Year total'), f(totals[i])]] : [])] });
   if (stacked) {
     ts.years.forEach((yr, i) => {
       let acc = 0; const tot = totals[i] || 1;
@@ -91,17 +119,19 @@ export function timeLine(st, view, ctx) {
   if (!ts.years.length) return emptyMessage(st, tr(lang, 'No hay años en los datos', 'No years in the data'));
   if (!ts.series.length) return emptyMessage(st, tr(lang, 'No hay datos para ese desglose', 'No data for that breakdown'));
   const f = measureFormat(ts.measure, true); const color = colorsFor(ts, view); const multi = ts.series.length > 1;
-  const lh = multi ? legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'line', items: ts.series.map((s) => ({ name: nameOf(s, ts.measure, lang), color: color(s) })) }]) : 0;
+  const lh = multi ? legend(st, view, [{ type: 'cat', shape: 'line', items: ts.series.map((s) => ({ name: nameOf(s, ts.measure, lang), color: color(s) })) }]) : 0;
   const all = ts.series.flatMap((s) => s.values);
-  const y = numScale(all, [0, 1], { log: !!view.opts.logY, zero: view.opts.zero !== false });
+  const lim = limits(view, 'y');
+  const y = numScale(all, [0, 1], { log: !!view.opts.logY, zero: view.opts.zero !== false, ...lim });
   const endLabels = multi && ts.series.length <= 6 && view.opts.labels !== 'none';
   const right = st.pad + (endLabels ? Math.min(130, Math.max(...ts.series.map((s) => textWidth(fitText(nameOf(s, ts.measure, lang), 120, th.mark), th.mark))) + 12) : 6);
   const left = st.pad + yLabelWidth(y.ticks(5).map(f), th) + 8; const top = st.top + lh + th.label + 18; const bottom = st.h - st.bottom - th.tick - 14;
   y.range([bottom, top]);
   const x = d3.scalePoint().domain(ts.years).range([left + 8, st.w - right - 4]);
-  const g = st.svg.append('g');
-  axisY(g, y, { x: left, x1: st.w - right, th, fmtTick: f, title: measureLabel(ts.measure, lang) + (view.opts.cumulative ? tr(lang, ' (acumulado)', ' (cumulative)') : ''), grid: view.opts.grid !== false, y0: top });
-  axisX(g, x, { y: bottom, th, x0: left, x1: st.w - right, values: ts.years, band: false });
+  const g0 = st.svg.append('g');
+  axisY(g0, y, { x: left, x1: st.w - right, th, fmtTick: f, values: view.opts.logY ? logTicks(y) : null, title: measureLabel(ts.measure, lang) + (view.opts.cumulative ? tr(lang, ' (acumulado)', ' (cumulative)') : '') + (view.opts.logY ? ' (log)' : ''), grid: view.opts.grid !== false, y0: top, slot: 'y' });
+  axisX(g0, x, { y: bottom, th, x0: left, x1: st.w - right, values: ts.years, band: false });
+  const g = lim.min != null || lim.max != null ? clip(st, st.svg.append('g'), { x: left, y: top, w: st.w - left, h: bottom - top }, 6) : st.svg.append('g');
   const line = d3.line().defined((v) => v != null).x((v, i) => x(ts.years[i])).y((v) => y(v)).curve(view.opts.smooth ? d3.curveMonotoneX : d3.curveLinear);
   const ends = [];
   for (const s of ts.series) {
@@ -135,7 +165,7 @@ function stackedArea(st, view, ctx, stream) {
   if (!ts.series.length) return emptyMessage(st, tr(lang, 'No hay datos para ese desglose', 'No data for that breakdown'));
   if (ts.ratio) return emptyMessage(st, tr(lang, 'Los promedios y porcentajes no se pueden apilar. Usa «Líneas y puntos».', 'Averages and percentages cannot be stacked. Use "Lines & points".'));
   const f = measureFormat(ts.measure, true); const color = colorsFor(ts, view); const percent = !!view.opts.percent && !stream;
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'rect', items: ts.series.map((s) => ({ name: nameOf(s, ts.measure, lang), color: color(s) })) }]);
+  const lh = legend(st, view, [{ type: 'cat', shape: 'rect', items: ts.series.map((s) => ({ name: nameOf(s, ts.measure, lang), color: color(s) })) }]);
   const rows = ts.years.map((yr, i) => { const o = { yr }; ts.series.forEach((s) => { o[s.key] = s.values[i] || 0; }); return o; });
   const stack = d3.stack().keys(ts.series.map((s) => s.key)).offset(stream ? d3.stackOffsetWiggle : percent ? d3.stackOffsetExpand : d3.stackOffsetNone).order(stream ? d3.stackOrderInsideOut : d3.stackOrderNone);
   const layers = stack(rows);
@@ -146,7 +176,7 @@ function stackedArea(st, view, ctx, stream) {
   y.range([bottom, top]);
   const x = d3.scalePoint().domain(ts.years).range([left + (stream ? 4 : 0), st.w - st.pad - 2]);
   const g = st.svg.append('g');
-  if (!stream) axisY(g, y, { x: left, x1: st.w - st.pad, th, fmtTick: fy, title: percent ? tr(lang, 'Porcentaje', 'Percentage') : measureLabel(ts.measure, lang), grid: view.opts.grid !== false, y0: top });
+  if (!stream) axisY(g, y, { x: left, x1: st.w - st.pad, th, fmtTick: fy, title: percent ? tr(lang, 'Porcentaje', 'Percentage') : measureLabel(ts.measure, lang), grid: view.opts.grid !== false, y0: top, slot: 'y' });
   axisX(g, x, { y: bottom, th, x0: left, x1: st.w - st.pad, values: ts.years, line: !stream });
   const area = d3.area().x((d) => x(d.data.yr)).y0((d) => y(d[0])).y1((d) => y(d[1])).curve(stream ? d3.curveBasis : d3.curveMonotoneX);
   layers.forEach((layer) => {
@@ -177,7 +207,7 @@ export function periodsOf(years, size) {
   return out;
 }
 export function timeBump(st, view, ctx) {
-  const ts = series(view, ctx, { other: false, cumulative: false }); const { th, lang } = st;
+  const ts = series(view, ctx, { other: false, cumulative: false, bin: 1 }); const { th, lang } = st;
   if (!ts.years.length || ts.series.length < 2) return emptyMessage(st, tr(lang, 'Elige por qué desglosar para comparar posiciones', 'Choose a breakdown to compare positions'));
   const size = view.opts.period || Math.max(1, Math.ceil(ts.years.length / 7)); const periods = periodsOf(ts.years, size);
   const f = measureFormat(ts.measure, true); const color = colorsFor(ts, view);
@@ -213,7 +243,7 @@ export function timeHeat(st, view, ctx) {
   if (!ts.series.length) return emptyMessage(st, tr(lang, 'No hay datos para ese desglose', 'No data for that breakdown'));
   const f = measureFormat(measure, true); const color = ramp(view); const rowNorm = !!view.opts.rowNorm;
   const maxAll = d3.max(ts.series, (s) => d3.max(s.values)) || 1;
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'ramp', title: measureLabel(measure, lang) + (rowNorm ? tr(lang, ' (relativo a cada fila)', ' (relative to each row)') : ''), fn: color, domain: rowNorm ? [0, 1] : [0, maxAll], fmt: rowNorm ? (v) => Math.round(v * 100) + ' %' : f }]);
+  const lh = legend(st, view, [{ type: 'ramp', title: measureLabel(measure, lang) + (rowNorm ? tr(lang, ' (relativo a cada fila)', ' (relative to each row)') : ''), fn: color, domain: rowNorm ? [0, 1] : [0, maxAll], fmt: rowNorm ? (v) => Math.round(v * 100) + ' %' : f }]);
   const labelW = Math.min(240, Math.max(...ts.series.map((s) => textWidth(s.name, th.tick))) + 4);
   const left = st.pad + labelW + 10; const top = st.top + lh + 8; const bottom = st.h - st.bottom - th.tick - 14;
   const x = d3.scaleBand().domain(ts.years).range([left, st.w - st.pad]).padding(0.06);

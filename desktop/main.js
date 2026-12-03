@@ -103,8 +103,18 @@ ipcMain.handle('pick-files', async (e, { multiple = true } = {}) => {
     filters: [{ name: 'Bibliographic data', extensions: ['txt', 'csv', 'tsv', 'ris', 'bib', 'json', 'jsonl', 'ciw'] }, { name: 'All files', extensions: ['*'] }],
   });
   if (res.canceled) return [];
-  return Promise.all(res.filePaths.map(async (p) => ({ name: path.basename(p), path: p, bytes: new Uint8Array(await fs.readFile(p)) })));
+  return describePicked(res.filePaths);
 });
+// A file is not sent whole: the interface asks for it in ranges, so its size does not matter.
+// Only the files the user has just chosen in the dialog can be read this way.
+const picked = new Set();
+const describePicked = (paths) => Promise.all(paths.map(async (p) => { picked.add(p); return { name: path.basename(p), path: p, size: (await fs.stat(p)).size }; }));
+const checkPicked = (p) => { if (!picked.has(p)) throw new Error('File not chosen: ' + p); return p; };
+async function readRange(full, pos, len) {
+  const fh = await fs.open(full, 'r');
+  try { const buf = Buffer.alloc(len); const { bytesRead } = await fh.read(buf, 0, len, pos); return new Uint8Array(buf.buffer, buf.byteOffset, bytesRead); } finally { await fh.close(); }
+}
+ipcMain.handle('read-picked', (e, p, pos, len) => readRange(checkPicked(p), pos, Math.min(len, 64 * 1024 * 1024)));
 ipcMain.handle('pick-folder', async (e, { create = false } = {}) => {
   const res = await dialog.showOpenDialog(win, { properties: ['openDirectory', ...(create ? ['createDirectory'] : [])] });
   if (res.canceled || !res.filePaths[0]) return null;
@@ -136,9 +146,12 @@ ipcMain.handle('fs', async (e, op, p, payload) => {
     case 'writeText': await fs.mkdir(path.dirname(full), { recursive: true }); { const tmp = full + '.tmp'; await fs.writeFile(tmp, payload, 'utf8'); await fs.rename(tmp, full); } return true;
     // large files travel in pieces: a whole dataset does not fit in one string
     case 'appendText': await fs.appendFile(full, payload, 'utf8'); return true;
+    case 'appendBytes': await fs.appendFile(full, Buffer.from(payload.buffer, payload.byteOffset, payload.byteLength)); return true;
+    // the copy of an imported file kept in the project is made here, without passing through the interface
+    case 'copyPicked': await fs.mkdir(path.dirname(full), { recursive: true }); await fs.copyFile(checkPicked(payload), full); return true;
     case 'rename': await fs.rename(full, check(payload)); return true;
     case 'size': return (await fs.stat(full)).size;
-    case 'readBytes': { const fh = await fs.open(full, 'r'); try { const buf = Buffer.alloc(payload.len); const { bytesRead } = await fh.read(buf, 0, payload.len, payload.pos); return new Uint8Array(buf.buffer, buf.byteOffset, bytesRead); } finally { await fh.close(); } }
+    case 'readBytes': return readRange(full, payload.pos, payload.len);
     case 'list': return fs.readdir(full).catch(() => []);
     case 'mkdirp': await fs.mkdir(full, { recursive: true }); return true;
     case 'remove': await fs.rm(full, { force: true }); return true;
@@ -164,4 +177,4 @@ ipcMain.on('version', (e) => { e.returnValue = app.getVersion(); });
 // memory held by the whole application (every process of it), in bytes, for the status bar
 ipcMain.handle('mem', () => ({ app: app.getAppMetrics().reduce((s, m) => s + (m.memory?.workingSetSize || 0), 0) * 1024 }));
 
-if (SELFTEST) require('./selftest.js')(() => win, grant);
+if (SELFTEST) require('./selftest.js')(() => win, grant, describePicked);

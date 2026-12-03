@@ -33,6 +33,18 @@ const P = {
   link: 'M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1 M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1',
   layers: 'M12 4l8.500 4.500L12 13 3.500 8.500z M3.500 12.500L12 17l8.500-4.500 M3.500 16L12 20.500 20.500 16',
   tag: 'M4 4.500h7.500l8.500 8.500-7 7-8.500-8.500z M8.200 8.500v.200',
+  pie: 'M12 3.500a8.500 8.500 0 1 0 8.500 8.500H12z M14.500 3.300a8.500 8.500 0 0 1 6.200 6.200h-6.200z',
+  board: 'M4 4.500h7v8.500H4z M13.500 4.500H20v5h-6.500z M13.500 12H20v7.500h-6.500z M4 15.500h7v4H4z',
+  swap: 'M4 8.500h13 M13.500 5l3.500 3.500-3.500 3.500 M20 15.500H7 M10.500 12l-3.500 3.500 3.500 3.500',
+  doc: 'M7 3.500h7l4 4v13H7z M14 3.500v4h4 M9.500 12h5 M9.500 15.500h5',
+  circle: 'M12 19.500a7.500 7.500 0 1 0 0-15 7.500 7.500 0 0 0 0 15z',
+  hbar: 'M4 6h11v3.500H4z M4 14.500h16V18H4z',
+  coin: 'M12 20.500a8.500 8.500 0 1 0 0-17 8.500 8.500 0 0 0 0 17z M14.600 9.600c-.400-.900-1.400-1.500-2.600-1.500-1.500 0-2.600.800-2.600 2 0 2.700 5.300 1.300 5.300 4 0 1.200-1.100 2-2.700 2-1.300 0-2.400-.600-2.800-1.600 M12 6.500v1.600 M12 16v1.500',
+  tree: 'M10 3.500h4v4h-4z M12 7.500V11 M6 14.500V11h12v3.500 M12 11v3.500 M4 14.500h4v4H4z M10 14.500h4v4h-4z M16 14.500h4v4h-4z',
+  fork: 'M7 4v16 M7 9c0 3 2.500 4 5.500 4H17 M14.500 10.500L17 13l-2.500 2.500',
+  grid: 'M4.500 4.500h6v6h-6z M13.500 4.500h6v6h-6z M4.500 13.500h6v6h-6z M13.500 13.500h6v6h-6z',
+  shelf: 'M4 5h3.500v14H4z M9.500 5H13v14H9.500z M15.200 7l3.200-.900 3.100 12-3.200.900z',
+  lock: 'M6.500 11h11v8.500h-11z M8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4.500 20c.800-3.500 3.800-5.500 7.500-5.500s6.700 2 7.500 5.500',
   building: 'M5 20V5.500h9V20 M14 10h5v10 M3 20h18 M8 9h3 M8 12.500h3 M8 16h3',
   flag: 'M5 21V4 M5 5h11l-2 3.500 2 3.500H5',
@@ -74,6 +86,9 @@ const P = {
 };
 const FILLED = new Set(['github']);
 
+/** The outline of an icon, to draw it somewhere else (on a slab of the stack of levels, say). */
+export const iconPath = (name) => P[name] || P.info;
+export const iconFilled = (name) => FILLED.has(name);
 export function Icon({ name, size = 18, stroke = 1.7, style, cls = '' }) {
   const d = P[name] || P.info;
   if (FILLED.has(name)) return html`<svg class=${'ico ' + cls} width=${size} height=${size} viewBox="0 0 24 24" fill="currentColor" style=${style} aria-hidden="true"><path d=${d} /></svg>`;

@@ -104,9 +104,19 @@ export const ART = {
   tableRank: () => ART.table(),
 };
 
+// How each illustration moves while the pointer is over its block (see `.art-…` in app.css):
+// bars go down and up, bars lying down stretch, lines are drawn again, cells and parts light
+// up in turn and bands sway. Circles beat in every one of them.
+const MOTION = {
+  rise: ['timeBars', 'histogram', 'upset'], stack: ['timeStacked'], reach: ['barRank', 'barShare', 'table', 'tableRank'],
+  draw: ['trend', 'timeLine', 'quick', 'lorenz', 'timeBump', 'distribution', 'density', 'slope', 'mapFlows', 'lollipop', 'dumbbell', 'boxplot', 'netCitation'],
+  blink: ['timeHeat', 'heatmap', 'treemap', 'pictogram', 'mapChoro'], sway: ['timeArea', 'timeStream'],
+};
+const MOTION_OF = Object.fromEntries(Object.entries(MOTION).flatMap(([m, list]) => list.map((n) => [n, m])));
 export function Art({ name, w, h }) {
   const fn = ART[name] || ART.compare;
   const v = fn();
   if (w) { v.props.width = w; v.props.height = h || Math.round(w * 76 / 120); }
+  v.props.class = 'art-svg' + (MOTION_OF[name] ? ' art-' + MOTION_OF[name] : '');
   return v;
 }

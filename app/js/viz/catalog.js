@@ -32,8 +32,9 @@ const S = {
   level: { id: 'level', kind: 'level', place: 'top', required: true, label: { es: 'Nivel de análisis', en: 'Level of analysis' }, hint: { es: '¿Qué unidades comparas?', en: 'Which units do you compare?' } },
   x: { id: 'x', kind: 'measure', place: 'bottom', required: true, label: { es: 'Eje X', en: 'X axis' } },
   y: { id: 'y', kind: 'measure', place: 'left', required: true, label: { es: 'Eje Y', en: 'Y axis' } },
-  measure: { id: 'y', kind: 'measure', place: 'left', required: true, label: { es: 'Indicador', en: 'Indicator' } },
-  measureX: { id: 'x', kind: 'measure', place: 'bottom', required: true, label: { es: 'Indicador', en: 'Indicator' } },
+  // an indicator drawn along an axis is named by that axis, which is where it will be looked for
+  measure: { id: 'y', kind: 'measure', place: 'left', required: true, label: { es: 'Eje Y', en: 'Y axis' } },
+  measureX: { id: 'x', kind: 'measure', place: 'bottom', required: true, label: { es: 'Eje X', en: 'X axis' } },
   size: { id: 'size', kind: 'measure', place: 'legend', label: { es: 'Tamaño', en: 'Size' } },
   color: { id: 'color', kind: 'dimOrMeasure', place: 'legend', label: { es: 'Color', en: 'Colour' } },
   colorDim: { id: 'color', kind: 'dim', place: 'legend', label: { es: 'Color', en: 'Colour' } },
@@ -279,7 +280,7 @@ export const TYPES = {
     ] },
 
   /* ---------------- table ---------------- */
-  tableRank: { family: 'table', art: 'tableRank', slots: [{ ...ROWS, label: { es: 'Nivel de análisis (filas)', en: 'Level of analysis (rows)' } }, COLUMNS],
+  tableRank: { family: 'table', art: 'tableRank', slots: [{ ...ROWS, place: 'top', label: { es: 'Filas', en: 'Rows' } }, COLUMNS],
     label: { es: 'Tabla de indicadores', en: 'Indicators table' },
     desc: { es: 'Una fila por unidad y una columna por indicador. Cada columna se enseña como cifra, barra, mapa de calor, círculo, densidad o tendencia. Lista para un informe.', en: 'One row per unit and one column per indicator. Each column is shown as a figure, a bar, a heat cell, a circle, a density or a trend. Report-ready.' },
     tips: [
@@ -340,9 +341,9 @@ export const slotNeeded = (slot) => !!slot.required || !!slot.whole;
 // How a column of the indicators table can show its values.
 export const COLUMN_FORMS = {
   num: { icon: 'hash', label: { es: 'Cifra', en: 'Figure' }, tip: { es: 'Solo el valor.', en: 'The value alone.' } },
-  bar: { icon: 'summary', label: { es: 'Barra', en: 'Bar' }, tip: { es: 'Una barra proporcional al valor. Los porcentajes se miden sobre 100.', en: 'A bar in proportion to the value. Percentages are measured against 100.' } },
-  heat: { icon: 'table', label: { es: 'Mapa de calor', en: 'Heat cell' }, tip: { es: 'El fondo de la celda se oscurece con el valor.', en: 'The background of the cell darkens with the value.' } },
-  circle: { icon: 'iScatter', label: { es: 'Círculo', en: 'Circle' }, tip: { es: 'Un círculo de área proporcional al valor o, en los porcentajes, la parte del círculo que le corresponde.', en: 'A circle with its area in proportion to the value or, for percentages, the part of the circle that share takes.' } },
+  bar: { icon: 'hbar', label: { es: 'Barra', en: 'Bar' }, tip: { es: 'Una barra proporcional al valor. Los porcentajes se miden sobre 100.', en: 'A bar in proportion to the value. Percentages are measured against 100.' } },
+  heat: { icon: 'grid', label: { es: 'Mapa de calor', en: 'Heat cell' }, tip: { es: 'El fondo de la celda se oscurece con el valor.', en: 'The background of the cell darkens with the value.' } },
+  circle: { icon: 'circle', label: { es: 'Círculo', en: 'Circle' }, tip: { es: 'Un círculo de área proporcional al valor o, en los porcentajes, la parte del círculo que le corresponde.', en: 'A circle with its area in proportion to the value or, for percentages, the part of the circle that share takes.' } },
   density: { icon: 'iDist', label: { es: 'Densidad', en: 'Density' }, tip: { es: 'Cómo se reparten los documentos de la fila según el dato del que sale el indicador, con la mediana marcada.', en: 'How the documents of the row are spread over the figure the indicator comes from, with the median marked.' } },
   trend: { icon: 'iTrend', label: { es: 'Tendencia por año', en: 'Trend by year' }, tip: { es: 'La evolución año a año, por año de publicación.', en: 'The evolution year by year, by publication year.' } },
 };

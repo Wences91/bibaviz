@@ -9,7 +9,7 @@ const { runLayout, LAYOUTS } = await import('../app/js/net/layout.js');
 const { centralities, aggregateClusters } = await import('../app/js/net/metrics.js');
 const { similarities, components, undirected } = await import('../app/js/net/engine.js');
 const { computeNetwork, refOverlap, refChoice, refDbsFor, linkEvidence } = await import('../app/js/net/build.js');
-const { pathfinder } = await import('../app/js/net/prune.js');
+const { pathfinder, spanningTree } = await import('../app/js/net/prune.js');
 const { emptyRecord } = await import('../app/js/data/schema.js');
 const { parseDelimited } = await import('../app/js/data/parsers.js');
 const { toYear } = await import('../app/js/core/util.js');
@@ -228,10 +228,35 @@ test('the pruned links of a network come from the strengths it works with', () =
   const records = kw.map((k, i) => doc('K' + i, { kwAuthor: k }));
   const net = netOf(records, 'netCooc', 'kwAuthor', { normalize: 'none', minOcc: 1, minCluster: 1 });
   const pair = (l) => [net.nodes[l.s].key, net.nodes[l.t].key].sort().join('');
-  assert.deepEqual(net.links.map(pair).sort(), ['ab', 'ac', 'bc', 'xy']);
-  assert.deepEqual(net.pathfinder().map(pair).sort(), ['ab', 'bc', 'xy']);
-  assert.equal(net.pathfinder(), net.pathfinder());                 // worked out once
-  assert.equal(net.links.length, 4);                                // the network itself keeps every link
+  assert.deepEqual(net.links.map(pair).sort(), ['ab', 'ac', 'bc', 'xy']); assert.equal(net.pruned, null);
+  // pruning changes the network: what is left is what gets clustered, laid out and measured
+  const pf = netOf(records, 'netCooc', 'kwAuthor', { normalize: 'none', minOcc: 1, minCluster: 1, prune: 'pathfinder' });
+  const pairOf = (n2) => (l) => [n2.nodes[l.s].key, n2.nodes[l.t].key].sort().join('');
+  assert.deepEqual(pf.links.map(pairOf(pf)).sort(), ['ab', 'bc', 'xy']);
+  assert.deepEqual(pf.pruned, { kind: 'pathfinder', kept: 3, of: 4 }); assert.equal(pf.base.links, 4);
+  assert.equal(pf.nodes.length, net.nodes.length);                  // no node is cut off
+  const deg = Object.fromEntries(pf.nodes.map((nd) => [nd.key, nd.degree])); assert.deepEqual([deg.a, deg.b, deg.c], [1, 2, 1]);   // centrality on what is left
+  assert.equal(net.links.length, 4);                                // the network without pruning is untouched
+});
+
+test('the maximum spanning tree leaves one link fewer than nodes in each part', () => {
+  // every link of a triangle weighs the same: Pathfinder keeps the three, the tree keeps two
+  assert.deepEqual([...pathfinder(3, Int32Array.of(0, 1, 0), Int32Array.of(1, 2, 2), Float64Array.of(1, 1, 1))], [1, 1, 1]);
+  assert.deepEqual([...spanningTree(3, Int32Array.of(0, 1, 0), Int32Array.of(1, 2, 2), Float64Array.of(1, 1, 1))], [1, 1, 0]);
+  // among links of the same strength the one with more weight stays
+  assert.deepEqual([...spanningTree(3, Int32Array.of(0, 1, 0), Int32Array.of(1, 2, 2), Float64Array.of(1, 1, 1), Float64Array.of(1, 5, 9))], [0, 1, 1]);
+  // on the karate club: n − 1 links, everything still joined, and every one of them is in the Pathfinder network
+  const ws = Float64Array.from(KARATE, (_, i) => 1 + ((i * 7) % 5)); const tree = spanningTree(n, src, dst, ws); const pfn = pathfinder(n, src, dst, ws);
+  const kept = [...tree.keys()].filter((i) => tree[i]);
+  assert.equal(kept.length, n - 1);
+  assert.equal(components(n, Int32Array.from(kept, (i) => src[i]), Int32Array.from(kept, (i) => dst[i])).count, 1);
+  for (const i of kept) assert.equal(pfn[i], 1);
+  // its total strength is the largest a spanning tree can have: no link left out could replace a weaker one on its path
+  const total = kept.reduce((a, i) => a + ws[i], 0); const sorted = [...ws].sort((a, b) => b - a);
+  assert.ok(total <= sorted.slice(0, n - 1).reduce((a, b) => a + b, 0));
+  const netRecords = [['a', 'b'], ['a', 'b'], ['b', 'c'], ['a', 'c'], ['c', 'd']].map((k, i) => doc('T' + i, { kwAuthor: k }));
+  const t = netOf(netRecords, 'netCooc', 'kwAuthor', { normalize: 'none', minOcc: 1, minCluster: 1, prune: 'mst' });
+  assert.equal(t.links.length, t.nodes.length - 1); assert.equal(t.pruned.kind, 'mst');
 });
 
 test('what is behind a link is read again from the records', () => {

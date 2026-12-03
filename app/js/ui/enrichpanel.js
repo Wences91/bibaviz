@@ -14,7 +14,7 @@ import { inferGender, GENDER, SOURCES } from '../data/gender.js';
 import { prefs } from '../core/platform.js';
 import { genderColor } from '../viz/theme.js';
 import { geocodeInstitutions } from '../data/geocode.js';
-import { buildEntities } from '../data/entities.js';
+import { buildEntities, countUnits } from '../data/entities.js';
 import { Note, Empty, Switch, Opt, Seg } from './components.js';
 import { PaneHead } from './datapanels.js';
 import { afterDataChange } from './importflow.js';
@@ -228,10 +228,44 @@ function GenderCard({ ws }) {
 }
 
 export { GenderCard };
+// The four things that can be added, each with the same room: what it is, what it gives, where
+// it stands and whether it goes online. The one chosen opens below, with its options.
+const TOOLS = [
+  { id: 'openalex', icon: 'layers', Card: OpenAlexCard, label: { es: 'Completar con OpenAlex', en: 'Complete with OpenAlex' },
+    text: { es: 'Temas, impacto normalizado, campos vacíos y referencias, buscando cada DOI.', en: 'Topics, normalised impact, empty fields and references, looking each DOI up.' }, net: { es: 'Consulta OpenAlex', en: 'Queries OpenAlex' } },
+  { id: 'geo', icon: 'pin', Card: GeoCard, label: { es: 'Geolocalizar instituciones', en: 'Geocode institutions' },
+    text: { es: 'Las coordenadas de cada institución, para situarla en el mapa.', en: 'The coordinates of each institution, to place it on the map.' }, net: { es: 'Consulta OpenAlex y ROR', en: 'Queries OpenAlex and ROR' } },
+  { id: 'gender', icon: 'user', Card: GenderCard, label: { es: 'Inferir el género de los autores', en: 'Infer the gender of authors' },
+    text: { es: 'Una estimación a partir del nombre de pila, para analizar con perspectiva de género.', en: 'An estimate from the given name, to analyse with a gender perspective.' }, net: { es: 'Sin conexión', en: 'Offline' } },
+  { id: 'self', icon: 'quote', Card: SelfCiteCard, label: { es: 'Autocitas', en: 'Self-citations' },
+    text: { es: 'Qué parte de las citas de cada documento llega del propio conjunto.', en: 'What part of the citations of each document comes from the dataset itself.' }, net: { es: 'Sin conexión', en: 'Offline' } },
+];
 export function EnrichPanel({ ws }) {
+  const open = TOOLS.some((t) => t.id === state.enrichTool) ? state.enrichTool : 'openalex';
+  // where each one stands, counted without building anything heavy
+  const status = useMemo(() => {
+    if (!ws.records.length) return {};
+    let doi = 0; let done = 0; for (const r of ws.records) if (r.doi) { doi++; if (r.topic || r.fwci != null) done++; }
+    const insts = countUnits(ws.records, 'institutions'); const located = Object.values(ws.geo || {}).filter(Boolean).length;
+    const g = ws.genderInfo?.stats?.authors; const si = ws.selfInfo;
+    return {
+      openalex: [doi ? L(`${fmt(done)} de ${fmt(doi)} con DOI`, `${fmt(done)} of ${fmt(doi)} with DOI`) : L('Ningún registro tiene DOI', 'No record has a DOI'), doi > 0 && done >= doi],
+      geo: [insts ? L(`${fmt(Math.min(located, insts))} de ${fmt(insts)} ubicadas`, `${fmt(Math.min(located, insts))} of ${fmt(insts)} located`) : L('Sin instituciones', 'No institutions'), insts > 0 && located >= insts],
+      gender: [g ? L(`${fmt(g.F + g.M)} autores con género inferido`, `${fmt(g.F + g.M)} authors with inferred gender`) : L('Sin inferir', 'Not inferred'), !!g],
+      self: [si ? (si.total ? L(`${fmt(si.self)} autocitas de ${fmt(si.total)} citas`, `${fmt(si.self)} self-citations out of ${fmt(si.total)} citations`) : L('Calculadas', 'Counted')) : L('Sin calcular', 'Not counted'), !!si],
+    };
+  }, [ws.dataVersion, ws.gender, ws.geo, ws.selfInfo]);
   if (!ws.records.length) return html`<div class="pane"><${Empty} icon="globe" title=${L('Nada que enriquecer todavía', 'Nothing to enrich yet')} text=${L('Importa datos desde «Fuentes».', 'Import data from "Sources".')} /></div>`;
+  const T = TOOLS.find((t) => t.id === open);
   return html`<div class="pane">
-    <${PaneHead} title=${L('Enriquecer', 'Enrich')} text=${L('Añade a tus registros datos de fuentes abiertas y gratuitas, o calculados a partir de ellos. Es opcional y es el único momento en que Bib-a-Viz se conecta a internet (la inferencia de género con el diccionario incluido y las autocitas ni siquiera lo necesitan).', 'Add to your records data from free, open sources, or worked out from the records themselves. It is optional, and the only moment Bib-a-Viz goes online (gender inference with the bundled dictionary and self-citations do not even need that).')} />
-    <div class="grid c2" style="align-items:start"><${OpenAlexCard} ws=${ws} /><${GeoCard} ws=${ws} /><${GenderCard} ws=${ws} /><${SelfCiteCard} ws=${ws} /></div>
+    <${PaneHead} title=${L('Enriquecer', 'Enrich')} text=${L('Cuatro cosas que puedes añadir a tus registros, tomadas de fuentes abiertas y gratuitas o calculadas a partir de ellos. Todas son opcionales. Elige una para ver sus opciones.', 'Four things you can add to your records, taken from free, open sources or worked out from the records themselves. All are optional. Choose one to see its options.')} />
+    <div class="enrich-tools" role="tablist">${TOOLS.map((t) => { const [line, done] = status[t.id] || ['', false]; return html`<button type="button" key=${t.id} role="tab" aria-selected=${open === t.id ? 'true' : 'false'} data-help=${'enrich-' + t.id}
+        class=${'choice' + (open === t.id ? ' sel' : '')} onClick=${() => setState({ enrichTool: t.id })}>
+      <div class="row" style="gap:10px"><${Icon} name=${t.icon} size=${20} /><h3 class="grow">${inLang(t.label, state.lang)}</h3></div>
+      <p>${inLang(t.text, state.lang)}</p>
+      <div class="enrich-foot"><span class=${done ? 'done' : ''}>${done && html`<${Icon} name="check" size=${12} />`}${line}</span><span class="grow"></span><span class="faint">${inLang(t.net, state.lang)}</span></div>
+    </button>`; })}</div>
+    <div class="enrich-body" key=${open}><${T.Card} ws=${ws} /></div>
+    <p class="tiny faint" style="margin-top:14px;max-width:820px">${L('Enriquecer es el único momento en que Bib-a-Viz se conecta a internet, y solo envía lo imprescindible, que son los DOI, los nombres de las instituciones o, si lo pides, los nombres de pila sin resolver.', 'Enriching is the only moment Bib-a-Viz goes online, and it only sends what is strictly needed, which is the DOIs, the names of the institutions or, if you ask for it, the unresolved given names.')}</p>
   </div>`;
 }

@@ -52,7 +52,7 @@ test('without the dictionary a text stays in Spanish, and with it it is found', 
 test('a text with something worked out inside it is found by its pattern', () => {
   C.setCatalan(CA, CA_PATTERNS);
   assert.equal(C.toCatalan('12 registros únicos'), '12 registres únics');
-  assert.equal(C.toCatalan('Tras la poda quedan 40 de los 120 enlaces.'), 'Després de la poda queden 40 dels 120 enllaços.');
+  assert.equal(C.toCatalan('Se dibujan 40 de los 120 enlaces, los de más peso.'), 'Es dibuixen 40 dels 120 enllaços, els de més pes.');
   assert.equal(C.toCatalan('Fuente: Scopus. 300 documentos'), 'Font: Scopus. 300 documents');
   // the most specific pattern wins over a shorter one that also fits
   assert.equal(C.toCatalan('3 componentes sin enlaces entre sí, todas en la figura'), '3 components sense enllaços entre si, tots a la figura');
@@ -83,7 +83,7 @@ test('«el» and «de» take their apostrophe before 1 and 11', () => {
   assert.equal(C.toCatalan('El 11 % de los registros no tiene resumen'), "L'11 % dels registres no té resum");
   assert.equal(C.toCatalan('El 10 % de los registros no tiene resumen'), 'El 10 % dels registres no té resum');
   assert.equal(C.toCatalan('Se muestran 60 de 1.234.'), "Se'n mostren 60 de 1.234.", 'a thousand is not read «u»');
-  assert.equal(C.toCatalan('mediana de 1 por documento'), "mediana d'1 per document");
+  assert.equal(C.toCatalan('3 autocitas de 1 citas'), "3 autocitacions d'1 citacions");
 });
 
 test('«de» loses its vowel before a name that starts with one', () => {

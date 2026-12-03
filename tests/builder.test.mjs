@@ -37,7 +37,8 @@ test('each zone of a chart sits where the chart draws what it holds', () => {
   const where = (type, id, kind) => C.TYPES[type].slots.find((s) => s.id === id && (!kind || s.kind === kind))?.place;
   for (const t of Object.values(C.TYPES)) for (const s of t.slots) assert.ok(['top', 'left', 'bottom', 'legend'].includes(s.place), `${t.id} ${s.id}`);
   assert.equal(where('scatter', 'y'), 'left'); assert.equal(where('scatter', 'x'), 'bottom'); assert.equal(where('scatter', 'level'), 'top');
-  for (const type of ['lollipop', 'barRank', 'dumbbell', 'tableRank', 'heatmap', 'histogram']) assert.equal(where(type, 'level'), 'left', type + ' lists its units as rows');
+  for (const type of ['lollipop', 'barRank', 'dumbbell', 'heatmap', 'histogram']) assert.equal(where(type, 'level'), 'left', type + ' lists its units as rows');
+  assert.equal(where('tableRank', 'level'), 'top', 'the rows of a table are set beside its columns, above it');
   assert.equal(where('boxplot', 'y'), 'bottom', 'boxes lie flat'); assert.equal(where('boxplot', 'split'), 'left');
   assert.equal(where('barShare', 'level'), 'legend'); assert.equal(where('barShare', 'split'), 'left');
   assert.equal(where('lorenz', 'level'), 'bottom'); assert.equal(where('lorenz', 'y'), 'left');

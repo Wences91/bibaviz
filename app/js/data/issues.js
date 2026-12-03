@@ -28,15 +28,40 @@ const has = (r, f) => { const v = r[f]; return Array.isArray(v) ? v.length > 0 :
  * with bilingual { es, en } texts.
  */
 export function findIssues(ws, { now = new Date() } = {}) {
+  // looking for problems reads the whole dataset several times, and the same answer is asked
+  // for by the panel, the review steps and the method note of every figure: it is kept until the
+  // data change
+  const key = `${ws.dataVersion}|${now.getFullYear()}|${ws.settings.useTitle ? 1 : 0}|${ws.genderInfo?.at || ''}`;
+  const kept = CACHE.get(ws); if (kept && kept.key === key && kept.gender === ws.gender && kept.n === ws.records.length) return kept.out;
+  const out = computeIssues(ws, now);
+  CACHE.set(ws, { key, gender: ws.gender, n: ws.records.length, out });
+  return out;
+}
+const CACHE = new WeakMap();
+
+/** What each problem is about, in the order the panel shows them. */
+export const ISSUE_GROUPS = [
+  { id: 'missing', label: { es: 'Datos que faltan', en: 'Missing data' }, text: { es: 'Campos vacíos que dejan documentos fuera de un análisis sin avisar', en: 'Empty fields that silently leave documents out of an analysis' } },
+  { id: 'coverage', label: { es: 'Cobertura y periodo', en: 'Coverage and period' }, text: { es: 'Lo que las fuentes y los años del conjunto permiten comparar', en: 'What the sources and the years of the dataset allow to compare' } },
+  { id: 'types', label: { es: 'Tipos de documento', en: 'Document types' }, text: { es: 'Documentos que conviene decidir si cuentan', en: 'Documents for which you should decide whether they count' } },
+  { id: 'dups', label: { es: 'Duplicados y versiones', en: 'Duplicates and versions' }, text: { es: 'Trabajos que pueden estar contando dos veces', en: 'Works that may be counting twice' } },
+  { id: 'names', label: { es: 'Nombres sin unificar', en: 'Names not unified' }, text: { es: 'Una misma persona, institución o palabra clave escrita de varias formas', en: 'The same person, institution or keyword written in several ways' } },
+  { id: 'gender', label: { es: 'Género inferido', en: 'Inferred gender' }, text: { es: 'Lo que limita los indicadores de género', en: 'What limits the gender indicators' } },
+];
+const GROUP_OF = (id) => (id.startsWith('missing-') || id === 'norefs' ? 'missing' : ['small', 'onedb', 'cites-mixed', 'current-year', 'odd-years'].includes(id) ? 'coverage'
+  : ['minor-types', 'openalex-types', 'retracted'].includes(id) ? 'types' : ['versions', 'title-off'].includes(id) ? 'dups' : id.startsWith('gender-') ? 'gender' : 'names');
+
+function computeIssues(ws, now) {
   const recs = ws.records; const total = recs.length; const out = [];
   if (!total) return out;
-  const add = (o) => out.push(o);
+  const add = (o) => out.push({ ...o, group: GROUP_OF(o.id) });
 
   /* sample and sources */
   if (total < 50) add({ id: 'small', severity: 'mid', n: total,
     title: { es: 'Muestra muy reducida', en: 'Very small sample' },
     detail: { es: `Con ${total} documentos los patrones estadísticos son frágiles. Con muestras tan pequeñas suele ser más informativa una revisión cualitativa; si sigues adelante, evita redes y rankings con umbrales altos.`, en: `With ${total} documents statistical patterns are fragile. For samples this small a qualitative review is often more informative; if you go ahead, avoid networks and rankings with high thresholds.` } });
-  const dbs = [...new Set(recs.flatMap((r) => r.db))];
+  const dbSet = new Set(); for (const r of recs) for (const d of r.db) dbSet.add(d);
+  const dbs = [...dbSet];
   if (dbs.length === 1) add({ id: 'onedb', severity: 'info', n: total,
     title: { es: `Todos los datos proceden de ${DBS[dbs[0]]?.name || dbs[0]}`, en: `All data come from ${DBS[dbs[0]]?.name || dbs[0]}` },
     detail: { es: 'Depender de una sola fuente condiciona el análisis, porque cada base de datos tiene su cobertura y sus sesgos (disciplinas, idiomas, tipologías). Valora combinarla con otra o, al menos, declara esta limitación.', en: 'Relying on a single source shapes the analysis, because every database has its own coverage and biases (disciplines, languages, document types). Consider combining it with another one or at least state this limitation.' } });
@@ -124,10 +149,10 @@ export function findIssues(ws, { now = new Date() } = {}) {
     let u = 0; let all = 0; let fresh = 0; const seen = new Set();
     for (const r of recs) for (const a of r.authors) { all++; if ((ws.gender[a]?.g || 'U') === 'U') u++; if (!ws.gender[a] && !seen.has(a)) { seen.add(a); fresh++; } }
     const share = all ? u / all : 0;
-    if (share >= 0.15) add({ id: 'gender-unknown', severity: share >= 0.4 ? 'mid' : 'low', n: u, pct: share, section: 'enrich',
+    if (share >= 0.15) add({ id: 'gender-unknown', severity: share >= 0.4 ? 'mid' : 'low', n: u, pct: share, section: 'enrich', tool: 'gender',
       title: { es: `${p(u, all)} % de las autorías no tiene género determinado`, en: `${p(u, all)}% of authorships have no determined gender` },
       detail: { es: 'Los indicadores de género se calculan solo sobre las autorías determinadas. Si las que faltan no se reparten al azar (iniciales en ciertas disciplinas, nombres de ciertos orígenes), el porcentaje de mujeres puede estar sesgado. Unifica las variantes de nombre, revisa a mano los autores más productivos e indica siempre este porcentaje.', en: 'Gender indicators are computed over determined authorships only. If the missing ones are not spread at random (initials in some disciplines, names of some origins), the share of women may be biased. Unify name variants, review the most productive authors by hand and always report this percentage.' } });
-    if (fresh) add({ id: 'gender-stale', severity: 'low', n: fresh, section: 'enrich',
+    if (fresh) add({ id: 'gender-stale', severity: 'low', n: fresh, section: 'enrich', tool: 'gender',
       title: { es: `${fresh} autores sin inferencia de género`, en: `${fresh} authors with no gender inference` },
       detail: { es: 'Se añadieron o renombraron después de la última inferencia y cuentan como «sin determinar». Vuelve a inferir el género en Enriquecer.', en: 'They were added or renamed after the last inference and count as "undetermined". Infer gender again under Enrich.' } });
   }

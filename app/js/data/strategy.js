@@ -46,7 +46,24 @@ const group = (terms) => { const list = terms.map((t) => String(t).trim()).filte
 export function searchStrategy(groups) {
   const parts = (groups || []).map(group).filter(Boolean); if (!parts.length) return null;
   const boolean = parts.join(' AND ');
-  return { boolean, wos: `TS=(${boolean})`, scopus: `TITLE-ABS-KEY(${boolean})`, openalex: boolean };
+  return { boolean, wos: `TS=(${boolean})`, scopus: `TITLE-ABS-KEY(${boolean})`, openalex: boolean,
+    // the same query on the website of OpenAlex, looked for in title, abstract and keywords
+    openalexUrl: 'https://openalex.org/works?' + new URLSearchParams({ page: 1, 'search.title_abstract_keywords': boolean }).toString() };
+}
+// words that give a language away in a sentence or two
+const EN_WORDS = new Set('the of and in on for with from how what which who is are has have been between about into over their its this that these those to by as at does do'.split(' '));
+const OTHER_WORDS = new Set('el la los las de del en y que como con para por una un sobre entre desde hasta se su sus al es son ha han mas o lo els les amb per des dels i una què com són és et le des du dans sur pour avec est sont der die das und von mit für ist o os as do da dos das em para com uma não e che di il per con sono'.split(' '));
+/**
+ * The language a topic seems to be written in: 'en', 'other' or '' when it cannot be told.
+ * It only counts very common words, which is enough to remind that the databases index mostly
+ * in English.
+ */
+export function topicLanguage(text) {
+  let en = 0; let other = 0; const t = String(text || '');
+  for (const w of t.toLowerCase().split(/[^\p{L}]+/u)) { if (!w) continue; if (EN_WORDS.has(w)) en++; if (OTHER_WORDS.has(w)) other++; }
+  if (/[áéíóúñüçàèòïâêôãõß¿¡]/i.test(t)) other += 2;
+  if (!en && !other) return '';
+  return other > en ? 'other' : en > other ? 'en' : '';
 }
 /** A request ready to paste into an AI assistant, to widen each concept with synonyms and translations. */
 export function synonymsPrompt(topic, groups, lang = 'es') {
@@ -57,7 +74,7 @@ export function synonymsPrompt(topic, groups, lang = 'es') {
 
 /* ---------- which sources to start from ---------- */
 export const DOC_KINDS = {
-  articles: { icon: 'note', label: { es: 'Artículos de revista', en: 'Journal articles' }, desc: { es: 'Lo que más se analiza y lo que mejor recogen todas las bases.', en: 'What is analysed most and what every database covers best.' } },
+  articles: { icon: 'doc', label: { es: 'Artículos de revista', en: 'Journal articles' }, desc: { es: 'Lo que más se analiza y lo que mejor recogen todas las bases.', en: 'What is analysed most and what every database covers best.' } },
   proceedings: { icon: 'user', label: { es: 'Comunicaciones de congresos', en: 'Conference papers' }, desc: { es: 'Decisivas en ingeniería y computación, y muy desiguales de una base a otra.', en: 'Decisive in engineering and computing, and very uneven from one database to another.' } },
   books: { icon: 'book', label: { es: 'Libros y capítulos', en: 'Books and chapters' }, desc: { es: 'El grueso de las humanidades y buena parte de las ciencias sociales.', en: 'The bulk of the humanities and a good part of the social sciences.' } },
   all: { icon: 'layers', label: { es: 'Todo tipo de documentos', en: 'Every kind of document' }, desc: { es: 'También preprints, tesis, conjuntos de datos e informes.', en: 'Preprints, theses, datasets and reports as well.' } },
@@ -74,6 +91,24 @@ export const SOURCE_WHY = {
   scopus: { es: 'Más revistas que Web of Science y la mejor cobertura de congresos, con nombres completos de autor e identificadores. Requiere suscripción.', en: 'More journals than Web of Science and the best coverage of conferences, with full author names and identifiers. It requires a subscription.' },
   openalex: { es: 'Abierta y gratuita, con la mayor cobertura de libros, humanidades, ciencias sociales y producción que no está en inglés. Agrega sin filtro editorial, así que pide revisar tipos, duplicados y afiliaciones.', en: 'Open and free, with the widest coverage of books, humanities, social sciences and non-English output. It aggregates with no editorial filter, so document types, duplicates and affiliations need reviewing.' },
 };
+// Sources Bib-a-Viz has no reader of its own for. They come in through their RIS or BibTeX
+// export, which carries the basic description of each document and little else.
+export const OTHER_SOURCES = {
+  dialnet: { name: 'Dialnet', url: 'https://dialnet.unirioja.es',
+    why: { es: 'Revistas, libros y tesis en español, sobre todo de humanidades y ciencias sociales, que las demás apenas recogen.', en: 'Journals, books and theses in Spanish, above all in the humanities and social sciences, which the others hardly cover.' } },
+  scielo: { name: 'SciELO', url: 'https://scielo.org',
+    why: { es: 'Revistas en acceso abierto de Iberoamérica, en español y portugués.', en: 'Open access journals from Ibero-America, in Spanish and Portuguese.' } },
+  dimensions: { name: 'Dimensions', url: 'https://app.dimensions.ai',
+    why: { es: 'Otra base de cobertura amplia, útil para contrastar lo que recupera OpenAlex.', en: 'Another database with wide coverage, useful to check what OpenAlex retrieves.' } },
+};
+/** The other sources worth a look for what is needed, in order. */
+export function otherSources({ doc = 'articles', areas = [], exhaustive = false } = {}) {
+  const has = (a) => areas.includes(a); const out = [];
+  if (has('hum') || has('soc') || doc === 'books') out.push('dialnet');
+  if (has('hum') || has('soc') || has('health')) out.push('scielo');
+  if (exhaustive || doc === 'all') out.push('dimensions');
+  return out;
+}
 /**
  * The sources to start from and the ones worth adding, from what is needed.
  * need: { doc: articles | proceedings | books | all, areas: [sci | eng | health | soc | hum],

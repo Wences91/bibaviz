@@ -1,6 +1,6 @@
 // Readers for the export formats of Web of Science, Scopus and OpenAlex, plus RIS,
 // BibTeX and generic CSV. Every reader returns records in the unified schema.
-import { clean, smartCase, toNum, toYear, uniq, fold } from '../core/util.js';
+import { clean, smartCase, toNum, toYear, uniq, fold, decodeBytes } from '../core/util.js';
 import { emptyRecord, normType, normOa, normLang, normDoi, normSourceType, fillSourceType } from './schema.js';
 import { countryCode } from './countries.js';
 
@@ -10,8 +10,11 @@ import { countryCode } from './countries.js';
  * character at a time keeps a chain of fragments alive for every character and runs out of
  * memory with files of a few hundred megabytes.
  */
-export function parseDelimited(text, delim = ',', quoted = true) {
+export function parseDelimited(text, delim = ',', quoted = true, partial = null) {
   const rows = []; let row = []; const n = text.length; const D = delim.charCodeAt(0); let i = 0;
+  // `partial` is for a text that is one piece of a longer one: the row it ends in the middle of
+  // is left out, and partial.consumed says where it started, to read it again with what follows
+  let rowStart = 0;
   const fieldEnd = (k) => { while (k < n) { const c = text.charCodeAt(k); if (c === D || c === 10 || c === 13) break; k++; } return k; };
   while (i < n) {
     let field;
@@ -36,16 +39,24 @@ export function parseDelimited(text, delim = ',', quoted = true) {
     if (c === 13 && text.charCodeAt(i + 1) === 10) i++;
     i++;
     if (row.length > 1 || row[0] !== '') rows.push(row);
-    row = [];
+    row = []; rowStart = i;
   }
+  if (partial) { partial.consumed = Math.min(rowStart, n); return rows; }
   if (row.length > 1 || (row.length === 1 && row[0] !== '')) rows.push(row);
   return rows;
 }
+const rowObject = (head, r) => { const o = {}; for (let i = 0; i < head.length; i++) o[head[i]] = r[i] ?? ''; return o; };
 function toObjects(rows) {
   if (!rows.length) return [];
   const head = rows[0].map((h) => clean(h));
-  return rows.slice(1).map((r) => { const o = {}; for (let i = 0; i < head.length; i++) o[head[i]] = r[i] ?? ''; return o; });
+  return rows.slice(1).map((r) => rowObject(head, r));
 }
+/**
+ * A record that owns its texts. What a reader cuts out of a file is a slice of the whole text,
+ * and one slice kept alive keeps the whole file in memory. The copy also stores each text in
+ * one byte per character whenever it can.
+ */
+const own = (r) => JSON.parse(JSON.stringify(r));
 const split = (s, sep = ';') => (s ? String(s).split(sep).map(clean).filter(Boolean) : []);
 
 /* ---------- names ---------- */
@@ -136,12 +147,11 @@ function wosRecord(t) {
   r.oa = normOa(t.OA) || (t.OA === '' ? 'closed' : '');
   return r;
 }
+const wosIsTagged = (head) => /^(\uFEFF)?FN /.test(head) || /^PT [A-Z]\s*$/m.test(head);
+const wosRow = (t) => (t.TI || t.UT ? wosRecord(t) : null);
 export function parseWos(text) {
-  const head = text.slice(0, 400);
-  let rows;
-  if (/^(\uFEFF)?FN /.test(head) || /^PT [A-Z]\s*$/m.test(head)) rows = parseWosTagged(text);
-  else rows = toObjects(parseDelimited(text, '\t', false));
-  return rows.filter((t) => t.TI || t.UT).map(wosRecord);
+  const rows = wosIsTagged(text.slice(0, 400)) ? parseWosTagged(text) : toObjects(parseDelimited(text, '\t', false));
+  return rows.map(wosRow).filter(Boolean);
 }
 
 /* ====================== Scopus ====================== */
@@ -193,12 +203,14 @@ function scopusRecord(o) {
   r.issn = split(o.ISSN).map((s) => (/^\w{8}$/.test(s) ? s.slice(0, 4) + '-' + s.slice(4) : s));
   r.lang = normLang(o['Language of Original Document']);
   r.type = normType(o['Document Type']);
+  if (/^retracted$/i.test(clean(o['Document Type']))) r.x.retracted = true;   // Scopus gives a retracted paper a document type of its own
   r.oa = o['Open Access'] ? (normOa(o['Open Access']) || 'closed') : 'closed';
   r.pmid = clean(o['PubMed ID']);
   return r;
 }
+const scopusRow = (o) => (o.Title || o.EID ? scopusRecord(o) : null);
 export function parseScopus(text) {
-  return toObjects(parseDelimited(text, ',')).filter((o) => o.Title || o.EID).map(scopusRecord);
+  return toObjects(parseDelimited(text, ',')).map(scopusRow).filter(Boolean);
 }
 
 /* ====================== OpenAlex ====================== */
@@ -242,8 +254,9 @@ function openalexCsvRecord(o) {
   if (/^is paratext$/i.test(clean(o['Is paratext']))) r.x.paratext = true;
   return r;
 }
+const openalexRow = (o) => (o['Work ID'] || o.id || o.Title ? openalexCsvRecord(o) : null);
 export function parseOpenalexCsv(text) {
-  return toObjects(parseDelimited(text, ',')).filter((o) => o['Work ID'] || o.id || o.Title).map(openalexCsvRecord);
+  return toObjects(parseDelimited(text, ',')).map(openalexRow).filter(Boolean);
 }
 function abstractFromIndex(inv) {
   if (!inv) return '';
@@ -413,15 +426,16 @@ const GENERIC = {
   kwAuthor: ['keywords', 'author keywords', 'palabras clave'], cites: ['cited by', 'citations', 'times cited', 'citas'],
   affiliations: ['affiliations', 'affiliation', 'afiliaciones'], lang: ['language', 'idioma'],
 };
-export function parseGenericCsv(text) {
+const genericDelim = (text) => {
   const firstLine = text.slice(0, text.indexOf('\n') > 0 ? text.indexOf('\n') : 2000);
-  const delim = (firstLine.match(/\t/g) || []).length > 2 ? '\t' : (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
-  const rows = toObjects(parseDelimited(text, delim));
-  if (!rows.length) return [];
-  const cols = Object.keys(rows[0]); const map = {};
+  return (firstLine.match(/\t/g) || []).length > 2 ? '\t' : (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+};
+/** The reader of the rows of a generic table, from its header. Null when no column is a title. */
+function genericRow(cols) {
+  const map = {};
   for (const [field, names] of Object.entries(GENERIC)) map[field] = cols.find((c) => names.includes(fold(c)));
-  if (!map.title) return [];
-  return rows.map((o) => {
+  if (!map.title) return null;
+  return (o) => {
     const r = emptyRecord(); r.db = ['csv']; r.x = {};
     r.title = clean(o[map.title]);
     r.authors = split(map.authors ? o[map.authors] : '', /[;|]/).map(clean);
@@ -435,8 +449,14 @@ export function parseGenericCsv(text) {
     for (const a of r.affiliations) addCountry(r.countries, a.split(',').pop());
     r.institutions = uniq(r.affiliations.map(orgFromAffiliation).filter(Boolean));
     r.lang = normLang(map.lang ? o[map.lang] : '');
-    return r;
-  }).filter((r) => r.title);
+    return r.title ? r : null;
+  };
+}
+export function parseGenericCsv(text) {
+  const rows = toObjects(parseDelimited(text, genericDelim(text)));
+  if (!rows.length) return [];
+  const row = genericRow(Object.keys(rows[0]));
+  return row ? rows.map(row).filter(Boolean) : [];
 }
 
 /* ====================== detection ====================== */
@@ -463,9 +483,75 @@ export function parseFile(name, text) {
       wos: parseWos, scopus: parseScopus, 'openalex-csv': parseOpenalexCsv, 'openalex-json': parseOpenalexJson,
       json: parseOpenalexJson, ris: parseRis, bibtex: parseBibtex, csv: parseGenericCsv,
     }[format]?.(text) || [];
-    records.forEach(fillSourceType); // told from the record where the database does not say it
+    for (let i = 0; i < records.length; i++) records[i] = fillSourceType(own(records[i])); // told from the record where the database does not say it
     return { format, db: FORMAT_DB[format] || null, records, error: records.length ? null : 'empty' };
   } catch (e) {
     return { format, db: FORMAT_DB[format] || null, records: [], error: String(e.message || e) };
   }
 }
+
+/* ====================== large files, in pieces ====================== */
+// A table is read in pieces, so that a file of hundreds of megabytes never has to fit in one
+// text (the limit is about 500 million characters) and the reading can say how far it has got.
+const PIECE = 8 * 1024 * 1024;
+const TABLES = {
+  scopus: { delim: ',', quoted: true, row: () => scopusRow },
+  'openalex-csv': { delim: ',', quoted: true, row: () => openalexRow },
+  wos: { delim: '\t', quoted: false, row: () => wosRow },
+  csv: { quoted: true, row: genericRow },
+};
+/** The encoding of a file, told from its first bytes as decodeBytes does. */
+function encodingOf(b) {
+  if (b.length >= 2 && b[0] === 0xff && b[1] === 0xfe) return 'utf-16le';
+  if (b.length >= 2 && b[0] === 0xfe && b[1] === 0xff) return 'utf-16be';
+  const t = new TextDecoder('utf-8').decode(b.subarray(0, Math.min(b.length, 1 << 20)));
+  return (t.match(/\uFFFD/g) || []).length > 5 ? 'windows-1252' : 'utf-8';
+}
+/**
+ * Parses a file given as { name, size, read(pos, len) → Promise<Uint8Array> }, whatever its
+ * size. onProgress receives the share already read, from 0 to 1. Returns what parseFile does.
+ */
+export async function parseSource(src, { onProgress, piece = PIECE } = {}) {
+  const say = (x) => { try { onProgress?.(x); } catch { /* the progress is only shown */ } };
+  const first = await src.read(0, Math.min(src.size, Math.max(piece, 65536)));
+  const enc = encodingOf(first);
+  const headText = new TextDecoder(enc).decode(first.subarray(0, Math.min(first.length, 65536))).replace(/^\uFEFF/, '');
+  const format = detectFormat(src.name, headText);
+  const table = format === 'wos' && wosIsTagged(headText.slice(0, 400)) ? null : TABLES[format];
+  try {
+    if (!table) {
+      // tagged, RIS, BibTeX and JSON files are read whole: their records do not end at a line
+      const parts = [first]; for (let pos = first.length; pos < src.size; pos += piece) { parts.push(await src.read(pos, Math.min(piece, src.size - pos))); say(pos / src.size * 0.6); }
+      let all = first;
+      if (parts.length > 1) { all = new Uint8Array(src.size); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } }
+      const out = parseFile(src.name, decodeBytes(all)); say(1); return out;
+    }
+    const dec = new TextDecoder(enc); const delim = table.delim || genericDelim(headText);
+    let carry = ''; let head = null; let row = null; const records = []; let pos = 0; let bytes = first;
+    const take = (rows) => {
+      for (const r of rows) {
+        if (!head) { head = r.map((h) => clean(h)); row = table.row(head); if (!row) return false; continue; }
+        const rec = row(rowObject(head, r)); if (rec) records.push(fillSourceType(own(rec)));
+      }
+      return true;
+    };
+    for (;;) {
+      pos += bytes.length; const last = pos >= src.size;
+      let text = carry + dec.decode(bytes, { stream: !last });
+      if (!head && text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+      const partial = last ? null : { consumed: 0 };
+      const ok = take(parseDelimited(text, delim, table.quoted, partial));
+      if (!ok) break;
+      carry = partial ? text.slice(partial.consumed) : '';
+      say(pos / src.size);
+      if (last) break;
+      await new Promise((r) => setTimeout(r, 0)); // lets the progress be painted
+      bytes = await src.read(pos, Math.min(piece, src.size - pos));
+    }
+    return { format, db: FORMAT_DB[format] || null, records, error: records.length ? null : 'empty' };
+  } catch (e) {
+    return { format, db: FORMAT_DB[format] || null, records: [], error: String(e.message || e) };
+  }
+}
+/** A file held in memory, as parseSource wants it. */
+export const bytesSource = (name, bytes) => ({ name, size: bytes.length, read: async (pos, len) => bytes.subarray(pos, pos + len) });

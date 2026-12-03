@@ -55,7 +55,7 @@ export function ReviewStep({ ws, families = null, onNext, nextLabel }) {
 export function DataStep({ ws, onNext, onBack, title, text, query = '' }) {
   return html`<${Stage} title=${title || L('¿Con qué datos trabajamos?', 'Which data shall we work with?')}
       text=${text || L('Importa uno o varios archivos. Si mezclas bases de datos, te preguntaré cómo combinarlas.', 'Import one or several files. If you mix databases, I will ask how to combine them.')}>
-    <${DropZone} compact=${ws.records.length > 0} onFiles=${(f) => importPicked(ws, f)} onPick=${() => pickAndImport(ws)}
+    <${DropZone} compact=${ws.records.length > 0} where=${ws.records.length ? null : whereRead(ws)} onFiles=${(f) => importPicked(ws, f)} onPick=${() => pickAndImport(ws)}
       title=${ws.records.length ? L('Añadir más archivos', 'Add more files') : L('Suelta aquí tus archivos o haz clic para elegirlos', 'Drop your files here or click to choose them')}
       text=${ws.records.length ? null : html`<${Formats} />`} />
     <div class="row wrap" style="justify-content:center;margin-top:12px"><span class="small muted">${L('¿No tienes archivo?', 'No file at hand?')}</span>

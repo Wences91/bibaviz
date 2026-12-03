@@ -10,10 +10,17 @@ program. The full references, with their links, are under *About* inside the app
 ## The dataset
 
 - **Import** from Web of Science (tab-delimited or plain text), Scopus (CSV), OpenAlex (CSV or
-  JSON), RIS, BibTeX and generic CSV, and **retrieval from the OpenAlex API**, by terms (in title,
-  abstract and keywords, in the title only or in the full text), by person and by topic, narrowed
-  by period, language, document type, source type and sources of the CWTS core or of DOAJ. The
-  exact query is noted in the decisions log.
+  JSON), RIS, BibTeX and generic CSV, and **retrieval from the OpenAlex API**. The search is
+  built in tabs, one per kind of condition, which are the terms (in title, abstract and
+  keywords, in the title only or in the full text), people (by name or by ORCID), journals and
+  sources (by name or by ISSN), institutions and topics. Within a kind, what is chosen is
+  included or left out (NOT), and what is included counts as alternatives (OR) or is required
+  all at once (AND). The kinds are combined with each other (AND), and the search is narrowed by
+  period, language, document type, source type and sources of the CWTS core or of DOAJ. The
+  exact query is noted in the decisions log, and the same search can be opened on the OpenAlex
+  website. Files are read in pieces, with a bar that says how far the reading has got, so that
+  a file of hundreds of megabytes does not freeze the window, and each record keeps only the
+  fields the application uses.
 - **Combining databases** into a single format. The assistant asks what it cannot decide for you.
   - *Duplicates*, always by DOI and optionally by normalised title (lowercase, no accents or
     punctuation) plus year ± 1 plus first author. It never merges by title two records from the
@@ -26,7 +33,8 @@ program. The full references, with their links, are under *About* inside the app
     later.
   - *What is not chosen*. The citations (WoS, Scopus, OpenAlex), identifiers, references and
     classifications of each database are stored separately.
-- **Data sheet**, editable, with search, sorting, configurable columns and undo. The icon of each
+- **Data sheet**, editable, with sorting, configurable columns and undo. The search looks in
+  every column shown or only in the field you choose. The icon of each
   column says which type of data it holds (text, number, list, category, year, country or
   identifier), flags the values that do not fit, such as an impossible year or several keywords
   joined into one, and offers to fix them.
@@ -34,12 +42,15 @@ program. The full references, with their links, are under *About* inside the app
   Reset takes them back to how they were when imported, reading again the original files the
   project keeps. Cleaning, edits, merges, removed records, enrichment and gender are dropped, and
   the visualisations and the log are kept.
-- **Summary** with the key figures of the dataset, among them the authors and affiliations with
-  possible name variants, and with facets you add and remove at will. Each facet counts or
-  aggregates a variable, and aggregates of the numeric columns can be requested too.
+- **Summary** as a board, with a few counts on top and a few boxes below. It starts with three of
+  each so as not to overwhelm, and they are added and removed at will. Each box shows one
+  variable as bars or, when its parts add up to the whole, as a ring, and counts or aggregates
+  what you choose. Among the counts are the authors and affiliations with possible name
+  variants and the aggregates of the numeric columns.
 - **Problems** such as empty fields, an incomplete current year, minor document types, citations
   from mixed databases, missing references or name variants, each with its effect on every
-  analysis.
+  analysis. They come grouped by what they affect, which is missing data, coverage and period,
+  document types, duplicates and versions, names not unified and inferred gender.
 - **Cleaning** in three groups, which are normalising the variants of authors, institutions,
   keywords and sources, filtering by document types, source types and period, and reviewing the
   possible versions of the same work. By document type, by source type (journal, conference,
@@ -53,7 +64,9 @@ program. The full references, with their links, are under *About* inside the app
   records are left in the dataset after each decision.
 - **Enrichment**, optional, from open services, both OpenAlex (topics, FWCI, percentile, empty
   fields, references) and the geolocation of institutions (OpenAlex/ROR and, on request,
-  OpenStreetMap).
+  OpenStreetMap). The four things that can be added, which are these two, inferred gender and
+  self-citations, are offered with the same room, each with what it gives, where it stands and
+  whether it goes online.
 - **Self-citations** estimated over the total citations of each document, from the references of
   the records themselves and with no internet connection. You choose what counts as a
   self-citation, be it sharing an author, an institution, a country or a source, or any citation
@@ -90,6 +103,24 @@ one kind are gathered under a category, such as citations, normalised impact or 
 The remaining options live in a side panel that can stay closed. Every chart type comes with
 **tips** on how to use and read it.
 
+Each level has an icon and a colour of its own, the same in every figure. They show on its
+layer in the stack, in the list at the left and in the space it takes.
+
+Once the figure is drawn, what goes on each axis is changed from the figure itself, with a click
+on the title of that axis, which is what gets exported, with no "X axis" or "Y axis" captions.
+What the chart sets by itself, such as the years of a trend, is said with a lock and cannot be
+changed. Under the figure the axes are swapped (in the scatter and in the bars per year, which
+turn horizontal) and the variables it can still take, such as size or colour, are added. The
+options set the limits of each axis, to drop spare room or zoom into a part, and the
+logarithmic scale. The legend is dragged over the figure and settles at the nearest corner or
+side. In trends, years can be gathered in periods of two, three, five or ten, and an average
+over a period is that of its documents, not of its years.
+
+A **dashboard** is a sheet of its own, with its tab outlined, where the figures of the project
+are laid out, sized at will and joined by blocks of text written in Markdown. The figures are
+those of the project, so a change in one of them or in the data reaches the dashboard on its
+own, and it is printed or saved as a PDF.
+
 In the **indicators table** every indicator chosen is a column, and each column decides how it
 is shown. It can be the figure alone, a bar, a heat cell, a circle (with its area in proportion
 to the value or, for percentages, with the part that share takes), the density of the documents
@@ -103,7 +134,7 @@ other highly skewed figures is drawn on a logarithmic scale, and the header says
 | Evolution & trends | bars per year, lines and points, stacked areas, streamgraph, ranking over time, temporal heatmap |
 | Comparison & benchmarking | scatter plot, lollipop, ranked bars, dumbbell, heatmap, slope chart between two periods |
 | Distributions | histogram, box plot, density, treemap, concentration curve (Lorenz/Gini), composition, people pictogram, overlap between databases |
-| Network analysis | collaboration, thematic co-occurrence map, direct citation, co-citation, bibliographic coupling; with four layouts, Leiden or Louvain clusters, clusters with an editable name written in their colour on the map, which can be taken as the unit (network of clusters and scatter plot), centralities, nodes that keep apart or are left to overlap, adjustable opacity, Pathfinder pruning of the links and the detail of what is behind each one |
+| Network analysis | collaboration, thematic co-occurrence map, direct citation, co-citation, bibliographic coupling; with four layouts, Leiden or Louvain clusters, clusters with an editable name written in their colour on the map, which can be taken as the unit (network of clusters and scatter plot), centralities, nodes that keep apart or are left to overlap, adjustable opacity, pruning of the links (Pathfinder or maximum spanning tree) and the detail of what is behind each one |
 | Geographic map | choropleths, bubbles, collaboration between countries, geolocated institutions |
 | Tables | indicators table, with each column as a figure, a bar, a heat cell, a circle, a density or a trend |
 
@@ -169,17 +200,28 @@ of the team (women only, mixed, men only). The colours are violet and green, not
   links as they are normalised, and the medians as reference. Each cluster carries the name of
   its two main items until another one is written, which goes to the legend, the map, the diagram
   and the exported data.
-- **Pruning of the links.** When a network has too many links to be read, Pathfinder pruning
-  leaves only the strongest paths. It is the PFNET(r = ∞, q = n − 1) network of Schvaneveldt,
-  Durso and Dearholt (1989), in which the strength of a path is that of its weakest link and a
-  link is kept when no other path between its two ends is stronger than it. It is computed with
-  the MST-Pathfinder algorithm of Quirin, Cordón, Guerrero-Bote, Vargas-Quesada and Moya-Anegón
-  (2008), which takes the links from the strongest to the weakest as Kruskal's algorithm does
-  and judges together those that weigh the same, so the result is the union of all the maximum
-  spanning trees and no node is cut off. It is applied to the links as they are normalised. It
-  only affects what is drawn, because clusters, layout and centrality always use every link. In
-  direct citation every link weighs the same and there is nothing to prune. Checked against the
-  definition on the karate club network.
+- **Pruning of the links.** When a network has too many links to be read, pruning removes the
+  ones that say least, in two ways. **Pathfinder** leaves the strongest paths. It is the
+  PFNET(r = ∞, q = n − 1) network of Schvaneveldt, Durso and Dearholt (1989), in which the
+  strength of a path is that of its weakest link and a link is kept when no other path between
+  its two ends is stronger than it. It is computed with the MST-Pathfinder algorithm of Quirin,
+  Cordón, Guerrero-Bote, Vargas-Quesada and Moya-Anegón (2008), which takes the links from the
+  strongest to the weakest as Kruskal's algorithm does and judges together those that weigh the
+  same, so the result is the union of all the maximum spanning trees. That is why, in a network
+  with many links of the same weight, such as a co-authorship where nearly every pair signs
+  once together, it removes little. The **maximum spanning tree** (Kruskal, 1956) goes further
+  and leaves only the links needed for everything to stay joined, one fewer than nodes in each
+  component. Among links of the same strength it keeps first the one with more weight. In both
+  cases the links are taken as they are normalised, and no node is cut off. **Pruning changes
+  the network.** Clusters, layout and centrality are worked out on the links that are left, so
+  the map changes, and the application says so before pruning and notes it in the method note.
+  In direct citation every link weighs the same and there is nothing to prune. Checked against
+  the definition on the karate club network.
+- **Documents with too many authors.** A paper by a large consortium, with hundreds of authors,
+  would add tens of thousands of equal links among them all and bury the rest of a
+  co-authorship network. Documents with more than 200 items of the chosen level are left out of
+  the network, the number can be changed, and the figure and its method note say how many they
+  were. In tables and in every other figure those documents count like the rest.
 - **What is behind a link.** A click on a link opens, under the network, a window with what that
   link stands for, read again from the records. These are the documents two authors,
   institutions or countries sign together, the documents where two keywords meet, the document
@@ -281,12 +323,17 @@ If you publish a figure made with these palettes or methods, cite them.
 
 ## Known limitations
 
-- The readers have been tried with small real exports from WoS, Scopus and OpenAlex. If an export
-  gives trouble, keep a sample so that the reader can be fixed.
-- **Size.** Tested with synthetic datasets of up to 100,000 records (some 400 MB of exports), with
-  reading and merging in a few seconds and around 1.5 GB of memory. Projects are saved and read
-  in pieces, and charts and networks have been drawn with thousands of random combinations of
-  options without errors. Beyond that size it is untested, and networks show 1,000 nodes at most.
+- The readers have been tried with real exports from WoS, Scopus and OpenAlex. The counts of the
+  application (documents, citations, sources, authors, co-authorships, types and access routes)
+  have been checked against an independent reading of two real Scopus exports, of 939 and of
+  8,143 records. If an export gives trouble, keep a sample so that the reader can be fixed.
+- **Size.** Tested with real Scopus exports of 42,083 records (840 MB in three files, with their
+  references) and with synthetic datasets of up to 100,000 records. The 840 MB are read in about
+  fifteen seconds, take a little over 1 GB of memory, and the project reopens in a few seconds.
+  Files are read and projects are saved in pieces, and charts and networks have been drawn with
+  thousands of random combinations of options without errors. Beyond that size it is untested,
+  and networks show 1,000 nodes at most. In the web version the project is kept inside the
+  browser, which limits the room it lets a page use.
 - The CSV from the OpenAlex website does not link each author to their institution or name the
   references (identifiers only). The JSON from the API is more complete.
 - The normalisation of names is heuristic and proposes groups that have to be reviewed.

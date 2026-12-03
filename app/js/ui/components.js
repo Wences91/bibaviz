@@ -96,18 +96,31 @@ export function Steps({ steps, current, canGo, onGo }) {
     <a class=${'st' + (i === current ? ' on' : i < current ? ' done' : '') + (can ? ' can' : '')} style="color:inherit;text-decoration:none" onClick=${() => can && onGo(i)}>${s}</a>`; })}</div>`;
 }
 
-export function DropZone({ onFiles, title, text, onPick, compact }) {
+/**
+ * Where files are dropped or chosen. While they are being read (`reading` is { name, share })
+ * it shows how far the reading has got. `where` says in one line what happens to the files.
+ */
+export function DropZone({ onFiles, title, text, onPick, compact, reading, where }) {
   const [over, setOver] = useState(false);
+  if (reading) {
+    const pc = Math.round((reading.share || 0) * 100);
+    return html`<div class="drop busy" style=${compact ? 'padding:18px 16px' : null} aria-busy="true">
+      <${Icon} name="upload" size=${compact ? 30 : 44} style="color:var(--teal-ink)" />
+      <h3 class="ellipsis" style="max-width:100%">${L('Leyendo', 'Reading')} ${reading.name}</h3>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${pc}><i style=${`width:${pc}%`}></i></div>
+      <p class="num">${pc} %</p>
+    </div>`;
+  }
   return html`<div class=${'drop' + (over ? ' over' : '')} style=${compact ? 'padding:18px 16px' : null}
       onClick=${onPick}
       onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)}
       onDrop=${async (e) => { e.preventDefault(); setOver(false); if (e.dataTransfer?.files?.length) onFiles(await readDropped(e.dataTransfer.files)); }}>
-    <${Icon} name="upload" size=${compact ? 22 : 28} style="color:var(--teal-ink)" />
+    <${Icon} name="upload" size=${compact ? 30 : 44} style="color:var(--teal-ink)" />
     <h3>${title}</h3>
     ${text && html`<p>${text}</p>`}
+    ${where && html`<p class="drop-where"><${Icon} name="lock" size=${13} /> ${where}</p>`}
   </div>`;
 }
-
 /* ---------- popover menu ---------- */
 export function openMenu(anchor, items, opts = {}) {
   let x; let y;

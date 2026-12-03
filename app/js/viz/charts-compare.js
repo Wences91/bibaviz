@@ -5,7 +5,7 @@ import { DOC_TYPES, OA } from '../data/schema.js';
 import { fold } from '../core/util.js';
 import { colorScale, ramp, palette, textOn, isGenderKey, genderColor, genderSort, OTHER, NEUTRAL, INK, INK2, INK3, SURFACE, GRID, EMPTY } from './theme.js';
 import { GENDER, TEAM } from '../data/gender.js';
-import { legendRow, axisX, axisY, numScale, logTicks, hover, measureFormat, measureLabel, textWidth, fitText, emptyMessage, refValue, placeLabels, drawLabels, labelSet, yLabelWidth } from './frame.js';
+import { legend, limits, clip, axisX, axisY, numScale, logTicks, hover, measureFormat, measureLabel, textWidth, fitText, emptyMessage, refValue, placeLabels, drawLabels, labelSet, yLabelWidth } from './frame.js';
 import { inLang, tr } from '../core/ca.js';
 
 const d3 = window.d3;
@@ -50,7 +50,7 @@ export function colorEncoding(view, units, lang, channel = 'color') {
     const keys = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     const top = keys.slice(0, 7); const scale = colorScale(top, view);
     return { kind: 'cat', of: (e) => (top.includes(e[c] || '') ? scale(e[c] || '') : OTHER),
-      legend: { type: 'cat', title: inLang(DIMS[c].label, lang), items: [...top.map((k) => ({ name: dimLabel(c, k, lang), color: scale(k) })), ...(keys.length > 7 ? [{ name: tr(lang, 'Otros', 'Other'), color: OTHER }] : [])] } };
+      legend: { type: 'cat', title: inLang(DIMS[c].label, lang), items: [...top.map((k) => ({ name: dimLabel(c, k, lang), color: scale(k) })), ...(keys.length > 7 ? [{ name: tr(lang, 'El resto', 'The rest'), color: OTHER }] : [])] } };
   }
   const vals = units.map((e) => e[c]).filter((v) => v != null); const lo = d3.min(vals) ?? 0; const hi = d3.max(vals) ?? 1; const fn = ramp(view);
   const t = d3.scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([0.12, 1]).clamp(true);
@@ -66,7 +66,9 @@ export function scatter(st, view, ctx) {
   const { th, lang } = st; if (!view.level) return needLevel(st);
   const X = view.enc.x; const Y = view.enc.y; const S = view.enc.size;
   if (!X || !Y) return emptyMessage(st, tr(lang, 'Arrastra un indicador a cada eje', 'Drag an indicator onto each axis'));
-  let units = unitsOf(view, ctx).filter((e) => e[X] != null && e[Y] != null);
+  // limits set by hand zoom in: what falls outside them is left out of the figure
+  const lx = limits(view, 'x'); const ly = limits(view, 'y'); const inside = (v, l) => (l.min == null || v >= l.min) && (l.max == null || v <= l.max);
+  let units = unitsOf(view, ctx).filter((e) => e[X] != null && e[Y] != null && inside(e[X], lx) && inside(e[Y], ly));
   const rankBy = view.level === 'documents' ? (S || Y) : 'docs';
   units = [...units].sort((a, b) => (b[rankBy] ?? 0) - (a[rankBy] ?? 0)).slice(0, view.opts.topN || 40);
   if (!units.length) return emptyMessage(st, tr(lang, 'No hay unidades con esos indicadores', 'No units have those indicators'));
@@ -83,15 +85,15 @@ export function scatter(st, view, ctx) {
   }
   const sv = S ? units.map((e) => e[S] || 0) : []; const rScale = S ? d3.scaleSqrt().domain([0, d3.max(sv) || 1]).range([3 * th.k, Math.max(9, Math.min(24, st.w / 42)) * th.k]) : () => 5.5 * th.k;
   const sizeLegend = S ? { type: 'size', title: tr(lang, 'Tamaño', 'Size'), sub: measureLabel(S, lang).toLowerCase(), scale: rScale, values: [...niceSizes(d3.max(sv) || 1), d3.max(sv) || 1], fmt: measureFormat(S, true) } : null;
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [enc.legend, sizeLegend]);
-  const y = numScale(units.map((e) => e[Y]), [0, 1], { log: !!view.opts.logY, zero: view.opts.zero !== false && !/Year|year/.test(Y) });
+  const lh = legend(st, view, [enc.legend, sizeLegend]);
+  const y = numScale(units.map((e) => e[Y]), [0, 1], { log: !!view.opts.logY, zero: view.opts.zero !== false && !/Year|year/.test(Y), ...ly });
   const yt = view.opts.logY ? logTicks(y) : y.ticks(5);
   const left = st.pad + yLabelWidth(yt.map(fy), th) + 8; const top = st.top + lh + th.label + 18; const bottom = st.h - st.bottom - th.tick - th.label * 1.25 - 20; const right = st.w - st.pad - 6;
   y.range([bottom, top]);
-  const x = numScale(units.map((e) => e[X]), [left + 6, right], { log: !!view.opts.logX, zero: view.opts.zero !== false && !/Year|year/.test(X) });
+  const x = numScale(units.map((e) => e[X]), [left + 6, right], { log: !!view.opts.logX, zero: view.opts.zero !== false && !/Year|year/.test(X), ...lx });
   const g = st.svg.append('g');
-  axisY(g, y, { x: left, x1: right, th, fmtTick: fy, values: yt, title: measureLabel(Y, lang) + (view.opts.logY ? ' (log)' : ''), grid: view.opts.grid !== false, y0: top });
-  axisX(g, x, { y: bottom, th, x0: left, x1: right, fmtTick: fx, values: view.opts.logX ? logTicks(x) : null, title: measureLabel(X, lang) + (view.opts.logX ? ' (log)' : '') });
+  axisY(g, y, { x: left, x1: right, th, fmtTick: fy, values: yt, title: measureLabel(Y, lang) + (view.opts.logY ? ' (log)' : ''), grid: view.opts.grid !== false, y0: top, slot: 'y' });
+  axisX(g, x, { y: bottom, th, x0: left, x1: right, fmtTick: fx, values: view.opts.logX ? logTicks(x) : null, title: measureLabel(X, lang) + (view.opts.logX ? ' (log)' : ''), slot: 'x' });
   const refLabel = (r, v, f) => (r.label || (r.kind === 'mean' ? tr(lang, 'Media', 'Mean') : r.kind === 'median' ? tr(lang, 'Mediana', 'Median') : '')) + ' ' + f(v);
   if (vx != null) { const px = x(vx); g.append('line').attr('x1', px).attr('x2', px).attr('y1', top).attr('y2', bottom).attr('stroke', INK2).attr('stroke-width', 1).attr('stroke-dasharray', '4 3');
     g.append('text').attr('x', px + 5).attr('y', top + th.mark).attr('font-size', th.mark).attr('fill', INK2).text(refLabel(refX, vx, fx)); }
@@ -117,24 +119,28 @@ function ranking(st, view, ctx, bars) {
   const M = view.enc.x; if (!M) return emptyMessage(st, tr(lang, 'Elige un indicador', 'Choose an indicator'));
   const units = topUnits(view, ctx, M); if (!units.length) return emptyMessage(st, tr(lang, 'No hay unidades con ese indicador', 'No units have that indicator'));
   const f = measureFormat(M, true); const enc = colorEncoding(view, units, lang);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [enc.legend]);
+  const lh = legend(st, view, [enc.legend]);
   const names = units.map((e) => unitLabel(e, ctx, view));
   const labelW = Math.min(st.w * 0.36, Math.max(...names.map((n) => textWidth(n, th.tick))) + 4);
   const valW = Math.max(...units.map((e) => textWidth(f(e[M]), th.mark, 600))) + 10;
   const left = st.pad + labelW + 10; const top = st.top + lh + 6; const right = st.w - st.pad - valW; const bottom = st.h - st.bottom - th.tick - th.label * 1.25 - 20;
   const rowH = Math.min(34, (bottom - top) / units.length);
   const y = d3.scaleBand().domain(units.map((e) => e.key)).range([top, top + rowH * units.length]).padding(0.3);
-  const x = numScale([0, ...units.map((e) => e[M])], [left, right], { zero: true });
-  const g = st.svg.append('g'); const base = y.range()[1] + 4;
-  if (view.opts.grid !== false) for (const t of x.ticks(5)) g.append('line').attr('x1', x(t) + 0.5).attr('x2', x(t) + 0.5).attr('y1', top).attr('y2', base).attr('stroke', GRID);
-  axisX(g, x, { y: base, th, x0: left, x1: right, fmtTick: f, ticks: 5, title: measureLabel(M, lang) });
+  // a year is not counted from zero: its axis runs over the years there are
+  const yearly = /year/i.test(M); const lim = limits(view, 'x'); const log = !!view.opts.logX && !yearly;
+  const x = numScale(yearly ? units.map((e) => e[M]) : [0, ...units.map((e) => e[M])], [left, right], { zero: !yearly, log, ...lim });
+  const g0 = st.svg.append('g'); const base = y.range()[1] + 4; const xt = log ? logTicks(x) : x.ticks(5);
+  if (view.opts.grid !== false) for (const t of xt) g0.append('line').attr('x1', x(t) + 0.5).attr('x2', x(t) + 0.5).attr('y1', top).attr('y2', base).attr('stroke', GRID);
+  axisX(g0, x, { y: base, th, x0: left, x1: right, fmtTick: f, values: xt, title: measureLabel(M, lang) + (log ? ' (log)' : ''), slot: 'x' });
+  const g = lim.min != null || lim.max != null ? clip(st, st.svg.append('g'), { x: 0, y: top - th.mark - 10, w: right + valW + st.pad, h: base - top + th.mark + 10 }) : st.svg.append('g');
+  const xin = (v) => Math.max(left, Math.min(right, x(v)));
   for (const ref of (view.opts.refLines || [])) {
     const v = refValue(ref, unitsOf(view, ctx).map((e) => e[M])); if (v == null || v > x.domain()[1]) continue;
     g.append('line').attr('x1', x(v)).attr('x2', x(v)).attr('y1', top - 4).attr('y2', base).attr('stroke', INK2).attr('stroke-dasharray', '4 3');
     g.append('text').attr('x', x(v) + 4).attr('y', top - 6).attr('font-size', th.mark).attr('fill', INK2).text((ref.label || (ref.kind === 'mean' ? tr(lang, 'Media', 'Mean') : ref.kind === 'median' ? tr(lang, 'Mediana', 'Median') : '')) + ' ' + f(v));
   }
   units.forEach((e, i) => {
-    const cy = y(e.key) + y.bandwidth() / 2; const px = x(e[M]); const col = enc.of(e);
+    const cy = y(e.key) + y.bandwidth() / 2; const px = xin(e[M]); const col = enc.of(e);
     g.append('text').attr('x', left - 10).attr('y', cy + th.tick * 0.35).attr('text-anchor', 'end').attr('font-size', th.tick).attr('fill', INK).text(fitText(names[i], labelW, th.tick)).append('title').text(e.name);
     let mark;
     if (bars) {
@@ -163,14 +169,16 @@ export function dumbbell(st, view, ctx) {
   const units = [...all].sort((a, b) => b.docs - a.docs).slice(0, Math.max(view.opts.topN || 12, 1) * 3).sort((a, b) => score(b) - score(a)).slice(0, view.opts.topN || 12);
   if (!units.length) return emptyMessage(st, tr(lang, 'No hay unidades con ambos indicadores', 'No units have both indicators'));
   const pal = palette(view); const f = measureFormat(A, true);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', items: [{ name: measureLabel(A, lang), color: pal[0] }, { name: measureLabel(B, lang), color: pal[1] }] }]);
+  const lh = legend(st, view, [{ type: 'cat', items: [{ name: measureLabel(A, lang), color: pal[0] }, { name: measureLabel(B, lang), color: pal[1] }] }]);
   const names = units.map((e) => unitLabel(e, ctx, view)); const labelW = Math.min(st.w * 0.36, Math.max(...names.map((n) => textWidth(n, th.tick))) + 4);
   const left = st.pad + labelW + 10; const top = st.top + lh + 6; const right = st.w - st.pad - 40; const bottom = st.h - st.bottom - th.tick - 16;
   const rowH = Math.min(34, (bottom - top) / units.length);
   const y = d3.scaleBand().domain(units.map((e) => e.key)).range([top, top + rowH * units.length]).padding(0.3);
-  const x = numScale([0, ...units.flatMap((e) => [e[A], e[B]])], [left + 6, right], { zero: true, log: !!view.opts.logX });
+  // two years (first and last, say) are compared over the years there are, never from year zero
+  const yearly = /year/i.test(A) && /year/i.test(B); const log = !!view.opts.logX && !yearly; const both = units.flatMap((e) => [e[A], e[B]]);
+  const x = numScale(yearly ? both : [0, ...both], [left + 6, right], { zero: !yearly, log, pad: yearly ? 0.08 : 0.05, ...limits(view, 'x') });
   const g = st.svg.append('g'); const base = y.range()[1] + 4;
-  const ticks = view.opts.logX ? logTicks(x) : x.ticks(5);
+  const ticks = log ? logTicks(x) : yearly ? x.ticks(5).filter((t) => Number.isInteger(t)) : x.ticks(5);
   if (view.opts.grid !== false) for (const t of ticks) g.append('line').attr('x1', x(t) + 0.5).attr('x2', x(t) + 0.5).attr('y1', top).attr('y2', base).attr('stroke', GRID);
   axisX(g, x, { y: base, th, x0: left, x1: right, fmtTick: f, values: ticks });
   units.forEach((e, i) => {
@@ -203,7 +211,7 @@ export function heatmap(st, view, ctx) {
   if (!rows.length || !cols.length) return emptyMessage(st, tr(lang, 'No hay datos suficientes para cruzar', 'Not enough data to cross'));
   const m = crossTab(ctx.records, view.level, colLevel, rows.map((e) => e.key), cols.map((e) => e.key));
   const rowNorm = !!view.opts.rowNorm; const max = d3.max(m.flat()) || 1; const color = ramp(view);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'ramp', title: rowNorm ? tr(lang, '% de los documentos de cada fila', '% of each row\'s documents') : tr(lang, 'Documentos', 'Documents'), fn: color, domain: rowNorm ? [0, 1] : [0, max], fmt: rowNorm ? (v) => Math.round(v * 100) + ' %' : undefined }]);
+  const lh = legend(st, view, [{ type: 'ramp', title: rowNorm ? tr(lang, '% de los documentos de cada fila', '% of each row\'s documents') : tr(lang, 'Documentos', 'Documents'), fn: color, domain: rowNorm ? [0, 1] : [0, max], fmt: rowNorm ? (v) => Math.round(v * 100) + ' %' : undefined }]);
   const rowNames = rows.map((e) => e.name); const labelW = Math.min(st.w * 0.3, Math.max(...rowNames.map((n) => textWidth(n, th.tick))) + 4);
   const colNames = cols.map((e) => e.name); const colH = Math.min(120, Math.max(...colNames.map((n) => textWidth(n, th.tick))) * 0.72 + 14);
   const left = st.pad + labelW + 10; const top = st.top + lh + colH; const bottom = st.h - st.bottom - 6;
@@ -240,7 +248,7 @@ export function slope(st, view, ctx) {
   const rows = units.map((e) => ({ e, a: ea.get(e.key)?.[M] ?? 0, b: eb.get(e.key)?.[M] ?? 0 }));
   if (!rows.length) return emptyMessage(st, tr(lang, 'No hay unidades con datos en este nivel', 'No units with data at this level'));
   const f = measureFormat(M, true); const pal = palette(view);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'line', title: measureLabel(M, lang), items: [{ name: tr(lang, 'Sube', 'Rises'), color: pal[0] }, { name: tr(lang, 'Baja', 'Falls'), color: pal[1] }] }]);
+  const lh = legend(st, view, [{ type: 'cat', shape: 'line', title: measureLabel(M, lang), items: [{ name: tr(lang, 'Sube', 'Rises'), color: pal[0] }, { name: tr(lang, 'Baja', 'Falls'), color: pal[1] }] }]);
   const nameW = Math.min(st.w * 0.3, Math.max(...rows.map((r) => textWidth(r.e.name, th.mark, th.wMark))) + 50);
   const left = st.pad + nameW; const right = st.w - st.pad - nameW; const top = st.top + lh + th.label + 16; const bottom = st.h - st.bottom - 12;
   const y = numScale(rows.flatMap((r) => [r.a, r.b]), [bottom, top], { zero: false, pad: 0.06 });

@@ -11,9 +11,19 @@
 // have not joined its two ends yet. Links of the same strength are judged together, before any
 // of them joins anything, so the result is the union of all the maximum spanning trees.
 
+//
+// The maximum spanning tree — Kruskal (1956) — goes one step further: of the links that are as
+// strong as each other it keeps only the ones needed to hold the network together, so what is
+// left has one link fewer than nodes in each connected part. Pathfinder keeps every link that
+// is in some maximum spanning tree, which in a network full of links of the same strength (a
+// co-authorship network where most pairs sign once together) is nearly all of them.
+//
+// Pruning changes the network: clusters, layout and centrality are worked out on what is left.
+
 export const PRUNING = {
   none: { label: { es: 'Ninguna', en: 'None' } },
   pathfinder: { label: { es: 'Pathfinder', en: 'Pathfinder' } },
+  mst: { label: { es: 'Árbol', en: 'Tree' } },
 };
 
 /**
@@ -35,5 +45,20 @@ export function pathfinder(n, src, dst, sim) {
     for (let k = i; k < j; k++) { const e = order[k]; if (keep[e]) { const a = find(src[e]); const b = find(dst[e]); if (a !== b) parent[a] = b; } }
     i = j;
   }
+  return keep;
+}
+
+/**
+ * Which links stay in a maximum spanning tree (a forest, when the network has several parts).
+ * Links are taken from the strongest to the weakest, and among those of the same strength
+ * first the ones with more weight `w` (documents in common, say) and then as they come, so the
+ * result is always the same. Returns a Uint8Array with 1 for the links that stay.
+ */
+export function spanningTree(n, src, dst, sim, w = null) {
+  const m = src.length; const keep = new Uint8Array(m);
+  const order = Array.from({ length: m }, (_, e) => e).sort((a, b) => sim[b] - sim[a] || (w ? w[b] - w[a] : 0) || a - b);
+  const parent = new Int32Array(n); for (let i = 0; i < n; i++) parent[i] = i;
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  for (const e of order) { const a = find(src[e]); const b = find(dst[e]); if (a !== b) { parent[a] = b; keep[e] = 1; } }
   return keep;
 }

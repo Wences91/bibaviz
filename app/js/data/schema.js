@@ -165,7 +165,8 @@ export const OA = {
 export function normOa(raw) {
   const s = String(raw || '').toLowerCase();
   if (!s) return '';
-  for (const k of ['diamond', 'gold', 'hybrid', 'bronze', 'green']) if (s.includes(k)) return k;
+  // hybrid comes before gold: Scopus writes it as "Hybrid Gold Open Access"
+  for (const k of ['diamond', 'hybrid', 'gold', 'bronze', 'green']) if (s.includes(k)) return k;
   if (/closed|not open|^no$|false/.test(s)) return 'closed';
   return '';
 }

@@ -3,7 +3,7 @@ import { html, useState, useMemo, useRef, useEffect } from '../core/ui.js';
 import { state, setState, toast, openModal } from '../core/store.js';
 import { L, tx } from '../core/i18n.js';
 import { Icon } from '../core/icons.js';
-import { fmt, key, toCsv } from '../core/util.js';
+import { fmt, fold, toCsv } from '../core/util.js';
 import { saveFile } from '../core/platform.js';
 import { FIELDS, FIELD, FIELD_GROUPS, DEFAULT_COLUMNS, DOC_TYPES, OA, DBS, SOURCE_TYPES } from '../data/schema.js';
 import { editCell, formatCell, undoLast, touchMeta, recordById } from '../data/workspace.js';
@@ -52,6 +52,10 @@ function RecordModal({ ws, id }) {
 export function SheetPanel({ ws }) {
   const lang = state.lang;
   const [q, setQ] = useState('');
+  const [scope, setScope] = useState('all');   // 'all' is every column shown, or the id of one field
+  const [found, setFound] = useState('');      // the text actually looked for, a moment after typing
+  const texts = useRef({ key: '', list: null });
+  useEffect(() => { const t = setTimeout(() => setFound(q), ws.records.length > 5000 ? 260 : 90); return () => clearTimeout(t); }, [q]);
   const [sort, setSort] = useState(null);
   const [sel, setSel] = useState(null);
   const [edit, setEdit] = useState(null);
@@ -62,16 +66,22 @@ export function SheetPanel({ ws }) {
   const cols = (ws.settings.columns || DEFAULT_COLUMNS).filter((c) => FIELD[c]);
 
   const rows = useMemo(() => {
-    const now = new Date().getFullYear(); const k = key(q);
-    let list = ws.records.filter((r) => matchesFilter(r, filter, now));
-    if (k) list = list.filter((r) => key([r.title, r.authors.join(' '), r.source, r.doi, r.kwAuthor.join(' '), r.institutions.join(' ')].join(' ')).includes(k));
+    const now = new Date().getFullYear(); const k = fold(found);
+    let list = filter ? ws.records.filter((r) => matchesFilter(r, filter, now)) : ws.records;
+    if (k) {
+      // the text of each record, as the sheet shows it, is folded once and kept while the data
+      // and the place to look in stay the same: typing must not read the whole dataset again
+      const where = scope === 'all' ? cols : FIELD[scope] ? [scope] : cols; const tk = `${ws.dataVersion}|${lang}|${where.join()}`;
+      if (texts.current.key !== tk) { const map = new Map(); for (const r of ws.records) map.set(r, fold(where.map((c) => (c === 'db' ? r.db.map((d) => DBS[d]?.short || d).join(' ') : c === 'countries' ? r.countries.map((x) => countryName(x, lang)).join('; ') + ' ' + r.countries.join(' ') : cellText(r, c, lang))).join(' \u2502 '))); texts.current = { key: tk, list: map }; }
+      const map = texts.current.list; list = list.filter((r) => map.get(r).includes(k));
+    }
     if (sort) {
       const f = sort.field; const num = FIELD[f].type === 'num';
       const val = (r) => { const v = r[f]; return num ? (v == null ? -Infinity : v) : cellText(r, f, lang).toLowerCase(); };
       list = [...list].sort((a, b) => { const x = val(a); const y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
     }
     return list;
-  }, [ws.dataVersion, q, sort, filter, lang]);
+  }, [ws.dataVersion, found, scope, sort, filter, lang, scope === 'all' ? cols.join() : '']);
 
   useEffect(() => {
     const el = box.current; if (!el) return undefined;
@@ -147,8 +157,14 @@ export function SheetPanel({ ws }) {
       ${cleaned.length > 0 && html`<a class="badge box" style="text-decoration:none" title=${L('Registros que la limpieza ha dejado fuera del conjunto', 'Records the cleaning has left out of the dataset')} onClick=${() => state.screen === 'project' && setState({ section: 'clean', cleanTool: null })}><${Icon} name="filter" size=${12} /> ${cleaned.length === 1 ? L('1 filtro de limpieza', '1 cleaning filter') : L(`${cleaned.length} filtros de limpieza`, `${cleaned.length} cleaning filters`)}, −${fmt(cleanedN)}</a>`}
       ${filter && html`<span class="badge box" style="max-width:380px;color:var(--danger);border-color:var(--danger)"><span class="ellipsis">${filter.label}</span> <a onClick=${() => setState({ sheetFilter: null })} style="color:inherit;display:inline-flex"><${Icon} name="x" size=${12} /></a></span>`}
       <div class="grow"></div>
-      <div style="position:relative"><${Icon} name="search" size=${15} style="position:absolute;left:10px;top:9.5px;color:var(--ink-3)" />
-        <input class="input" style="padding-left:30px;width:230px" placeholder=${L('Buscar…', 'Search…')} value=${q} onInput=${(e) => setQ(e.target.value)} /></div>
+      <div class="sheet-search" data-help="sheet-search"><${Icon} name="search" size=${15} />
+        <input class="input" placeholder=${scope === 'all' ? L('Buscar en toda la hoja…', 'Search the whole sheet…') : L('Buscar en ', 'Search in ') + tx(FIELD[scope].label).toLowerCase() + '…'} value=${q} onInput=${(e) => setQ(e.target.value)} />
+        ${q && html`<a class="sheet-search-x" onClick=${() => setQ('')} title=${L('Borrar la búsqueda', 'Clear the search')}><${Icon} name="x" size=${13} /></a>`}
+        <select class="select" value=${scope} onChange=${(e) => setScope(e.target.value)} title=${L('Dónde se busca. «Toda la hoja» mira en las columnas que se ven.', 'Where to look. "The whole sheet" looks in the columns shown.')}>
+          <option value="all">${L('En toda la hoja', 'In the whole sheet')}</option>
+          <optgroup label=${L('Columnas a la vista', 'Columns shown')}>${cols.filter((c) => c !== 'db').map((c) => html`<option value=${c}>${tx(FIELD[c].label)}</option>`)}</optgroup>
+          <optgroup label=${L('Otros campos', 'Other fields')}>${FIELDS.filter((f) => !cols.includes(f.id) && f.id !== 'db').map((f) => html`<option value=${f.id}>${tx(f.label)}</option>`)}</optgroup>
+        </select></div>
       ${ws.undo.length > 0 && html`<button class="btn" onClick=${undo} title=${L('Deshacer el último cambio', 'Undo the last change')}><${Icon} name="undo" size=${15} /> ${L('Deshacer', 'Undo')}</button>`}
       <button class="btn" onClick=${columnsMenu}><${Icon} name="sliders" size=${15} /> ${L('Columnas', 'Columns')}</button>
       <button class="btn icon" onClick=${exportCsv} title=${L('Exportar a CSV', 'Export as CSV')}><${Icon} name="download" size=${16} /></button>

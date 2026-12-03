@@ -16,6 +16,7 @@ export function newWorkspace(kind = 'project', name = '') {
     records: [], nextId: 1,
     rules: {},                   // { field: { variant: canonical } }
     views: [],                   // visualisations (see viz/catalog.js)
+    boards: [],                  // dashboards: figures and blocks of text laid out on a sheet (see ui/board.js)
     log: [],                     // [{ at, es, en }]
     flags: { linkWarned: false, keptPairs: [] },
     gender: {},                  // { author: { g: F|M|U, p, s } } inferred gender (see data/gender.js)
@@ -24,7 +25,7 @@ export function newWorkspace(kind = 'project', name = '') {
     selfInfo: null,              // { at, records, pairs, self, cited, stale } self-citations (see data/selfcite.js)
     question: '',                // research question (guided mode)
     use: '',                     // what the analysis is for: study | report | assess (see data/responsible.js)
-    dataVersion: 0, undo: [], dirty: { meta: true, data: true, removed: false, views: new Set() },
+    dataVersion: 0, undo: [], dirty: { meta: true, data: true, removed: false, views: new Set(), boards: new Set() },
   };
 }
 

@@ -95,6 +95,8 @@ export function renderView(el, view, ctx, w, h) {
   if (view.opts) tidyOptions(view.opts);
   // networks keep the bottom right corner for the key of sizes: the note does not run into it
   const st = stage(el, view, w, h, ctx.lang, { note: view.opts.autoNote === false ? '' : autoNote(ctx), noteRoom: TYPES[view.type]?.family === 'network' ? 210 : 0 });
+  // in the builder the legends can be dragged to another place
+  if (ctx.onLegendMove) st.onLegendMove = ctx.onLegendMove;
   let out = {};
   try {
     const fn = RENDERERS[view.type];

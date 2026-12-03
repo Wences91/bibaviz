@@ -10,10 +10,17 @@ dentro de la aplicación y en [LICENSE-CONTENT.md](../LICENSE-CONTENT.md).
 ## El conjunto de datos
 
 - **Importación** de Web of Science (tabulado o texto plano), Scopus (CSV), OpenAlex (CSV o JSON),
-  RIS, BibTeX y CSV genérico, y **recuperación desde la API de OpenAlex**, por términos (en
-  título, resumen y palabras clave, solo en título o en el texto completo), por persona y por
-  topic, y acotando por periodo, idioma, tipo documental, tipo de fuente y fuentes del núcleo
-  de CWTS o de DOAJ. La consulta exacta queda anotada en el registro de decisiones.
+  RIS, BibTeX y CSV genérico, y **recuperación desde la API de OpenAlex**. La búsqueda se arma
+  por pestañas, una por tipo de condición, que son los términos (en título, resumen y palabras
+  clave, solo en título o en el texto completo), las personas (por nombre o por ORCID), las
+  revistas y fuentes (por nombre o por ISSN), las instituciones y los topics. Dentro de cada
+  tipo, lo elegido se incluye o se excluye (NOT), y lo incluido vale como alternativas (OR) o
+  se exige a la vez (AND). Los tipos se combinan entre sí (AND) y se acota por periodo, idioma,
+  tipo documental, tipo de fuente y fuentes del núcleo de CWTS o de DOAJ. La consulta exacta
+  queda anotada en el registro de decisiones, y la misma búsqueda se puede abrir en la web de
+  OpenAlex. Los archivos se leen por trozos, con una barra que dice por dónde va la lectura, de
+  modo que un archivo de cientos de megas no bloquea la ventana, y cada registro se queda solo
+  con los campos que la aplicación usa.
 - **Combinación de bases de datos** en un formato único. El asistente pregunta lo que no puede
   decidir por ti.
   - *Duplicados*, siempre por DOI y opcionalmente por título normalizado (minúsculas, sin acentos
@@ -26,7 +33,8 @@ dentro de la aplicación y en [LICENSE-CONTENT.md](../LICENSE-CONTENT.md).
     clave. Los valores de las demás se conservan y la prioridad se puede cambiar después.
   - *Lo que no se elige*. Las citas (WoS, Scopus, OpenAlex), los identificadores, las referencias
     y las clasificaciones de cada base se guardan por separado.
-- **Hoja de datos** editable, con búsqueda, orden, columnas configurables y deshacer. El icono de
+- **Hoja de datos** editable, con orden, columnas configurables y deshacer. La búsqueda mira en
+  todas las columnas que se ven o solo en el campo que se elija. El icono de
   cada columna dice qué tipo de dato guarda (texto, número, lista, categoría, año, país o
   identificador), avisa de los valores que no encajan, como un año imposible o varias palabras
   clave unidas en una, y ofrece corregirlos.
@@ -34,11 +42,15 @@ dentro de la aplicación y en [LICENSE-CONTENT.md](../LICENSE-CONTENT.md).
   proyecto, y Restablecer los devuelve a como quedaron al importarlos, leyendo otra vez los
   archivos originales que el proyecto guarda. Se descartan limpieza, ediciones, fusiones,
   registros eliminados, enriquecimiento y género; se conservan las visualizaciones y el registro.
-- **Resumen** con las cifras clave del conjunto, entre ellas los autores y afiliaciones con
-  posibles variantes de nombre, y con facetas que se añaden y se quitan a gusto. Cada faceta
-  cuenta o agrega una variable, y también se pueden pedir agregados de las columnas numéricas.
+- **Resumen** en forma de tablero, con unos pocos recuentos arriba y unos cuadros debajo. Empieza
+  con tres de cada para no abrumar, y se añaden y se quitan a gusto. Cada cuadro enseña una
+  variable en barras o, cuando sus partes suman el total, en circular, y cuenta o agrega lo que
+  se elija. Entre los recuentos están los autores y afiliaciones con posibles variantes de
+  nombre y los agregados de las columnas numéricas.
 - **Problemas** como campos vacíos, año en curso incompleto, tipologías menores, citas de bases
   mezcladas, falta de referencias o variantes de nombres, con su efecto sobre cada análisis.
+  Van agrupados por lo que afectan, que es los datos que faltan, la cobertura y el periodo, los
+  tipos de documento, los duplicados y versiones, los nombres sin unificar y el género inferido.
 - **Limpieza** en tres grupos, que son normalizar las variantes de autores, instituciones,
   palabras clave y fuentes, filtrar por tipos documentales, tipos de fuente y periodo, y revisar
   las posibles versiones del mismo trabajo. Por tipo
@@ -53,7 +65,9 @@ dentro de la aplicación y en [LICENSE-CONTENT.md](../LICENSE-CONTENT.md).
   conjunto después de cada una.
 - **Enriquecimiento** opcional con servicios abiertos, tanto OpenAlex (temática, FWCI, percentil,
   campos vacíos, referencias) como la geolocalización de instituciones (OpenAlex/ROR y, si se pide,
-  OpenStreetMap).
+  OpenStreetMap). Las cuatro cosas que se pueden añadir, que son estas dos, el género inferido y
+  las autocitas, se ofrecen con el mismo espacio, cada una con lo que da, por dónde va y si se
+  conecta a internet.
 - **Autocitas** estimadas sobre el total de citas de cada documento, a partir de las referencias
   de los propios registros y sin conexión a internet. Se elige qué cuenta como autocita, sea
   compartir autor, institución, país o fuente, o cualquier cita que llegue desde el conjunto.
@@ -89,6 +103,24 @@ se reúnen bajo una categoría, como las citas, el impacto normalizado o las aut
 de opciones vive en un panel lateral que puede quedarse cerrado. Cada tipo incluye **consejos**
 de uso y lectura.
 
+Cada nivel tiene un icono y un color propios, los mismos en todas las figuras. Se ven sobre su
+capa en la pila, en la lista de la izquierda y en el espacio que ocupa.
+
+Con la figura ya dibujada, lo que va en cada eje se cambia desde la propia figura, con un clic
+en el título de ese eje, que es lo que se exporta, sin rótulos de «eje X» o «eje Y». Lo que el
+gráfico fija por su cuenta, como los años de una evolución, se dice con un candado y no se puede
+cambiar. Debajo de la figura se intercambian los ejes (en la dispersión y en las barras por año,
+que pasan a horizontales) y se añaden las variables que aún admite, como el tamaño o el color.
+En las opciones se fijan los límites de cada eje, para quitar el espacio que sobra o acercarse
+a una parte, y la escala logarítmica. La leyenda se arrastra sobre la figura y se queda en la
+esquina o en el lado más cercano. En las evoluciones, los años se pueden agrupar en periodos de
+dos, tres, cinco o diez, y un promedio de un periodo es el de sus documentos, no el de sus años.
+
+Un **dashboard** es una hoja aparte, con su pestaña marcada, donde se colocan las figuras del
+proyecto, se les da el tamaño que se quiera y se añaden bloques de texto escritos en Markdown.
+Las figuras son las del proyecto, de modo que un cambio en una de ellas o en los datos llega
+solo al dashboard, que se imprime o se guarda como PDF.
+
 En la **tabla de indicadores** cada indicador que se elige es una columna, y en cada columna se
 decide cómo se enseña. Puede ser la cifra sola, una barra, un mapa de calor, un círculo (de área
 proporcional al valor o, en los porcentajes, con la parte que le corresponde), la densidad de
@@ -102,7 +134,7 @@ otros datos muy asimétricos se dibuja en escala logarítmica, y así lo dice la
 | Evolución y tendencias | barras por año, líneas y puntos, áreas apiladas, flujo (streamgraph), ranking en el tiempo, mapa de calor temporal |
 | Comparativas y benchmarking | dispersión, piruleta, barras ordenadas, mancuernas, mapa de calor, pendientes entre dos periodos |
 | Distribuciones | histograma, cajas, densidad, treemap, curva de concentración (Lorenz/Gini), composición, pictograma de personas, solapamiento entre bases de datos |
-| Análisis de redes | colaboración, mapa temático de coocurrencia, citación directa, cocitación, emparejamiento bibliográfico; con cuatro disposiciones, clústeres de Leiden o Louvain, clústeres con nombre editable y escrito en su color sobre el mapa, que pueden tomarse como unidad (red de clústeres y diagrama de dispersión), centralidades, nodos que se separan o se dejan solapar, opacidad regulable, poda Pathfinder de los enlaces y el detalle de lo que hay detrás de cada uno |
+| Análisis de redes | colaboración, mapa temático de coocurrencia, citación directa, cocitación, emparejamiento bibliográfico; con cuatro disposiciones, clústeres de Leiden o Louvain, clústeres con nombre editable y escrito en su color sobre el mapa, que pueden tomarse como unidad (red de clústeres y diagrama de dispersión), centralidades, nodos que se separan o se dejan solapar, opacidad regulable, poda de los enlaces (Pathfinder o árbol de expansión máxima) y el detalle de lo que hay detrás de cada uno |
 | Mapa geográfico | coropletas, burbujas, colaboración entre países, instituciones geolocalizadas |
 | Tablas | tabla de indicadores, con cada columna como cifra, barra, mapa de calor, círculo, densidad o tendencia |
 
@@ -170,18 +202,28 @@ hombres). Los colores son violeta y verde, no rosa y azul.
   por elemento), sobre los enlaces tal como estén normalizados, y las medianas como referencia.
   Cada clúster lleva el nombre de sus dos elementos principales hasta que se le escribe otro,
   que pasa a la leyenda, al mapa, al diagrama y a los datos exportados.
-- **Poda de los enlaces.** Cuando una red tiene demasiados enlaces para leerse, la poda
-  Pathfinder deja solo los caminos más fuertes. Es la red PFNET(r = ∞, q = n − 1) de
-  Schvaneveldt, Durso y Dearholt (1989), en la que la fuerza de un camino es la de su enlace más
-  débil y un enlace se conserva cuando ningún otro camino entre sus dos extremos es más fuerte
-  que él. Se calcula con el algoritmo MST-Pathfinder de Quirin, Cordón, Guerrero-Bote,
-  Vargas-Quesada y Moya-Anegón (2008), que recorre los enlaces del más fuerte al más débil como
-  el algoritmo de Kruskal y juzga juntos los que pesan lo mismo, de modo que el resultado es la
-  unión de todos los árboles de expansión máximos y ningún nodo queda suelto. Se aplica sobre
-  los enlaces tal como estén normalizados. Solo afecta a lo que se dibuja, porque los clústeres,
-  la disposición y las centralidades usan siempre todos los enlaces. En la citación directa
-  todos los enlaces pesan lo mismo y no hay nada que podar. Comprobado contra la definición en
-  la red del club de kárate.
+- **Poda de los enlaces.** Cuando una red tiene demasiados enlaces para leerse, la poda quita
+  los que menos dicen, de dos maneras. **Pathfinder** deja los caminos más fuertes. Es la red
+  PFNET(r = ∞, q = n − 1) de Schvaneveldt, Durso y Dearholt (1989), en la que la fuerza de un
+  camino es la de su enlace más débil y un enlace se conserva cuando ningún otro camino entre
+  sus dos extremos es más fuerte que él. Se calcula con el algoritmo MST-Pathfinder de Quirin,
+  Cordón, Guerrero-Bote, Vargas-Quesada y Moya-Anegón (2008), que recorre los enlaces del más
+  fuerte al más débil como el algoritmo de Kruskal y juzga juntos los que pesan lo mismo, de
+  modo que el resultado es la unión de todos los árboles de expansión máximos. Por eso, en una
+  red con muchos enlaces del mismo peso, como una coautoría en la que casi todas las parejas
+  firman una vez juntas, quita poco. El **árbol de expansión máxima** (Kruskal, 1956) va más
+  lejos y deja solo los enlaces imprescindibles para que todo siga unido, uno menos que nodos
+  en cada componente. Entre enlaces igual de fuertes se queda antes con el de más peso. En los
+  dos casos se parte de los enlaces tal como estén normalizados y ningún nodo queda suelto.
+  **La poda cambia la red.** Los clústeres, la disposición y las centralidades se calculan
+  sobre los enlaces que quedan, así que el mapa cambia, y la aplicación lo avisa antes de podar
+  y lo anota en la ficha de método. En la citación directa todos los enlaces pesan lo mismo y
+  no hay nada que podar. Comprobado contra la definición en la red del club de kárate.
+- **Documentos con demasiados firmantes.** Un trabajo de un gran consorcio, con cientos de
+  firmantes, añadiría decenas de miles de enlaces iguales entre todos ellos y taparía el resto
+  de una red de coautoría. Los documentos con más de 200 elementos del nivel elegido se dejan
+  fuera de la red, el número se puede cambiar, y la figura y su ficha de método dicen cuántos
+  han sido. En las tablas y en el resto de figuras esos documentos cuentan como los demás.
 - **Qué hay detrás de un enlace.** Un clic en un enlace abre bajo la red una ventana con lo que
   ese enlace representa, leído otra vez de los registros. Son los documentos que dos autores,
   instituciones o países firman juntos, los documentos en los que coinciden dos palabras clave,
@@ -282,13 +324,17 @@ la cartografía de **Natural Earth**, los datos y servicios abiertos de **OpenAl
 
 ## Limitaciones conocidas
 
-- Los lectores se han probado con exportaciones reales pequeñas de WoS, Scopus y OpenAlex; si
-  una exportación da problemas, guarda una muestra para corregir el lector.
-- **Tamaño.** Probado con conjuntos sintéticos de hasta 100.000 registros (unos 400 MB de
-  exportaciones), con lectura y fusión en pocos segundos y alrededor de 1,5 GB de memoria. Los
-  proyectos se guardan y se leen por partes, y los gráficos y redes se han dibujado con miles
-  de combinaciones aleatorias de opciones sin errores. Por encima de ese tamaño no está
-  probado; las redes muestran como máximo 1.000 nodos.
+- Los lectores se han probado con exportaciones reales de WoS, Scopus y OpenAlex. Los recuentos
+  de la aplicación (documentos, citas, fuentes, autores, coautorías, tipos y vías de acceso) se
+  han contrastado con una lectura independiente de dos exportaciones reales de Scopus, de 939 y
+  de 8.143 registros. Si una exportación da problemas, guarda una muestra para corregir el lector.
+- **Tamaño.** Probado con exportaciones reales de Scopus de 42.083 registros (840 MB en tres
+  archivos, con sus referencias) y con conjuntos sintéticos de hasta 100.000 registros. Los 840 MB
+  se leen en unos quince segundos, ocupan algo más de 1 GB de memoria y el proyecto se reabre
+  en pocos segundos. Los archivos se leen y los proyectos se guardan por partes, y los gráficos
+  y redes se han dibujado con miles de combinaciones aleatorias de opciones sin errores. Por
+  encima de ese tamaño no está probado; las redes muestran como máximo 1.000 nodos. En la
+  versión web el proyecto se guarda dentro del navegador, que limita el espacio que deja usar.
 - El CSV de la web de OpenAlex no relaciona cada autor con su institución ni da nombre a las
   referencias (solo identificadores); el JSON de la API es más completo.
 - La normalización de nombres es heurística y propone grupos que hay que revisar.

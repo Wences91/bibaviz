@@ -8,7 +8,7 @@ import { Icon, Logo, Wordmark } from '../core/icons.js';
 import { ModalHost, Toasts, MenuHost, BusyOverlay, Steps, openMenu } from './components.js';
 import { Home } from './home.js';
 import { Workspace } from './workspace.js';
-import { Guided, guidedFlow } from './guided.js';
+import { Guided, guidedFlow, PurposeButton } from './guided.js';
 import { Quick, quickFlow, saveAsProject } from './quick.js';
 import { AboutModal } from './about.js';
 import { leaveWorkspace } from './session.js';
@@ -33,6 +33,7 @@ function TopBar() {
     </div>`}
     <div class="grow drag"></div>
     ${flow && ws?.records.length > 0 && html`<button class="btn sm" onClick=${saveAsProject}><${Icon} name="save" size=${15} /> ${L('Guardar como proyecto', 'Save as project')}</button>`}
+    ${state.screen === 'project' && html`<${PurposeButton} ws=${ws} cls="btn ghost sm" />`}
     <button class="btn ghost sm" data-help="help" onClick=${(e) => openMenu(e.currentTarget, helpItems(), { right: true, width: 290 })}><${Icon} name="help" size=${15} /> ${L('Ayuda', 'Help')}</button>
     <button class="btn ghost sm" onClick=${() => openModal(() => html`<${AboutModal} />`)}>${L('Acerca de', 'About')}</button>
     <button class="btn ghost sm icon" data-help="theme" onClick=${toggleTheme} title=${state.theme === 'dark' ? L('Modo día', 'Light mode') : L('Modo noche', 'Dark mode')} aria-label=${L('Cambiar entre modo día y modo noche', 'Switch between light and dark mode')}><${Icon} name=${state.theme === 'dark' ? 'sun' : 'moon'} size=${16} /></button>

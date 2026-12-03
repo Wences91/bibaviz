@@ -9,16 +9,18 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { app, ipcMain } = require('electron');
 
-module.exports = function selftest(getWindow, grant) {
+module.exports = function selftest(getWindow, grant, describePicked) {
   const cfg = JSON.parse(process.env.BIBAVIZ_SELFTEST);
   ipcMain.removeHandler('pick-files');
-  ipcMain.handle('pick-files', async () => Promise.all(cfg.files.map(async (p) => ({ name: path.basename(p), path: p, bytes: new Uint8Array(await fs.readFile(p)) }))));
+  // nobody is there to answer the dialog: the files of the test are the ones chosen
+  ipcMain.handle('pick-files', () => describePicked(cfg.files.map((p) => path.resolve(p))));
   const page = `(async () => {
     const sess = await import('./js/ui/session.js'); const P = await import('./js/data/parsers.js'); const W = await import('./js/data/workspace.js');
     const U = await import('./js/core/util.js'); const cat = await import('./js/viz/catalog.js'); const { state, setState } = window.__bibaviz;
     await sess.createProject('Selftest', ${JSON.stringify(cfg.dir.split(path.sep).join('/'))});
-    const ws = state.ws; const picked = await window.bibavizDesktop.pickFiles({});
-    const files = picked.map((f) => { const text = U.decodeBytes(f.bytes); return { name: f.name, ...P.parseFile(f.name, text), raw: text }; });
+    const plat0 = await import('./js/core/platform.js');
+    const ws = state.ws; const picked = await plat0.pickFiles({});
+    const files = []; for (const src of picked) files.push({ name: src.name, ...(await P.parseSource(src, { piece: 65536 })), raw: src });
     const stats = W.importBatch(ws, files, {});
     const v = cat.newView(${JSON.stringify(cfg.view || 'timeBars')}, cat.profile(ws.records, ws.geo)); ${cfg.patch || ''}
     ws.views.push(v); ws.dirty.views.add(v.id); setState({ tab: v.id });
@@ -33,6 +35,10 @@ module.exports = function selftest(getWindow, grant) {
     await pause(700); press('.b-bar button', /^(Exportar|Export)$/); await pause(250); press('.menu button', /^SVG/); await pause(900);
     const exported = (await plat.fs.list(plat.joinPath(ws.dir, 'exports'))).sort();
     if (!exported.some((n) => /\.svg$/.test(n)) || !exported.some((n) => /-(metodo|method)\.md$/.test(n))) throw new Error('figure or method note missing in exports: ' + exported.join(', '));
+    // the copy of each imported file is in the project, whole, and the dataset can be rebuilt from it
+    for (const src of picked) { const kept = await plat.fs.size(plat.joinPath(ws.dir, 'sources', src.name)); if (kept !== src.size) throw new Error('copy of ' + src.name + ' holds ' + kept + ' bytes of ' + src.size); }
+    const before = ws.records.length; const rebuilt = await sess.resetProject(ws); if (rebuilt !== before) throw new Error('reset gave ' + rebuilt + ' records of ' + before);
+    W.undoLast(ws);
     // the status bar reads the memory of the application through the bridge, and self-citations run on the imported references
     const mem = await window.bibavizDesktop.memory(); if (!(mem.app > 0) || !document.querySelector('.statusbar .mem')) throw new Error('memory reading missing');
     const SC = await import('./js/data/selfcite.js'); const self = SC.annotateSelfCitations(ws);

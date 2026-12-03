@@ -4,9 +4,12 @@ import { html } from '../core/ui.js';
 import { L } from '../core/i18n.js';
 import { Icon } from '../core/icons.js';
 
-/** One question on a clear page. `wide` gives room to a grid of options. */
-export function Stage({ title, text, children, wide, trail }) {
-  return html`<div class="page grow"><div class=${'stage' + (wide ? ' wide' : '')}>
+/**
+ * One question on a clear page. `wide` gives room to a grid of options, and `tint` (a colour)
+ * washes a corner of the page with it, to say at a glance what the page is about.
+ */
+export function Stage({ title, text, children, wide, trail, tint }) {
+  return html`<div class=${'page grow' + (tint ? ' tinted' : '')} style=${tint ? `--tint:${tint}` : null}><div class=${'stage' + (wide ? ' wide' : '')}>
     ${trail}
     <h1 class="stage-q">${title}</h1>
     ${text && html`<p class="stage-text">${text}</p>`}

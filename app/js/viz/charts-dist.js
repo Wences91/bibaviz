@@ -6,7 +6,7 @@ import { DBS } from '../data/schema.js';
 import { fold, quantile, fmt } from '../core/util.js';
 import { colorScale, palette, textOn, isGenderKey, genderColor, genderSort, OTHER, NEUTRAL, INK, INK2, INK3, SURFACE, GRID, EMPTY } from './theme.js';
 import { DIMS } from '../data/entities.js';
-import { legendRow, axisX, axisY, numScale, logTicks, hover, measureFormat, measureLabel, textWidth, fitText, wrapText, emptyMessage, yLabelWidth } from './frame.js';
+import { legend, limits, clip, axisX, axisY, numScale, logTicks, hover, measureFormat, measureLabel, textWidth, fitText, wrapText, emptyMessage, yLabelWidth } from './frame.js';
 import { unitsOf, colorEncoding, unitLabel, dimLabel } from './charts-compare.js';
 import { inLang, tr } from '../core/ca.js';
 
@@ -28,7 +28,9 @@ export function groupsOf(records, level, topN, lang) {
 export function histogram(st, view, ctx) {
   const { th, lang } = st; if (!view.level) return needLevel(st);
   const M = view.enc.x; if (!M) return emptyMessage(st, tr(lang, 'Elige el indicador a distribuir', 'Choose the indicator to distribute'));
-  const vals = unitsOf(view, ctx).map((e) => e[M]).filter((v) => v != null && Number.isFinite(v));
+  // limits set by hand on the horizontal axis zoom into that stretch of values
+  const lx = limits(view, 'x');
+  const vals = unitsOf(view, ctx).map((e) => e[M]).filter((v) => v != null && Number.isFinite(v) && (lx.min == null || v >= lx.min) && (lx.max == null || v <= lx.max));
   if (vals.length < 2) return emptyMessage(st, tr(lang, 'No hay valores suficientes', 'Not enough values'));
   const f = measureFormat(M, true); const col = palette(view)[0];
   const sorted = [...vals].sort((a, b) => a - b); const med = quantile(sorted, 0.5); const mean = d3.mean(vals);
@@ -37,14 +39,14 @@ export function histogram(st, view, ctx) {
   const integer = vals.every(Number.isInteger) && span <= nb * 1.5;
   const thresholds = integer ? d3.range(Math.floor(lo), Math.ceil(hi) + 2).map((v) => v - 0.5) : d3.ticks(lo, hi, nb);
   const bins = d3.bin().domain([integer ? Math.floor(lo) - 0.5 : lo, integer ? Math.ceil(hi) + 0.5 : hi]).thresholds(thresholds)(vals.map((v) => Math.min(v, hi)));
-  const y = numScale([0, d3.max(bins, (b) => b.length)], [0, 1], { log: !!view.opts.logY });
+  const y = numScale([0, d3.max(bins, (b) => b.length)], [0, 1], { log: !!view.opts.logY, ...limits(view, 'y') });
   const yt = view.opts.logY ? logTicks(y) : y.ticks(5);
   const left = st.pad + yLabelWidth(yt.map((v) => fmt(v)), th) + 8; const top = st.top + th.label + 30; const bottom = st.h - st.bottom - th.tick - th.label * 1.25 - 20; const right = st.w - st.pad - 6;
   y.range([bottom, top]);
   const x = d3.scaleLinear().domain([bins[0].x0, bins[bins.length - 1].x1]).range([left, right]);
   const g = st.svg.append('g'); const unit = inLang(LEVELS[view.level].label, lang);
-  axisY(g, y, { x: left, x1: right, th, values: yt, fmtTick: (v) => fmt(v), title: unit + (view.opts.logY ? ' (log)' : ''), grid: view.opts.grid !== false, y0: top });
-  axisX(g, x, { y: bottom, th, x0: left, x1: right, fmtTick: f, ticks: Math.min(10, bins.length), title: measureLabel(M, lang) + (view.opts.clipTail ? tr(lang, ' (cola agrupada en el último tramo)', ' (tail grouped in the last bin)') : '') });
+  axisY(g, y, { x: left, x1: right, th, values: yt, fmtTick: (v) => fmt(v), title: tr(lang, 'Número de ', 'Number of ') + unit.toLowerCase() + (view.opts.logY ? ' (log)' : ''), grid: view.opts.grid !== false, y0: top, slot: 'level' });
+  axisX(g, x, { y: bottom, th, x0: left, x1: right, fmtTick: f, ticks: Math.min(10, bins.length), title: measureLabel(M, lang) + (view.opts.clipTail ? tr(lang, ' (cola agrupada en el último tramo)', ' (tail grouped in the last bin)') : ''), slot: 'x' });
   for (const b of bins) {
     if (!b.length) continue;
     const x0 = x(b.x0) + 1; const w = Math.max(1, x(b.x1) - x(b.x0) - 2); const py = y(b.length);
@@ -81,10 +83,10 @@ export function boxplot(st, view, ctx) {
   const rowH = Math.min(64, (bottom - top) / groups.length);
   const y = d3.scaleBand().domain(groups.map((g) => g.key)).range([top, top + rowH * groups.length]).padding(0.32);
   const all = groups.flatMap((g) => (view.opts.outliers === false ? [g.lo, g.hi] : g.v));
-  const x = numScale(all, [left + 6, right], { log: !!view.opts.logX, zero: true });
+  const x = numScale(all, [left + 6, right], { log: !!view.opts.logX, zero: true, ...limits(view, 'x') });
   const xt = view.opts.logX ? logTicks(x) : x.ticks(6); const base = y.range()[1] + 6; const g0 = st.svg.append('g');
   if (view.opts.grid !== false) for (const t of xt) g0.append('line').attr('x1', x(t) + 0.5).attr('x2', x(t) + 0.5).attr('y1', top).attr('y2', base).attr('stroke', GRID);
-  axisX(g0, x, { y: base, th, x0: left, x1: right, fmtTick: f, values: xt, title: measureLabel(M, lang) + (view.opts.logX ? ' (log)' : '') });
+  axisX(g0, x, { y: base, th, x0: left, x1: right, fmtTick: f, values: xt, title: measureLabel(M, lang) + (view.opts.logX ? ' (log)' : ''), slot: 'y' });
   groups.forEach((g, i) => {
     const cy = y(g.key) + y.bandwidth() / 2; const bh = Math.min(y.bandwidth(), 26); const col = single ? palette(view)[0] : color(g.key);
     g0.append('text').attr('x', left - 10).attr('y', cy + th.tick * 0.35).attr('text-anchor', 'end').attr('font-size', th.tick).attr('fill', INK).text(fitText(names[i], labelW, th.tick)).append('title').text(names[i]);
@@ -116,7 +118,7 @@ export function density(st, view, ctx) {
   const groups = groupsOf(ctx.records, view.enc.split, view.opts.topN || 3, lang).map((g) => ({ ...g, v: g.recs.map((r) => docMeasure(r, M, ctx.citeOrder)).filter((x) => x != null && Number.isFinite(x)).map(tf) })).filter((g) => g.v.length >= 5);
   if (!groups.length) return emptyMessage(st, tr(lang, 'Hacen falta al menos 5 documentos con dato por grupo', 'At least 5 documents with data per group are needed'));
   const f = measureFormat(M, true); const color = colorScale(groups.map((g) => g.key), view, view.enc.split); const multi = groups.length > 1;
-  const lh = multi ? legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'line', items: groups.map((g) => ({ name: `${g.name} (n = ${fmt(g.v.length)})`, color: color(g.key) })) }]) : 0;
+  const lh = multi ? legend(st, view, [{ type: 'cat', shape: 'line', items: groups.map((g) => ({ name: `${g.name} (n = ${fmt(g.v.length)})`, color: color(g.key) })) }]) : 0;
   const all = groups.flatMap((g) => g.v); const lo = d3.min(all); const hi = d3.max(all); const pad = (hi - lo) * 0.04 || 1;
   const grid = d3.range(0, 161).map((i) => lo - (log ? 0 : pad) + ((hi + pad - (lo - (log ? 0 : pad))) * i) / 160);
   const curves = groups.map((g) => ({ g, pts: kde(g.v, grid) }));
@@ -125,7 +127,7 @@ export function density(st, view, ctx) {
   const y = d3.scaleLinear().domain([0, d3.max(curves, (c) => d3.max(c.pts, (p) => p[1])) * 1.05]).range([bottom, top]);
   const g0 = st.svg.append('g');
   const ticks = log ? [0, 1, 3, 10, 30, 100, 300, 1000, 3000, 10000].filter((v) => tf(v) <= x.domain()[1] && tf(v) >= x.domain()[0]) : null;
-  axisX(g0, log ? d3.scaleLinear().domain(x.domain()).range(x.range()) : x, { y: bottom, th, x0: left, x1: right, values: log ? ticks.map(tf) : null, fmtTick: (v) => f(log ? Math.round(inv(v)) : v), title: measureLabel(M, lang) + (log ? ' (log)' : '') });
+  axisX(g0, log ? d3.scaleLinear().domain(x.domain()).range(x.range()) : x, { y: bottom, th, x0: left, x1: right, values: log ? ticks.map(tf) : null, fmtTick: (v) => f(log ? Math.round(inv(v)) : v), title: measureLabel(M, lang) + (log ? ' (log)' : ''), slot: 'x' });
   const area = d3.area().x((p) => x(p[0])).y0(bottom).y1((p) => y(p[1])).curve(d3.curveBasis); const line = d3.line().x((p) => x(p[0])).y((p) => y(p[1])).curve(d3.curveBasis);
   for (const c of curves) {
     const col = multi ? color(c.g.key) : palette(view)[0];
@@ -147,7 +149,7 @@ export function treemap(st, view, ctx) {
   const sorted = [...all].sort((a, b) => b[M] - a[M]); const units = sorted.slice(0, view.opts.topN || 25); const rest = sorted.slice(units.length);
   const additive = ['docs', 'frac', 'cites', 'citesWos', 'citesScopus', 'citesOpenalex'].includes(M);
   const enc = colorEncoding(view, units, lang); const f = measureFormat(M, true);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [enc.legend]);
+  const lh = legend(st, view, [enc.legend]);
   const nodes = units.map((e) => ({ e, value: e[M] }));
   if (additive && rest.length && view.opts.other !== false) nodes.push({ other: true, value: d3.sum(rest, (e) => e[M]), n: rest.length });
   const total = d3.sum(nodes, (n) => n.value);
@@ -213,7 +215,7 @@ export function barShare(st, view, ctx) {
   if (!rows.length) return emptyMessage(st, tr(lang, 'No hay datos para esa composición', 'No data for that composition'));
   const order = isGenderKey(view.level) ? genderSort([...totals.keys()]) : [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k); const parts = order.slice(0, 7); const hasOther = order.length > 7;
   const color = colorScale(parts, view, view.level);
-  const lh = legendRow(st.svg, th, st.pad, st.top, st.w - st.pad * 2, [{ type: 'cat', shape: 'rect', title: inLang(P.label, lang), items: [...parts.map((k) => ({ name: displayName(view.level, k, lang), color: color(k) })), ...(hasOther ? [{ name: tr(lang, 'Otros', 'Other'), color: OTHER }] : [])] }]);
+  const lh = legend(st, view, [{ type: 'cat', shape: 'rect', title: inLang(P.label, lang), items: [...parts.map((k) => ({ name: displayName(view.level, k, lang), color: color(k) })), ...(hasOther ? [{ name: tr(lang, 'El resto', 'The rest'), color: OTHER }] : [])] }]);
   const names = rows.map((g) => g.name || tr(lang, 'Todos los documentos', 'All documents')); const labelW = Math.min(st.w * 0.3, Math.max(...names.map((n) => textWidth(n, th.tick))) + 4);
   const left = st.pad + labelW + 10; const top = st.top + lh + 8; const right = st.w - st.pad - 60; const bottom = st.h - st.bottom - th.tick - 16;
   const rowH = Math.min(46, (bottom - top) / rows.length);
@@ -227,7 +229,7 @@ export function barShare(st, view, ctx) {
     for (const [k, v] of segs) {
       const share = v / g.n; if (share <= 0.0005) { continue; }
       const px = x(acc); const w = Math.max(0.5, x(acc + share) - px - 2); acc += share; const fill = k === '__other' ? OTHER : color(k);
-      const name = k === '__other' ? tr(lang, 'Otros', 'Other') : displayName(view.level, k, lang);
+      const name = k === '__other' ? tr(lang, 'El resto', 'The rest') : displayName(view.level, k, lang);
       hover(g0.append('rect').attr('x', px).attr('y', yy).attr('width', w).attr('height', bh).attr('rx', 2).attr('fill', fill).datum({ name, share, v }), (d) => ({ title: d.name, sub: names[i], rows: [['%', (d.share * 100).toFixed(1) + ' %'], [tr(lang, 'Documentos (fracc.)', 'Documents (fract.)'), fmt(d.v, 1)]] }));
       const label = Math.round(share * 100) + ' %';
       if (view.opts.labels !== 'none' && w > textWidth(label, th.mark, 600) + 10) g0.append('text').attr('x', px + 6).attr('y', yy + bh / 2 + th.mark * 0.36).attr('font-size', th.mark).attr('font-weight', 600).attr('fill', textOn(fill)).style('pointer-events', 'none').text(label);
@@ -285,7 +287,7 @@ export function pictogram(st, view, ctx) {
   let keys = gen ? genderSort([...counts.keys()]) : [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   const total = units.length; if (!total) return emptyMessage(st, tr(lang, 'No hay unidades que mostrar', 'No units to show'));
   let cats = keys.slice(0, 7).map((k) => ({ key: k, n: counts.get(k), name: dimLabel(D, k, lang) }));
-  if (keys.length > 7) cats.push({ key: '__other', n: d3.sum(keys.slice(7), (k) => counts.get(k)), name: tr(lang, 'Otros', 'Other') });
+  if (keys.length > 7) cats.push({ key: '__other', n: d3.sum(keys.slice(7), (k) => counts.get(k)), name: tr(lang, 'El resto', 'The rest') });
   const scale = colorScale(cats.map((c) => c.key), view, D); const colorOf = (c) => (c.key === '__other' ? OTHER : scale(c.key));
   // share the figures out by largest remainder, so that they always add up
   const N = view.opts.icons || 100; let left = N;

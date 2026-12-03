@@ -4,7 +4,9 @@ import { openModal, closeModal, toast } from '../core/store.js';
 import { L } from '../core/i18n.js';
 import { Icon, Logo, Wordmark } from '../core/icons.js';
 import { openResponsible } from './responsible.js';
-import { isDesktop, recentProjects, pickProjectFolder, listBrowserProjects, baseName, forgetProject } from '../core/platform.js';
+import { isDesktop, recentProjects, pickProjectFolder, listBrowserProjects, removeBrowserProject, baseName, forgetProject, storageInfo, openExternal, desktopUrl, REPO_URL } from '../core/platform.js';
+import { state } from '../core/store.js';
+import { fmt } from '../core/util.js';
 import { Choice, Modal, Note, focusNow } from './components.js';
 import { Art } from './art.js';
 import { BetaBadge } from './beta.js';
@@ -26,9 +28,20 @@ export function NewProjectForm({ onCreate, cta }) {
         <div class="row"><div class="input grow ellipsis" style="line-height:32px;color:${parent ? 'inherit' : 'var(--ink-3)'}">${parent || L('Elige una carpeta', 'Choose a folder')}</div>
         <button class="btn" onClick=${async () => { const d = await pickProjectFolder({ create: true }); if (d) setParent(d); }}><${Icon} name="folder" size=${16} /> ${L('Elegir…', 'Choose…')}</button></div>
         <span class="tiny faint">${L('Se creará dentro una carpeta con el nombre del proyecto, con los datos, las fuentes originales, las visualizaciones y un registro de decisiones, todo en archivos legibles.', 'A folder named after the project will be created inside, holding data, original sources, visualisations and a decisions log, all in readable files.')}</span></div>`
-      : html`<${Note} kind="plain">${L('En la versión de navegador el proyecto se guarda en el almacenamiento de este navegador. La aplicación de escritorio lo guarda en una carpeta de tu ordenador.', 'In the browser version the project is kept in this browser\'s storage. The desktop app stores it in a folder on your computer.')}<//>`}
+      : html`<${WhereStored} />`}
     <div class="row"><div class="grow"></div><button class="btn primary lg" disabled=${!ready || busy} onClick=${submit}>${cta || L('Crear proyecto', 'Create project')}</button></div>
   </div>`;
+}
+
+const MB = (b) => (b >= 1073741824 ? fmt(b / 1073741824, 1) + ' GB' : fmt(Math.max(1, Math.round(b / 1048576))) + ' MB');
+/** In the web version, where a project is kept: in this browser, on this computer, and how much room there is. */
+export function WhereStored() {
+  const [info, setInfo] = useState(null);
+  useEffect(() => { storageInfo().then(setInfo); }, []);
+  if (isDesktop) return null;
+  return html`<${Note} icon="lock"><b>${L('En esta versión web los proyectos se guardan en este navegador, en este ordenador.', 'In this web version projects are kept in this browser, on this computer.')}</b> ${L('No se suben a ningún servidor ni se ven desde otro navegador u otro equipo, y se pierden si borras los datos de navegación de esta página.', 'They are not uploaded to any server nor seen from another browser or another machine, and they are lost if you clear the browsing data of this page.')}
+    ${info && info.quota > 0 && html` ${L(`Ahora ocupan ${MB(info.usage)} de los ${MB(info.quota)} que el navegador deja usar.`, `They now take ${MB(info.usage)} of the ${MB(info.quota)} the browser lets this page use.`)}`}
+    ${' '}${L('Para guardarlos en una carpeta tuya, usa la', 'To keep them in a folder of your own, use the')} <a onClick=${() => openExternal(desktopUrl(state.lang))}>${L('aplicación de escritorio', 'desktop app')}</a>.<//>`;
 }
 
 function ProjectStart() {
@@ -41,23 +54,29 @@ function ProjectStart() {
   }, []);
   const recents = isDesktop ? recentProjects() : browserList.map((n) => ({ dir: '/projects/' + n, name: n }));
   const open = async (dir) => { if (await openProjectDir(dir)) closeModal(); };
+  const [doomed, setDoomed] = useState(null);   // the project of this browser about to be deleted, once confirmed
+  const drop = async (name) => { await removeBrowserProject(name); forgetProject('/projects/' + name); setDoomed(null); setBrowserList(await listBrowserProjects()); toast(L('Proyecto eliminado de este navegador', 'Project deleted from this browser')); };
   if (mode === 'new') {
     return html`<${Modal} title=${L('Nuevo proyecto', 'New project')} subtitle=${L('Un proyecto reúne tus datos y todas las visualizaciones que construyas sobre ellos.', 'A project gathers your data and every visualisation you build on it.')}>
       <${NewProjectForm} onCreate=${createProject} /><div class="sp-16"></div><//>`;
   }
   return html`<${Modal} title=${L('Proyecto', 'Project')} subtitle=${L('Empieza uno nuevo o continúa donde lo dejaste.', 'Start a new one or pick up where you left off.')}>
     <div class="grid c2">
-      <${Choice} title=${L('Nuevo proyecto', 'New project')} text=${L('Crea la carpeta del proyecto e importa tus primeros datos.', 'Create the project folder and import your first data.')}
+      <${Choice} title=${L('Nuevo proyecto', 'New project')} text=${isDesktop ? L('Crea la carpeta del proyecto e importa tus primeros datos.', 'Create the project folder and import your first data.') : L('Crea el proyecto en este navegador e importa tus primeros datos.', 'Create the project in this browser and import your first data.')}
         art=${html`<${Icon} name="plus" size=${30} />`} artHeight=${64} onClick=${() => setMode('new')} />
       <${Choice} title=${L('Abrir proyecto', 'Open project')} text=${isDesktop ? L('Elige la carpeta de un proyecto existente.', 'Choose the folder of an existing project.') : L('Elige uno de los proyectos guardados en este navegador.', 'Pick one of the projects stored in this browser.')}
         art=${html`<${Icon} name="folder" size=${30} />`} artHeight=${64} off=${!isDesktop && !recents.length}
         why=${L('Aún no hay proyectos guardados', 'No saved projects yet')} onClick=${async () => { if (isDesktop) { await openProjectDialog(); closeModal(); } }} />
     </div>
-    ${recents.length > 0 && html`<div class="sp-24"></div><h4>${L('Recientes', 'Recent')}</h4><div class="sp-8"></div>
+    ${!isDesktop && html`<div class="sp-16"></div><${WhereStored} />`}
+    ${recents.length > 0 && html`<div class="sp-24"></div><h4>${isDesktop ? L('Recientes', 'Recent') : L('Guardados en este navegador', 'Kept in this browser')}</h4><div class="sp-8"></div>
       <div class="card list">${recents.map((r) => { const gone = avail[r.dir] === false; return html`<div key=${r.dir} class=${'item' + (gone ? '' : ' click')} onClick=${() => !gone && open(r.dir)}>
         <${Icon} name="folder" style="color:var(--ink-3)" /><div class="grow" style=${'min-width:0' + (gone ? ';opacity:.5' : '')}><div style="font-weight:600" class="ellipsis">${r.name || baseName(r.dir)}</div>
         ${isDesktop && html`<div class="tiny faint ellipsis">${gone ? L('No disponible porque la carpeta se ha movido o borrado. Si sigue existiendo, ábrela con «Abrir proyecto».', 'Unavailable because the folder was moved or deleted. If it still exists, open it with "Open project".') : r.dir}</div>`}</div>
         ${isDesktop && html`<button class="btn ghost sm icon" title=${L('Quitar de la lista', 'Remove from list')} onClick=${(e) => { e.stopPropagation(); forgetProject(r.dir); setAvail({ ...avail }); }}><${Icon} name="x" size=${14} /></button>`}
+        ${!isDesktop && (doomed === r.name
+          ? html`<span class="small" style="color:var(--danger)" onClick=${(e) => e.stopPropagation()}>${L('Se borra para siempre.', 'It is deleted for good.')} <a style="color:inherit;font-weight:600" onClick=${() => drop(r.name)}>${L('Eliminar', 'Delete')}</a> <span class="faint">|</span> <a onClick=${() => setDoomed(null)}>${L('Cancelar', 'Cancel')}</a></span>`
+          : html`<button class="btn ghost sm icon" title=${L('Eliminar este proyecto del navegador', 'Delete this project from the browser')} onClick=${(e) => { e.stopPropagation(); setDoomed(r.name); }}><${Icon} name="trash" size=${14} /></button>`)}
         ${!gone && html`<${Icon} name="chevR" size=${15} style="color:var(--ink-3)" />`}</div>`; })}</div>`}
     <div class="sp-16"></div>
   <//>`;
@@ -96,9 +115,14 @@ export function Home() {
     </div>
     <div class="foot row wrap" style="gap:8px 30px">
       <span><${Formats} /></span>
-      <span>${L('Tus datos no salen de tu ordenador', 'Your data never leaves your computer')}</span>
+      ${isDesktop ? html`<span>${L('Tus datos no salen de tu ordenador', 'Your data never leaves your computer')}</span>`
+        : html`<span>${L('Tus datos se procesan en este navegador y no se envían a ningún servidor. Para más seguridad, usa la', 'Your data are processed in this browser and are not sent to any server. For more safety, use the')} <a onClick=${() => openExternal(desktopUrl(state.lang))}>${L('versión de escritorio', 'desktop version')}</a></span>`}
       <a onClick=${openResponsible} style="color:inherit">${L('Conforme a', 'In line with')} <${Brand} id="dora" /> ${L('y', 'and')} <${Brand} id="coara" /></a>
-      <span>${L('Ideada por Wenceslao Arroyo-Machado, elaborada guiando a Claude (Fable 5.2). Código abierto.', 'Conceived by Wenceslao Arroyo-Machado, built by guiding Claude (Fable 5.2). Open source.')}</span>
+    </div>
+    <div class="foot credits-line row wrap" style="gap:6px 0">
+      <span>2026</span><${Pipe} /><a onClick=${() => openExternal(REPO_URL + '/blob/main/LICENSE')} title=${L('Código bajo licencia MIT. Guías, textos e ilustraciones bajo CC BY 4.0.', 'Code under the MIT licence. Guides, texts and illustrations under CC BY 4.0.')}>${L('Licencia MIT', 'MIT licence')}</a>
+      <${Pipe} /><span class="bsf">Bibliometricians Sans Frontières</span>
+      <${Pipe} /><a onClick=${() => openExternal('https://influscience.eu')}>InfluScience</a><${Pipe} /><a onClick=${() => openExternal('https://ec3metrics.com')}>EC3metrics</a>
     </div>
   </div></main>`;
 }

@@ -111,9 +111,8 @@ export function network(st, view, ctx) {
   st.svg.append('defs').append('clipPath').attr('id', clip).append('rect').attr('x', plot.x).attr('y', plot.y).attr('width', plot.w).attr('height', plot.h);
   const root = st.svg.append('g').attr('clip-path', `url(#${clip})`); const g = root.append('g');
   const share = Math.max(1, Math.min(100, o.linkShare ?? 100)); const straight = o.linkShape === 'straight';
-  // With pruning only the strongest paths are drawn (Pathfinder). In direct citation every link
-  // weighs the same, so there is nothing to prune. Clusters, layout and centrality use every link.
-  const pruned = o.prune === 'pathfinder' && !net.directed; const offered = pruned ? net.pathfinder() : net.links;
+  // With pruning the network comes with only the links it leaves (see computeNetwork).
+  const pruned = !!net.pruned; const offered = net.links;
   const links = [...offered].sort((a, b) => b.w - a.w).slice(0, Math.min(MAX_LINKS, Math.max(1, Math.ceil((offered.length * share) / 100))));
   const wExt = d3.extent(links, (l) => l.w); const wSqrt = d3.scaleSqrt().domain([0, wExt[1] || 1]).range([0.5, 3.4]);
   const wScale = wExt[0] === wExt[1] ? () => 1.1 : wSqrt;                 // links that all weigh the same are drawn thin
@@ -279,7 +278,7 @@ export function network(st, view, ctx) {
     clearLink: () => { picked = null; pickSel.attr('display', 'none'); },
     clusters: net.clusters.map((c) => ({ id: c.id, key: c.key, name: c.name, size: c.size, color: cScale(c.id) })),
     net: { nodes: net.base.nodes, links: net.base.links, clusters: net.clusters.length, minOcc: net.minOcc, refDb: net.refDb, refDbs: net.refDbs || null, modularity: net.modularity, algorithm: net.algorithm, merged: net.merged, minCluster: net.minCluster, aggregated: agg, shownNodes: net.nodes.length, shownLinks: net.links.length,
-      drawnLinks: drawn.length, maxLinks: MAX_LINKS, directed: !!net.directed, components: net.components, dropped: net.dropped, giant: net.giant, pruned: pruned ? offered.length : null },
+      drawnLinks: drawn.length, maxLinks: MAX_LINKS, directed: !!net.directed, components: net.components, dropped: net.dropped, giant: net.giant, skipped: net.skipped || 0, cap: net.cap || null, pruned: pruned ? net.pruned.kept : null, pruning: net.pruned?.kind || null },
     csv: () => { const r4 = (v) => Math.round(v * 1e4) / 1e4; const cen = (n) => [n.degree, r4(n.strength), r4(n.betweenness), r4(n.closeness), r4(n.eigenvector)]; const cenHead = Object.values(CENTRALITY).map((c) => inLang(c.label, lang));
       return toCsv(agg
         ? [[tr(lang, 'Clúster', 'Cluster'), tr(lang, 'Elementos agregados', 'Items aggregated'), sizeBy === 'occ' ? sizeTitle : occTitle, tr(lang, 'Peso de los enlaces internos', 'Weight of internal links'), ...cenHead, tr(lang, 'Elementos principales', 'Main items'), `Q (${inLang(ALGORITHMS[net.algorithm].label, lang)})`],
@@ -334,7 +333,7 @@ export function clusterScatter(st, view, ctx) {
     plot: { x: left, y: top, w: right - left, h: bottom - top }, shown: units.length, sizeTitle: occTitle, scatter: true,
     clusters: net.clusters.map((c) => ({ id: c.id, key: c.key, name: c.name, size: c.size, color: cScale(c.id) })),
     net: { nodes: net.base.nodes, links: net.base.links, clusters: net.clusters.length, minOcc: net.minOcc, refDb: net.refDb, refDbs: net.refDbs || null, modularity: net.modularity, algorithm: net.algorithm, merged: net.merged, minCluster: net.minCluster, aggregated: true, shownNodes: net.nodes.length, shownLinks: net.links.length,
-      drawnLinks: 0, maxLinks: MAX_LINKS, directed: !!net.directed, components: net.components, dropped: net.dropped, giant: net.giant },
+      drawnLinks: 0, maxLinks: MAX_LINKS, directed: !!net.directed, components: net.components, dropped: net.dropped, giant: net.giant, skipped: net.skipped || 0, cap: net.cap || null },
     csv: () => { const r4 = (v) => (v == null ? '' : Math.round(v * 1e4) / 1e4); const ids = [...new Set([X, Y, S, 'members', 'ext', 'dens'].filter(Boolean))];
       return toCsv([[tr(lang, 'Clúster', 'Cluster'), ...ids.map(label), tr(lang, 'Elementos principales', 'Main items')], ...units.map((u) => [u.name, ...ids.map((id) => r4(u.n[id])), u.n.top.join(' | ')])]); },
   };

@@ -1,12 +1,12 @@
 // Import assistant: files → duplicates → database priority → result.
 // It asks only what cannot be decided for the user, and warns about the consequences.
-import { html, useState, useMemo } from '../core/ui.js';
+import { html, useState, useMemo, useEffect } from '../core/ui.js';
 import { state, openModal, closeModal, toast, setState, notify } from '../core/store.js';
 import { L, plural } from '../core/i18n.js';
 import { Icon } from '../core/icons.js';
-import { decodeBytes, fmt, tick } from '../core/util.js';
-import { pickFiles } from '../core/platform.js';
-import { parseFile } from '../data/parsers.js';
+import { fmt, tick } from '../core/util.js';
+import { pickFiles, asSource, isDesktop } from '../core/platform.js';
+import { parseSource } from '../data/parsers.js';
 import { importBatch } from '../data/workspace.js';
 import { overlap } from '../data/merge.js';
 import { DBS, DB_ORDER } from '../data/schema.js';
@@ -68,10 +68,36 @@ function HowToModal() {
 /** Opens the export instructions on their own. */
 export const openHowTo = () => openModal(() => html`<${HowToModal} />`);
 
-function ImportFlow({ ws, initial = [], onDone, search = false, query = '' }) {
+export const ACCEPT = '.txt,.csv,.tsv,.ris,.bib,.json,.jsonl,.ciw';
+/** What happens to the files that are imported, in one line with no full stop. */
+export function whereRead(ws) {
+  const read = L('Se leen en este ordenador y no se envían a ningún servidor', 'They are read on this computer and are not sent to any server');
+  if (ws?.kind !== 'project') return read;
+  return read + (isDesktop ? L(', y el proyecto guarda una copia en su carpeta', ', and the project keeps a copy in its folder') : L(', y el proyecto guarda una copia en este navegador', ', and the project keeps a copy in this browser'));
+}
+/**
+ * Reads the files chosen or dropped, one after another and each in pieces, so that a file of
+ * hundreds of megabytes is read without freezing the window. onProgress receives { name, share },
+ * with the share of all the bytes already read. Resolves to what the import assistant takes.
+ */
+export async function readPicked(picked, onProgress) {
+  const srcs = picked.map(asSource); let total = 0; for (const f of srcs) total += f.size || 0;
+  const out = []; let done = 0;
+  for (const src of srcs) {
+    onProgress?.({ name: src.name, share: total ? done / total : 0 });
+    const p = await parseSource(src, { onProgress: (x) => onProgress?.({ name: src.name, share: total ? (done + x * src.size) / total : x }) });
+    // the file itself is kept at hand, not its text: a project stores a copy of it when it is saved
+    out.push({ name: src.name, ...p, raw: src });
+    done += src.size; await tick();
+  }
+  return out;
+}
+
+function ImportFlow({ ws, initial = [], picked = null, onDone, search = false, query = '' }) {
   const [step, setStep] = useState(0);
   const [files, setFiles] = useState(initial);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState(picked?.length ? { name: '', share: 0 } : null);
+  const [issues, setIssues] = useState(0);
   const [useTitle, setUseTitle] = useState(ws.settings.useTitle);
   const [priority, setPriority] = useState(ws.settings.priority);
   const [result, setResult] = useState(null);
@@ -80,19 +106,16 @@ function ImportFlow({ ws, initial = [], onDone, search = false, query = '' }) {
   const good = files.filter((f) => !f.error);
   const incoming = good.reduce((s, f) => s + f.records.length, 0);
 
-  const addFiles = async (picked) => {
-    if (!picked?.length) return;
-    setReading(true); await tick();
-    const parsed = [];
-    for (const f of picked) {
-      const text = decodeBytes(f.bytes);
-      const p = parseFile(f.name, text);
-      parsed.push({ name: f.name, ...p, raw: ws.kind === 'project' ? text : null });
-      await tick();
-    }
-    setFiles((cur) => [...cur.filter((c) => !parsed.some((p) => p.name === c.name)), ...parsed]);
-    setReading(false);
+  const addFiles = async (list) => {
+    if (!list?.length) return;
+    setReading({ name: list[0].name, share: 0 }); await tick();
+    try {
+      const parsed = await readPicked(list, setReading);
+      setFiles((cur) => [...cur.filter((c) => !parsed.some((p) => p.name === c.name)), ...parsed]);
+    } catch (e) { console.error(e); toast(L('No se han podido leer los archivos', 'The files could not be read') + ` (${e.message || e})`, 'err'); }
+    setReading(null);
   };
+  useEffect(() => { if (picked?.length) addFiles(picked); }, []);
   const preview = useMemo(() => (step >= 1 && good.length ? {
     doi: importBatch(ws, good, { useTitle: false, dryRun: true }),
     title: importBatch(ws, good, { useTitle: true, dryRun: true }),
@@ -102,10 +125,12 @@ function ImportFlow({ ws, initial = [], onDone, search = false, query = '' }) {
   const stepNames = [L('Archivos', 'Files'), L('Duplicados', 'Duplicates'), ...(needPriority ? [L('Prioridad', 'Priority')] : []), L('Resultado', 'Result')];
   const lastStep = stepNames.length - 1;
 
+  const [busy, setBusy] = useState(false);
   const commit = async () => {
-    setReading(true); await tick();
+    setBusy(true); await tick(); await tick();
     const stats = importBatch(ws, good, { useTitle, priority });
-    setReading(false); setResult(stats); setStep(lastStep); notify();
+    setIssues(findIssues(ws).filter((i) => i.severity !== 'info').length);
+    setBusy(false); setResult(stats); setStep(lastStep); notify();
   };
   const next = () => { if (step === 0) setStep(1); else if (step === 1 && needPriority) setStep(2); else commit(); };
   const move = (i, d) => { const p = [...priority]; const j = i + d; if (j < 0 || j >= p.length) return; [p[i], p[j]] = [p[j], p[i]]; setPriority(p); };
@@ -113,15 +138,14 @@ function ImportFlow({ ws, initial = [], onDone, search = false, query = '' }) {
   let body;
   if (step === 0) {
     body = api ? html`<${OpenAlexSearch} initial=${query} onCancel=${() => setApi(false)} onResult=${(f) => { setFiles((cur) => [...cur, f]); setApi(false); }} />` : html`
-      <${DropZone} onFiles=${addFiles} onPick=${async () => addFiles(await pickFiles({ multiple: true, accept: '.txt,.csv,.tsv,.ris,.bib,.json,.jsonl,.ciw' }))}
+      <${DropZone} reading=${reading} where=${whereRead(ws)} onFiles=${addFiles} onPick=${async () => addFiles(await pickFiles({ multiple: true, accept: ACCEPT }))}
         title=${L('Suelta aquí tus archivos o haz clic para elegirlos', 'Drop your files here or click to choose them')}
-        text=${html`<${Formats} /><br />${L('Puedes mezclar varias bases de datos y se combinarán en un único conjunto.', 'You can mix several databases and they will be combined into a single dataset.')}`} />
+        text=${html`<${Formats} /><br />${L('Puedes mezclar varias bases de datos y se combinarán en un único conjunto', 'You can mix several databases and they will be combined into a single dataset')}`} />
       <div class="sp-8"></div>
       <div class="row wrap"><span class="small muted">${L('¿No tienes archivo?', 'No file at hand?')}</span>
         <button class="btn sm" onClick=${() => setApi(true)}><${Icon} name="search" size=${15} /> ${L('Buscar en OpenAlex', 'Search OpenAlex')}</button>
         <button class=${'btn sm' + (how ? ' primary' : '')} onClick=${() => setHow(!how)}><${Icon} name="help" size=${15} /> ${L('Cómo exportar de cada base', 'How to export from each database')}</button></div>
       ${how && html`<div class="sp-16"></div><${HowToExport} />`}
-      ${reading && html`<div class="sp-16"></div><div class="row"><div class="spinner"></div><span class="muted">${L('Leyendo archivos…', 'Reading files…')}</span></div>`}
       ${files.length > 0 && html`<div class="sp-16"></div><div class="card list">${files.map((f) => html`<div class="item" key=${f.name}>
         <${Icon} name=${f.error ? 'alert' : 'check'} style=${`color:${f.error ? 'var(--danger)' : 'var(--ok)'}`} />
         <div class="grow" style="min-width:0"><div class="ellipsis" style="font-weight:600">${f.name}</div>
@@ -167,7 +191,6 @@ function ImportFlow({ ws, initial = [], onDone, search = false, query = '' }) {
       <${Note}><b>${L('Lo que no se elige se conserva entero.', 'What is not chosen is kept in full.')}</b> ${L('Las citas de cada base se guardan en columnas separadas (Citas WoS, Citas Scopus, Citas OpenAlex), igual que los identificadores, las referencias citadas y las clasificaciones temáticas. Los valores alternativos de título o autores quedan guardados y puedes cambiar la prioridad más adelante.', 'Citations from each database are kept in separate columns (WoS, Scopus, OpenAlex citations), as are identifiers, cited references and subject classifications. Alternative values for title or authors are stored and you can change the priority later.')}<//>`;
   } else if (step === lastStep && result) {
     const ov = overlap(ws.records); const max = Math.max(...ov.map((o) => o.n));
-    const issues = findIssues(ws).filter((i) => i.severity !== 'info').length;
     body = html`
       <div class="tiles">
         <div class="tile"><div class="k">${L('Registros únicos', 'Unique records')}</div><div class="v num">${fmt(result.after)}</div></div>
@@ -187,8 +210,8 @@ function ImportFlow({ ws, initial = [], onDone, search = false, query = '' }) {
     ? html`<div class="grow"></div><button class="btn primary lg" onClick=${() => { closeModal(); onDone?.(result); }}>${L('Continuar', 'Continue')}</button>`
     : api ? null : html`${step > 0 && html`<button class="btn" onClick=${() => setStep(step - 1)}><${Icon} name="arrowL" size=${15} /> ${L('Atrás', 'Back')}</button>`}
       <div class="grow"></div>
-      ${reading && step > 0 && html`<div class="spinner"></div>`}
-      <button class="btn primary lg" disabled=${!good.length || reading} onClick=${next}>${step === lastStep - 1 ? L('Importar', 'Import') + ` ${fmt(incoming)}` : L('Continuar', 'Continue')} <${Icon} name="arrowR" size=${15} /></button>`;
+      ${busy && html`<div class="spinner"></div><span class="small muted">${L('Combinando los registros…', 'Combining the records…')}</span>`}
+      <button class="btn primary lg" disabled=${!good.length || !!reading || busy} onClick=${next}>${step === lastStep - 1 ? L('Importar', 'Import') + ` ${fmt(incoming)}` : L('Continuar', 'Continue')} <${Icon} name="arrowR" size=${15} /></button>`;
 
   return html`<${Modal} size="wide" eyebrow=${api ? null : html`<${Steps} steps=${stepNames} current=${step} />`}
     title=${api ? html`${L('Buscar en', 'Search')} <${Brand} id="openalex" />` : [L('Importar datos', 'Import data'), L('Duplicados', 'Duplicates'), needPriority ? L('Prioridad entre bases de datos', 'Database priority') : L('Datos importados', 'Data imported'), L('Datos importados', 'Data imported')][step]}
@@ -200,8 +223,8 @@ function ImportFlow({ ws, initial = [], onDone, search = false, query = '' }) {
  * Opens the import assistant on a workspace. onDone receives the merge statistics. With
  * `search` it opens straight on the OpenAlex search, with `query` already written in it.
  */
-export function openImport(ws, { files = [], onDone, search = false, query = '' } = {}) {
-  openModal(() => html`<${ImportFlow} ws=${ws} initial=${files} search=${search} query=${query} onDone=${(stats) => { afterDataChange(ws, true); onDone?.(stats); }} />`);
+export function openImport(ws, { files = [], picked = null, onDone, search = false, query = '' } = {}) {
+  openModal(() => html`<${ImportFlow} ws=${ws} initial=${files} picked=${picked} search=${search} query=${query} onDone=${(stats) => { afterDataChange(ws, true); onDone?.(stats); }} />`);
 }
 /** Opens the OpenAlex search on its own. */
 export const openSearch = (ws, opts = {}) => openImport(ws, { ...opts, search: true });

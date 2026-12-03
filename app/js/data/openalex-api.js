@@ -27,17 +27,31 @@ async function call(path, params) {
   }
 }
 
+/** What a search can be narrowed by besides its terms, with the attribute of the API for each. */
+export const OA_ENTITIES = {
+  authors: { attr: 'authorships.author.id' },
+  sources: { attr: 'primary_location.source.id' },
+  institutions: { attr: 'authorships.institutions.id' },
+  topics: { attr: 'topics.id' },
+};
 /**
- * Builds the query-string parameters for a works search. Everything given is combined (AND):
- * terms looked for in `scope`, people (`authors`) and topics already resolved to their OpenAlex
- * identifiers, period, document types, types of source, language, and whether the source must be
- * on the CWTS core list or in DOAJ. With `topicMain` a topic counts only when it is the main one.
+ * Builds the query-string parameters for a works search. The kinds of condition are combined
+ * with each other (AND): terms looked for in `scope`, people (`authors`), sources (`sources`),
+ * institutions and topics already resolved to their OpenAlex identifiers, period, document
+ * types, types of source, language, and whether the source must be on the CWTS core list or in
+ * DOAJ. Within a kind, the entries are alternatives (OR) unless `all` names that kind, in which
+ * case a work must have every one of them (AND), and an entry marked `not` leaves out the works
+ * that have it (NOT). With `topicMain` a topic counts only when it is the main one.
  */
-export function searchParams({ text = '', scope = 'tak', yearFrom, yearTo, types = [], lang = '', authors = [], topics = [], topicMain = false, sourceTypes = [], core = false, doaj = false }) {
+export function searchParams({ text = '', scope = 'tak', yearFrom, yearTo, types = [], lang = '', authors = [], sources = [], institutions = [], topics = [], all = [], topicMain = false, sourceTypes = [], core = false, doaj = false }) {
   const p = {}; const f = [];
   if (text.trim()) p[OA_SCOPES[scope] || OA_SCOPES.tak] = text.trim();
-  if (authors.length) f.push('authorships.author.id:' + authors.map(shortId).join('|'));
-  if (topics.length) f.push((topicMain ? 'primary_topic.id:' : 'topics.id:') + topics.map(shortId).join('|'));
+  const kind = (id, list, attr = OA_ENTITIES[id].attr) => {
+    const inc = list.filter((x) => !x.not).map(shortId); const exc = list.filter((x) => x.not).map(shortId);
+    if (inc.length) { if (all.includes(id)) for (const x of inc) f.push(`${attr}:${x}`); else f.push(`${attr}:${inc.join('|')}`); }
+    for (const x of exc) f.push(`${attr}:!${x}`);
+  };
+  kind('authors', authors); kind('sources', sources); kind('institutions', institutions); kind('topics', topics, topicMain ? 'primary_topic.id' : 'topics.id');
   if (yearFrom || yearTo) f.push(`publication_year:${yearFrom || 1500}-${yearTo || 2100}`);
   if (types.length) f.push('type:' + types.join('|'));
   if (sourceTypes.length) f.push('primary_location.source.type:' + sourceTypes.join('|'));
@@ -47,17 +61,37 @@ export function searchParams({ text = '', scope = 'tak', yearFrom, yearTo, types
   if (f.length) p.filter = f.join(',');
   return p;
 }
-/** Is there anything to search for? Terms, a person or a topic. */
-export const hasQuery = (q) => (q.text || '').trim().length > 1 || (q.authors || []).length > 0 || (q.topics || []).length > 0;
+const included = (list) => (list || []).some((x) => !x.not);
+/** Is there anything to search for? Terms, or a person, a source, an institution or a topic that is not only left out. */
+export const hasQuery = (q) => (q.text || '').trim().length > 1 || included(q.authors) || included(q.sources) || included(q.institutions) || included(q.topics);
 /** The query as it is sent, in one line, to keep in the decisions log. */
 export function describeQuery(query) {
   return Object.entries(searchParams(query)).map(([k, v]) => `${k}=${v}`).join(' & ');
 }
-/** People whose name matches: [{ id, name, hint, works }], the most productive first as OpenAlex returns them. */
+/** The same search on the website of OpenAlex, which takes the parameters of its API. */
+export function webUrl(query) {
+  return 'https://openalex.org/works?' + new URLSearchParams({ page: 1, ...searchParams(query) }).toString();
+}
+const ORCID = /(\d{4}-\d{4}-\d{4}-\d{3}[\dXx])/;
+const ISSN = /^\s*(\d{4}-?\d{3}[\dXx])\s*$/;
+const authorRow = (a) => ({ id: shortId(a.id), name: a.display_name, works: a.works_count, orcid: (a.orcid || '').replace(/^https?:\/\/orcid\.org\//, ''),
+  hint: [(a.orcid || '').replace(/^https?:\/\/orcid\.org\//, ''), ...(a.last_known_institutions || []).slice(0, 2).map((i) => i.display_name + (i.country_code ? ` (${i.country_code})` : ''))].filter(Boolean).join(', ') });
+/** People whose name matches, or the person an ORCID belongs to: [{ id, name, hint, works }], the most productive first as OpenAlex returns them. */
 export async function findAuthors(name) {
-  const res = await call('/authors', { search: name.trim(), per_page: 8, select: 'id,display_name,orcid,works_count,last_known_institutions' });
-  return (res.results || []).map((a) => ({ id: shortId(a.id), name: a.display_name, works: a.works_count, orcid: (a.orcid || '').replace(/^https?:\/\/orcid\.org\//, ''),
-    hint: (a.last_known_institutions || []).slice(0, 2).map((i) => i.display_name + (i.country_code ? ` (${i.country_code})` : '')).join(', ') }));
+  const select = 'id,display_name,orcid,works_count,last_known_institutions'; const orcid = ORCID.exec(name);
+  const res = orcid ? await call('/authors', { filter: 'orcid:' + orcid[1].toUpperCase(), per_page: 8, select }) : await call('/authors', { search: name.trim(), per_page: 8, select });
+  return (res.results || []).map(authorRow);
+}
+/** Journals, conferences, repositories and book series by name or by ISSN: [{ id, name, hint, works }]. */
+export async function findSources(text) {
+  const select = 'id,display_name,issn_l,type,host_organization_name,works_count'; const issn = ISSN.exec(text);
+  const res = issn ? await call('/sources', { filter: 'issn:' + issn[1].replace(/^(\d{4})-?/, '$1-').toUpperCase(), per_page: 8, select }) : await call('/sources', { search: text.trim(), per_page: 8, select });
+  return (res.results || []).map((x) => ({ id: shortId(x.id), name: x.display_name, works: x.works_count, hint: [x.issn_l, x.host_organization_name].filter(Boolean).join(', ') }));
+}
+/** Institutions by name: [{ id, name, hint, works }]. */
+export async function findInstitutions(text) {
+  const res = await call('/institutions', { search: text.trim(), per_page: 8, select: 'id,display_name,country_code,type,works_count' });
+  return (res.results || []).map((x) => ({ id: shortId(x.id), name: x.display_name, works: x.works_count, hint: [x.country_code, x.type].filter(Boolean).join(', ') }));
 }
 /** Topics of the OpenAlex classification that match a text: [{ id, name, hint, works }]. */
 export async function findTopics(text) {

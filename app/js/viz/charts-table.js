@@ -66,7 +66,9 @@ export function tableRank(st, view, ctx) {
   if (need > room - 150) { w = widths(Math.max(0.5, (room - 150 - (need - d3.sum(cols, (c) => GRAPH[c.as]))) / (d3.sum(cols, (c) => GRAPH[c.as]) || 1))); need = d3.sum(w) + gap * cols.length; }
   const nameW = Math.max(Math.min(150, Math.max(90, room - need)), Math.min(longest + 16, room - need));
   const cut = rankW + nameW + need > st.w - pad * 2 + 1;                  // more columns than fit
-  let x = pad + rankW + nameW; for (const [i, c] of cols.entries()) { c.x = x + gap; c.w = w[i]; x = c.x + c.w; }
+  // the table sits in the middle of the figure: with few columns it does not hang from its left edge
+  const lx = pad + Math.max(0, (st.w - pad * 2 - (rankW + nameW + need)) / 2);
+  let x = lx + rankW + nameW; for (const [i, c] of cols.entries()) { c.x = x + gap; c.w = w[i]; x = c.x + c.w; }
   const right = Math.min(x, st.w - pad);
 
   /* ---- header ---- */
@@ -76,7 +78,7 @@ export function tableRank(st, view, ctx) {
   let rowH = Math.min(34 * th.s, avail / rows.length);
   if (rowH < 20 * th.s) { rowH = 20 * th.s; rows = rows.slice(0, Math.max(1, Math.floor(avail / rowH))); }
   const baseY = top + headH - 8 - (subs ? th.tick * 1.15 : 0);
-  g.append('text').attr('x', pad + rankW).attr('y', baseY).attr('font-size', th.tick).attr('font-weight', 650).attr('fill', INK).text(inLang(LEVELS[view.level]?.label, lang) || tr(lang, 'Unidad', 'Unit'));
+  g.append('text').attr('x', lx + rankW).attr('y', baseY).attr('font-size', th.tick).attr('font-weight', 650).attr('fill', INK).text(inLang(LEVELS[view.level]?.label, lang) || tr(lang, 'Unidad', 'Unit'));
   for (const c of cols) {
     c.head.forEach((l, i) => g.append('text').attr('x', c.x + c.w).attr('y', baseY - (c.head.length - 1 - i) * th.tick * 1.2).attr('text-anchor', 'end').attr('font-size', th.tick).attr('font-weight', 650).attr('fill', INK).text(l));
     if (c.sub) g.append('text').attr('x', c.x + c.w).attr('y', baseY + th.tick * 1.15).attr('text-anchor', 'end').attr('font-size', th.tick - 1.5).attr('fill', INK3).text(c.sub);
@@ -84,17 +86,17 @@ export function tableRank(st, view, ctx) {
     if (!c.ghost && ctx.onSort) g.append('rect').attr('x', c.x - gap / 2).attr('y', top).attr('width', c.w + gap).attr('height', headH - 2).attr('fill', 'transparent').style('cursor', 'pointer')
       .on('click', () => ctx.onSort(c.id)).append('title').text(tr(lang, 'Ordenar por esta columna', 'Sort by this column'));
   }
-  g.append('line').attr('x1', pad).attr('x2', right).attr('y1', top + headH - 2).attr('y2', top + headH - 2).attr('stroke', INK).attr('stroke-width', 1.2);
+  g.append('line').attr('x1', lx).attr('x2', right).attr('y1', top + headH - 2).attr('y2', top + headH - 2).attr('stroke', INK).attr('stroke-width', 1.2);
 
   /* ---- rows ---- */
   const numAt = (c, e, y, fill = null, bold = false) => g.append('text').attr('x', c.x + c.w - (c.as === 'heat' ? 8 : 0)).attr('y', y).attr('text-anchor', 'end').attr('font-size', size)
     .attr('font-weight', bold ? 650 : 400).attr('fill', fill || (bold ? INK : INK2)).style('font-variant-numeric', 'tabular-nums').text(text(c, e));
   rows.forEach((e, i) => {
     const y = top + headH + i * rowH; const mid = y + rowH / 2; const base = mid + th.tick * 0.35;
-    if (i > 0) g.append('line').attr('x1', pad).attr('x2', right).attr('y1', y).attr('y2', y).attr('stroke', GRID);
-    if (rankW) g.append('text').attr('x', pad + rankW - 12).attr('y', base).attr('text-anchor', 'end').attr('font-size', th.tick).attr('fill', INK3).text(i + 1);
+    if (i > 0) g.append('line').attr('x1', lx).attr('x2', right).attr('y1', y).attr('y2', y).attr('stroke', GRID);
+    if (rankW) g.append('text').attr('x', lx + rankW - 12).attr('y', base).attr('text-anchor', 'end').attr('font-size', th.tick).attr('fill', INK3).text(i + 1);
     const name = docs ? e.name : unitLabel(e, ctx, view);
-    g.append('text').attr('x', pad + rankW).attr('y', base).attr('font-size', size).attr('font-weight', th.wMark > 500 ? th.wMark : 500).attr('fill', INK).text(fitText(name, nameW - 10, size, 500))
+    g.append('text').attr('x', lx + rankW).attr('y', base).attr('font-size', size).attr('font-weight', th.wMark > 500 ? th.wMark : 500).attr('fill', INK).text(fitText(name, nameW - 10, size, 500))
       .on('mousemove', (ev) => showTip(ev, { title: e.name, sub: docs ? e.sub : null, rows: cols.filter((c) => !c.ghost).map((c) => [c.label, text(c, e)]) })).on('mouseleave', hideTip);
     for (const c of cols) {
       const v = e[c.id]; const bold = c.id === sortCol && !c.ghost; const gw = c.value ? c.w - c.valW - 7 : c.w; const span = c.hi - c.lo || 1;
@@ -135,7 +137,7 @@ export function tableRank(st, view, ctx) {
     }
   });
   const endY = top + headH + rows.length * rowH;
-  g.append('line').attr('x1', pad).attr('x2', right).attr('y1', endY).attr('y2', endY).attr('stroke', NEUTRAL);
+  g.append('line').attr('x1', lx).attr('x2', right).attr('y1', endY).attr('y2', endY).attr('stroke', NEUTRAL);
   const notes = [];
   if (rows.length < want) notes.push(tr(lang, `Se muestran ${rows.length} filas. Amplía la ventana o reduce el máximo de elementos.`, `Showing ${rows.length} rows. Enlarge the window or lower the maximum items.`));
   if (cut) notes.push(tr(lang, 'No caben todas las columnas. Amplía la ventana o quita alguna.', 'Not every column fits. Enlarge the window or remove one.'));

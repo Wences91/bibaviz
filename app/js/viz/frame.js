@@ -95,10 +95,10 @@ export function emptyMessage(st, text) {
  * `align: 'center'` every line of the row is centred in the width given.
  * Returns the height used.
  */
-export function legendRow(svg, th, x, y, maxW, parts, { align = 'left' } = {}) {
+export function legendRow(svg, th, x, y, maxW, parts, { align = 'left', info = null } = {}) {
   const all = svg.append('g').attr('class', 'legend').attr('font-size', th.legend).attr('fill', INK2);
-  let cx = x; let cy = y; const lh = th.legend * 1.75; let rowH = lh; let g = all.append('g');
-  const endLine = () => { if (align === 'center' && cx > x) g.attr('transform', `translate(${Math.max(0, (maxW - (cx - x - 16)) / 2)},0)`); };
+  let cx = x; let cy = y; const lh = th.legend * 1.75; let rowH = lh; let g = all.append('g'); let widest = 0;
+  const endLine = () => { widest = Math.max(widest, cx - x - 16); if (align === 'center' && cx > x) g.attr('transform', `translate(${Math.max(0, (maxW - (cx - x - 16)) / 2)},0)`); };
   const newLine = () => { endLine(); cx = x; cy += rowH; rowH = lh; g = all.append('g'); };
   for (const p of parts) {
     if (!p) continue;
@@ -150,7 +150,57 @@ export function legendRow(svg, th, x, y, maxW, parts, { align = 'left' } = {}) {
     cx += 8;
   }
   endLine();
+  if (info) { info.w = Math.max(0, widest); info.g = all; }
   return parts.filter(Boolean).length ? cy - y + rowH + 4 : 0;
+}
+/** Where the legends of a chart can sit: the corners, the middle of each side. */
+export const LEGEND_POS = ['tl', 'tc', 'tr', 'l', 'r', 'bl', 'bc', 'br'];
+/**
+ * The legends of a chart, placed where the view says: along the top (at the left by default,
+ * centred or at the right), along the bottom, or down one side. It draws them and takes their
+ * room from the stage, so the chart lays itself out in what is left. In the builder the
+ * legends can be dragged, and they settle at the nearest of those places. Returns the height
+ * taken at the top of the stage.
+ */
+export function legend(st, view, parts) {
+  const list = (parts || []).filter(Boolean); if (!list.length) return 0;
+  const pos = LEGEND_POS.includes(view.opts?.legendPos) ? view.opts.legendPos : 'tl'; const { svg, th } = st; const full = st.w - st.pad * 2;
+  const info = {}; let top = 0;
+  if (pos === 'l' || pos === 'r') {
+    const colW = Math.min(230, Math.max(120, full * 0.24));
+    const h = legendRow(svg, th, 0, 0, colW, list, { info }); const bw = Math.min(colW, info.w) + 6;
+    const y = Math.max(st.top, st.top + (st.h - st.top - st.bottom - h) / 2);
+    if (pos === 'r') { info.g.attr('transform', `translate(${st.w - st.pad - bw},${y})`); st.w -= bw + 12; }
+    // at the left the chart starts further in: the margin grows, and so does the width it measures from
+    else { info.g.attr('transform', `translate(${st.pad},${y})`); st.pad += bw + 12; st.w += bw + 12; st.shift = bw + 12; }
+  } else {
+    const h = legendRow(svg, th, st.pad, 0, full, list, { info, align: pos[1] === 'c' ? 'center' : 'left' });
+    const dx = pos[1] === 'r' ? Math.max(0, full - info.w) : 0;
+    if (pos[0] === 't') { info.g.attr('transform', `translate(${dx},${st.top})`); top = h; }
+    else { info.g.attr('transform', `translate(${dx},${st.h - st.bottom - h + 4})`); st.bottom += h; }
+  }
+  if (st.onLegendMove) {
+    let moved = false; const base = info.g.attr('transform') || ''; let dx = 0; let dy = 0;
+    info.g.style('cursor', 'grab').call(d3.drag().on('drag', (e) => { moved = true; dx += e.dx; dy += e.dy; info.g.attr('transform', `translate(${dx},${dy}) ${base}`).attr('opacity', 0.7); })
+      .on('end', (e) => {
+        if (!moved) return; const [px, py] = d3.pointer(e.sourceEvent, svg.node()); const W = +svg.attr('width'); const H = +svg.attr('height'); const fx = px / W; const fy = py / H;
+        const to = fy > 0.3 && fy < 0.7 && (fx < 0.22 || fx > 0.78) ? (fx < 0.5 ? 'l' : 'r') : (fy < 0.5 ? 't' : 'b') + (fx < 0.34 ? 'l' : fx > 0.66 ? 'r' : 'c');
+        st.onLegendMove(to);
+      }));
+  }
+  return top;
+}
+/** The limits the user has set for an axis, { min, max }, each a number or undefined. */
+export function limits(view, axis) {
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  return { min: num(view.opts?.[axis + 'Min']), max: num(view.opts?.[axis + 'Max']) };
+}
+export const hasLimits = (view, axis) => { const l = limits(view, axis); return l.min != null || l.max != null; };
+/** Keeps what a group draws inside a rectangle, for an axis whose limits leave marks out. */
+export function clip(st, g, { x, y, w, h }, pad = 0) {
+  const id = 'clip' + Math.random().toString(36).slice(2, 8);
+  st.svg.append('defs').append('clipPath').attr('id', id).append('rect').attr('x', x - pad).attr('y', y - pad).attr('width', Math.max(0, w + pad * 2)).attr('height', Math.max(0, h + pad * 2));
+  return g.attr('clip-path', `url(#${id})`);
 }
 /** From the largest down, the values of a key of sizes whose figures do not run into the one above. */
 function sizeSteps(values, scale, th) {
@@ -189,7 +239,7 @@ export function sizeKey(svg, th, { right, bottom, title, sub = '', scale, values
 }
 
 /* ---------- axes ---------- */
-export function axisX(g, scale, { y, th, title, fmtTick, ticks = 6, x0, x1, band = false, values = null, line = true }) {
+export function axisX(g, scale, { y, th, title, fmtTick, ticks = 6, x0, x1, band = false, values = null, line = true, slot = null }) {
   const ax = g.append('g').attr('class', 'axis-x').attr('font-size', th.tick).attr('fill', INK2);
   if (line) ax.append('line').attr('x1', x0).attr('x2', x1).attr('y1', y + 0.5).attr('y2', y + 0.5).attr('stroke', AXIS).attr('stroke-width', 1);
   const tv = values || (band ? scale.domain() : scale.ticks(ticks));
@@ -203,10 +253,10 @@ export function axisX(g, scale, { y, th, title, fmtTick, ticks = 6, x0, x1, band
     if (!band) ax.append('line').attr('x1', px).attr('x2', px).attr('y1', y).attr('y2', y + 4).attr('stroke', AXIS);
     if (i % every === 0) ax.append('text').attr('x', px).attr('y', y + 6 + th.tick).attr('text-anchor', 'middle').text(labels[i]);
   });
-  if (title) ax.append('text').attr('x', (x0 + x1) / 2).attr('y', y + 12 + th.tick + th.label * 1.25).attr('text-anchor', 'middle').attr('font-size', th.label).attr('font-weight', 600).attr('fill', INK).text(title);
+  if (title) ax.append('text').attr('x', (x0 + x1) / 2).attr('y', y + 12 + th.tick + th.label * 1.25).attr('text-anchor', 'middle').attr('font-size', th.label).attr('font-weight', 600).attr('fill', INK).attr('data-slot', slot).attr('data-axis', slot ? 'x' : null).text(title);
   return ax;
 }
-export function axisY(g, scale, { x, th, title, fmtTick, ticks = 5, x1, y0, grid = true, values = null, band = false, labelW = 0 }) {
+export function axisY(g, scale, { x, th, title, fmtTick, ticks = 5, x1, y0, grid = true, values = null, band = false, labelW = 0, slot = null }) {
   const ax = g.append('g').attr('class', 'axis-y').attr('font-size', th.tick).attr('fill', INK2);
   const tv = values || (band ? scale.domain() : scale.ticks(ticks));
   for (const v of tv) {
@@ -215,7 +265,7 @@ export function axisY(g, scale, { x, th, title, fmtTick, ticks = 5, x1, y0, grid
     const label = fmtTick ? fmtTick(v) : String(v);
     ax.append('text').attr('x', x - 8).attr('y', py + th.tick * 0.35).attr('text-anchor', 'end').text(band && labelW ? fitText(label, labelW, th.tick) : label).append('title').text(label);
   }
-  if (title) ax.append('text').attr('x', x - (labelW || 0) - 8 < 8 ? 8 : Math.max(8, x - labelW - 8)).attr('y', (y0 ?? scale.range()[1]) - 12).attr('font-size', th.label).attr('font-weight', 600).attr('fill', INK).text(title);
+  if (title) ax.append('text').attr('x', x - (labelW || 0) - 8 < 8 ? 8 : Math.max(8, x - labelW - 8)).attr('y', (y0 ?? scale.range()[1]) - 12).attr('font-size', th.label).attr('font-weight', 600).attr('fill', INK).attr('data-slot', slot).attr('data-axis', slot ? 'y' : null).text(title);
   return ax;
 }
 /** Width needed by the tick labels of a left axis. */
@@ -223,20 +273,24 @@ export function yLabelWidth(labels, th, max = 220) {
   return Math.min(max, Math.max(18, ...labels.map((l) => textWidth(l, th.tick)))) + 2;
 }
 /** Linear or log scale that copes with zeros (symlog) and single values. */
-export function numScale(values, range, { log = false, zero = true, pad = 0.05 } = {}) {
+export function numScale(values, range, { log = false, zero = true, pad = 0.05, min, max } = {}) {
   const v = values.filter((x) => x != null && Number.isFinite(x));
   let lo = Infinity; let hi = -Infinity; for (const x of v) { if (x < lo) lo = x; if (x > hi) hi = x; }
   if (!v.length) { lo = 0; hi = 1; }
   if (lo === hi) { hi = lo + (Math.abs(lo) || 1); if (zero && lo > 0) lo = 0; }
-  if (log) return d3.scaleSymlog().domain([Math.min(0, lo), hi * 1.08]).range(range).constant(1);
+  // limits set by hand win over what the data ask for, each end on its own
+  const set = min != null || max != null;
+  const ends = (d) => { if (min != null) d[0] = min; if (max != null) d[1] = max; if (!(d[1] > d[0])) d[1] = d[0] + (Math.abs(d[0]) || 1); return d; };
+  if (log) return d3.scaleSymlog().domain(ends([Math.min(0, lo), hi * 1.08])).range(range).constant(1);
   if (zero && lo > 0) lo = 0;
   const span = hi - lo;
-  return d3.scaleLinear().domain([zero && lo === 0 ? 0 : lo - span * pad, hi + span * pad]).range(range).nice();
+  const scale = d3.scaleLinear().domain(ends([zero && lo === 0 ? 0 : lo - span * pad, hi + span * pad])).range(range);
+  return set ? scale : scale.nice();
 }
 export function logTicks(scale, n = 6) {
-  const [, hi] = scale.domain(); const out = [0]; let p = 1;
+  const [lo, hi] = scale.domain(); const out = [0]; let p = 1;
   while (p <= hi) { out.push(p); if (p * 3 <= hi && n > 5) out.push(p * 3); p *= 10; }
-  return out.filter((v) => v <= hi);
+  return out.filter((v) => v <= hi && v >= lo);
 }
 
 /* ---------- tooltip ---------- */
@@ -358,6 +412,8 @@ export function svgString(svgNode) {
   const clone = svgNode.cloneNode(true);
   clone.removeAttribute('style');
   clone.querySelectorAll('[style*="cursor"]').forEach((n) => { n.style.cursor = ''; if (!n.getAttribute('style')) n.removeAttribute('style'); });
+  // what the builder uses to make a title the control of its zone does not travel with the figure
+  clone.querySelectorAll('[data-slot]').forEach((n) => { n.removeAttribute('data-slot'); n.removeAttribute('data-axis'); });
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
 }
 // A picture drawn from an SVG cannot reach the fonts of the page, so the serif of the titles

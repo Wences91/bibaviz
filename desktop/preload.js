@@ -7,6 +7,7 @@ const fsCall = (op) => (p, payload) => ipcRenderer.invoke('fs', op, p, payload);
 contextBridge.exposeInMainWorld('bibavizDesktop', {
   version: ipcRenderer.sendSync('version'),
   pickFiles: (opts) => ipcRenderer.invoke('pick-files', opts || {}),
+  readPicked: (path, pos, len) => ipcRenderer.invoke('read-picked', path, pos, len),
   pickFolder: (opts) => ipcRenderer.invoke('pick-folder', opts || {}),
   saveFile: (opts) => ipcRenderer.invoke('save-file', opts),
   getJson: (url) => ipcRenderer.invoke('get-json', url),
@@ -17,6 +18,6 @@ contextBridge.exposeInMainWorld('bibavizDesktop', {
   fs: {
     readText: fsCall('readText'), writeText: fsCall('writeText'), exists: fsCall('exists'),
     list: fsCall('list'), mkdirp: fsCall('mkdirp'), remove: fsCall('remove'),
-    appendText: fsCall('appendText'), rename: fsCall('rename'), size: fsCall('size'), readBytes: fsCall('readBytes'),
+    appendText: fsCall('appendText'), appendBytes: fsCall('appendBytes'), copyPicked: fsCall('copyPicked'), rename: fsCall('rename'), size: fsCall('size'), readBytes: fsCall('readBytes'),
   },
 });

@@ -33,8 +33,8 @@ but does not decide for you.
 
 | Mode | What for |
 |---|---|
-| **Guided analysis** | Start from what you want to know. It asks one thing at a time, turns your topic into concepts and a first search strategy for Web of Science, Scopus and OpenAlex, says which sources come first and proposes the figures that answer your goal. |
-| **Project** | The full mode. A folder per project, with a data area (sources, data sheet, summary, problems, cleaning and enrichment) and as many visualisations as you need, in tabs linked to the data. |
+| **Guided analysis** | Start from what you want to know. It asks one thing at a time, with a bar that shows how far you are, turns your topic into concepts and a first search strategy for Web of Science, Scopus and OpenAlex, says which sources come first and proposes the figures that answer your goal. Your purpose stays at hand throughout and can be taken away as a file. |
+| **Project** | The full mode. A folder per project, with a data area (sources, data sheet, summary, problems, cleaning and enrichment) and as many visualisations and dashboards as you need, in tabs linked to the data. |
 | **Quick viz** | Straight to the point. Import, check the minimum, pick one visualisation and export it. It can become a project at any time. |
 
 ## From the data to the figure
@@ -42,12 +42,15 @@ but does not decide for you.
 **Data you know, because you decided how they were built.**
 
 - **Import** files from Web of Science, Scopus, OpenAlex, RIS, BibTeX and generic CSV, or
-  retrieve the records from the OpenAlex API.
+  retrieve the records from the OpenAlex API, with a search built from conditions on terms,
+  people, journals, institutions and topics. Large files are read in pieces, with a bar that
+  says how far the reading has got.
 - **Combine databases** into one dataset. The assistant asks what it cannot decide for you, which
   is how to identify duplicates and which database rules, and keeps the citations, identifiers
   and references of each one apart.
-- **Look before you analyse**, with an editable data sheet, a summary made of facets and a list
-  of problems that says how much each one limits every analysis.
+- **Look before you analyse**, with an editable data sheet, a summary board of counts and boxes
+  you choose, and a list of problems, grouped by what they affect, that says how much each one
+  limits every analysis.
 - **Clean without deleting.** Normalise name variants, filter by document type, source type and
   period, and review possible versions. A filter sets records aside and can be taken away at any
   time, and every decision goes to a log.
@@ -63,19 +66,29 @@ A new figure starts empty. First you choose the level of analysis on a stack of 
 largest, which gathers most, such as a country, to the finest, such as an author or each document.
 Then you drag each indicator, arranged by dimension, to its space, which sits where the chart
 draws it. What fits the data is suggested but never placed on its own. Every option is always in
-view, with the share of records that hold the data it needs.
+view, with the share of records that hold the data it needs. Each level has an icon and a colour
+of its own, the same in every figure.
+
+Once the figure is drawn, what goes on each axis is changed with a click on the title of that
+axis, in the figure itself. The axes can be swapped and given limits or a logarithmic scale, the
+legend is dragged to any corner or side, years can be gathered in periods, and size and colour
+are added as a third and a fourth variable.
 
 | Family | Charts |
 |---|---|
 | Evolution & trends | bars per year, lines, stacked areas, streamgraph, ranking over time, temporal heatmap |
 | Comparison & benchmarking | scatter plot, lollipop, ranked bars, dumbbell, heatmap, slope chart |
 | Distributions | histogram, box plot, density, treemap, concentration curve, composition, people pictogram, overlap between databases |
-| Network analysis | collaboration, thematic map, direct citation, co-citation and bibliographic coupling, with four layouts, Leiden or Louvain clusters, centralities, Pathfinder pruning and the detail of what is behind each link |
+| Network analysis | collaboration, thematic map, direct citation, co-citation and bibliographic coupling, with four layouts, Leiden or Louvain clusters, centralities, pruning of the links (Pathfinder or maximum spanning tree) and the detail of what is behind each link |
 | Geographic map | choropleths, bubbles, collaboration between countries, geolocated institutions |
 | Tables | indicators table, with each column as a figure, a bar, a heat cell, a circle, a density or a trend |
 
 Figures are exported to SVG, PNG and CSV, by default with a **method note** next to them that
 states the sources, the indicators, the method and the limits.
+
+**Dashboards made to measure.** A dashboard is a sheet of its own where you lay out the figures
+of the project, size them as you like and add blocks of text written in Markdown. A change in a
+figure or in the data reaches the dashboard on its own, and it is printed or saved as a PDF.
 
 ## A look inside
 
@@ -90,7 +103,11 @@ states the sources, the indicators, the method and the limits.
   </tr>
   <tr>
     <td><img src="docs/img/map.png" alt="World map with arcs for the collaboration between countries"><br><sub><b>Geographic map.</b> Collaboration between countries, with the options in a side panel.</sub></td>
-    <td><img src="docs/img/notice.png" alt="Notice shown before a guided analysis starts"><br><sub><b>Before you start.</b> The guided analysis opens with the two misuses bibliometrics does not hold up.</sub></td>
+    <td><img src="docs/img/notice.png" alt="Notice shown before a guided analysis starts"><br><sub><b>Before you start.</b> The guided analysis opens with a short notice on what a tool like this does not give.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/summary.png" alt="Summary of the dataset, with three counts on top and three boxes with bars and a ring"><br><sub><b>Summary.</b> A few counts and boxes, as bars or a ring, to get to know the dataset before analysing it.</sub></td>
+    <td><img src="docs/img/dashboard.png" alt="A dashboard with a block of text, bars per year, a map of collaboration and a thematic map"><br><sub><b>Dashboard.</b> Figures of the project laid out to measure on a sheet, with blocks of text.</sub></td>
   </tr>
 </table>
 
@@ -99,8 +116,9 @@ states the sources, the indicators, the method and the limits.
 ## Install and run
 
 **In the browser.** Bib-a-Viz runs with nothing to install at <https://wences91.github.io/bibaviz/>.
-Data are processed in your browser and never leave your computer. Projects are kept inside the
-browser and not in a folder, so project folders need the desktop app.
+Data are processed in your browser and are not sent to any server. Projects are kept inside the
+browser, on your computer, and not in a folder, so project folders need the desktop app, which
+is also the safer choice for sensitive data.
 
 **On the desktop**, from the code, with Node.js 20 or later.
 
@@ -129,8 +147,10 @@ my-project/
   README.md            readable account of how the dataset was built
   data/records.jsonl   the unified dataset, one record per line
   data/removed.jsonl   the records set aside by the cleaning filters, so that they can come back
+  data/gender.json     the gender inferred for each author name, when it has been inferred
   sources/             untouched copy of the imported files
   views/<id>.json      one file per visualisation
+  boards/<id>.json     one file per dashboard
   exports/             exported figures and tables
 ```
 
@@ -149,8 +169,8 @@ code sent to `api.genderize.io`.
 Bib-a-Viz is designed in line with DORA and CoARA. This is a statement of design, not a signature
 or a certificate. There are no journal metrics and no h-index, a fixed note appears when a figure
 compares people, normalised impact is offered before raw citations, and the guided analysis opens
-with a notice on the two misuses bibliometrics does not hold up, which are publishing
-descriptions with no question behind them and deciding on indicators. The
+with a short notice on what a tool like this does not give, which is that a figure with no
+question says little, that an indicator does not decide and that everything comes from the data. The
 [statement, point by point](docs/RESPONSIBLE-USE.md), says what each decision covers and what is
 left out.
 
@@ -158,7 +178,8 @@ left out.
 
 Methods are implemented from their publications and the algorithm is cited, not a program. Among
 them are VOS, LinLog, ForceAtlas2 and Fruchterman–Reingold for the layouts, Leiden and Louvain
-for the clusters, and WIPO's World Gender-Name Dictionary for the inferred gender.
+for the clusters, Pathfinder and the maximum spanning tree for pruning, and WIPO's World
+Gender-Name Dictionary for the inferred gender.
 [Methods, data and limits](docs/METHODS.md) describes how the dataset is built, each method with
 its references, the author's works the app builds on, the resources of others and the known
 limitations.
@@ -167,7 +188,7 @@ limitations.
 
 If you use Bib-a-Viz in a piece of work, cite the app with the version you used.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.4.0) [Computer software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.5.0) [Computer software]. EC3metrics.
 
 The methods and resources of others are cited apart, with the references of
 [Methods](docs/METHODS.md) and of *About* inside the app.

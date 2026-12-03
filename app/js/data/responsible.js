@@ -46,7 +46,7 @@ export const PRINCIPLES = [
     gap: { es: 'Si el conjunto no tiene esos indicadores, las citas siguen sin normalizar y la figura lo advierte.', en: 'If the dataset lacks those indicators, citations stay unnormalised and the figure says so.' } },
   { ref: 'DORA 15, 17, 18', status: 'part',
     asks: { es: 'Valorar por el contenido científico y no por indicadores de publicación, y promover buenas prácticas.', en: 'Assess on scientific content rather than publication metrics, and promote good practice.' },
-    does: { es: 'Cuando la unidad de análisis son personas, una nota fija recuerda que la figura describe un conjunto y no evalúa a nadie. El análisis guiado pregunta para qué se va a usar el resultado.', en: 'When the unit of analysis is people, a fixed note recalls that the figure describes a set and assesses no one. The guided analysis asks what the result will be used for.' },
+    does: { es: 'Cuando la unidad de análisis son personas, una nota fija recuerda que la figura describe un conjunto y no evalúa a nadie. El análisis guiado empieza con un aviso de que un indicador no mide la calidad de un trabajo ni el mérito de una persona.', en: 'When the unit of analysis is people, a fixed note recalls that the figure describes a set and assesses no one. The guided analysis opens with a notice that an indicator measures neither the quality of a work nor the merit of a person.' },
     gap: { es: 'No puede impedir un mal uso de las figuras una vez exportadas.', en: 'It cannot prevent misuse of the figures once exported.' } },
   { ref: 'CoARA 1', status: 'part',
     asks: { es: 'Reconocer la diversidad de contribuciones y de carreras.', en: 'Recognise the diversity of contributions and careers.' },
@@ -54,7 +54,7 @@ export const PRINCIPLES = [
     gap: { es: 'No ve la docencia, la mentoría, la revisión por pares, la gestión de datos ni el resto de contribuciones que no dejan registro bibliográfico.', en: 'It does not see teaching, mentoring, peer review, data stewardship or any other contribution that leaves no bibliographic record.' } },
   { ref: 'CoARA 2', status: 'part',
     asks: { es: 'Basar la evaluación en el juicio cualitativo, con la revisión por pares en el centro y un uso responsable de los indicadores.', en: 'Base assessment on qualitative judgement, with peer review at the centre and responsible use of indicators.' },
-    does: { es: 'Los indicadores se presentan como apoyo. Si se declara que el análisis servirá a una evaluación, cada figura recuerda que acompañan al juicio experto y no lo sustituyen.', en: 'Indicators are presented as support. If the analysis is declared to serve an assessment, every figure recalls that they accompany expert judgement and do not replace it.' },
+    does: { es: 'Los indicadores se presentan como apoyo. El análisis guiado empieza recordando que un indicador no decide, y las figuras que comparan personas llevan una nota que lo repite.', en: 'Indicators are presented as support. The guided analysis opens by recalling that an indicator does not decide, and the figures that compare people carry a note that says it again.' },
     gap: { es: 'La evaluación cualitativa queda fuera de la aplicación.', en: 'Qualitative evaluation lies outside the application.' } },
   { ref: 'CoARA 3', status: 'yes',
     asks: { es: 'Abandonar los usos inadecuados de las métricas de revista y de publicación, en particular del factor de impacto y del índice h.', en: 'Abandon inappropriate uses of journal- and publication-based metrics, in particular the impact factor and the h-index.' },
@@ -89,26 +89,19 @@ export const USES = {
 };
 
 /* ---------- the notice that opens a guided analysis ---------- */
-// Any use is fine, down to finding what to read. What bibliometrics does not hold up is two
-// misuses: publishing descriptions with no question behind them, and deciding on indicators.
+// A quick warning, easy to read: a tool like this gives in two clicks what looks like a result
+// and is worth little for research. Nothing in it judges what the analysis is for.
 export const NOTICE = {
-  lead: { es: 'Un análisis bibliométrico sirve para muchas cosas y todas valen, desde conocer un campo o preparar un informe hasta localizar qué leer. Para qué lo uses es cosa tuya.', en: 'A bibliometric analysis is good for many things and all of them are fine, from understanding a field or preparing a report to finding what to read. What you use it for is up to you.' },
-  turn: { es: 'Lo que no sostiene son dos malos usos.', en: 'What it does not hold up is two misuses.' },
+  lead: { es: 'Una herramienta como esta da en dos clics figuras que parecen resultados. Casi nunca lo son.', en: 'A tool like this gives in two clicks figures that look like results. They hardly ever are.' },
   points: [
-    { title: { es: 'Publicar descripciones sin pregunta', en: 'Publishing descriptions with no question' },
-      text: { es: 'Contar quién publica más, en qué revistas y con qué palabras clave, y presentarlo como resultado, es lo que se conoce como bibliometría pop. Describir es el punto de partida, no la conclusión.', en: 'Counting who publishes most, in which journals and with which keywords, and presenting it as a result, is what is known as pop bibliometrics. Describing is the starting point, not the conclusion.' } },
-    { title: { es: 'Decidir a partir de indicadores', en: 'Deciding on indicators' },
-      text: { es: 'Un indicador describe un conjunto de publicaciones. No mide la calidad de un trabajo ni el mérito de una persona, y no debe fundamentar por sí solo una contratación, una promoción o una financiación.', en: 'An indicator describes a set of publications. It measures neither the quality of a work nor the merit of a person, and must not on its own ground a hiring, a promotion or a funding decision.' } },
+    { title: { es: 'Una figura sin pregunta dice poco', en: 'A figure with no question says little' },
+      text: { es: 'Contar quién publica más o qué palabras se repiten describe unos datos. Para la investigación vale poco si no responde a algo que te preguntas.', en: 'Counting who publishes most or which words recur describes some data. It is worth little for research unless it answers something you are asking.' } },
+    { title: { es: 'Un indicador no decide', en: 'An indicator does not decide' },
+      text: { es: 'No mide la calidad de un trabajo ni el mérito de una persona.', en: 'It measures neither the quality of a work nor the merit of a person.' } },
+    { title: { es: 'Todo sale de los datos', en: 'Everything comes from the data' },
+      text: { es: 'Lo que veas depende de la base de datos y de la búsqueda. Revísalas antes de interpretar nada.', en: 'What you see depends on the database and on the search. Check them before interpreting anything.' } },
   ],
-  // what each declaration says about it, in a line
-  dora: { es: 'pide no usar métricas de revista para valorar artículos ni personas, ni en decisiones de contratación, promoción o financiación.', en: 'asks not to use journal-based metrics to judge articles or people, nor in hiring, promotion or funding decisions.' },
-  coara: { es: 'compromete a basar la evaluación en el juicio cualitativo, con la revisión por pares en el centro y los indicadores como apoyo.', en: 'commits to basing assessment on qualitative judgement, with peer review at the centre and indicators as support.' },
-  refs: [
-    ['Arroyo-Machado, W. (2026). Bibliometría con cabeza: análisis riguroso vs. bibliometría pop. Taller #YosigoUGR. HackMD.', 'https://hackmd.io/@Wences/bibliometria_pop'],
-    ['Arroyo-Machado, W. (2025). Minimalismo bibliométrico: contra el abuso y la banalización de las métricas. Anuario ThinkEPI, 19, e19a06.', 'https://doi.org/10.3145/thinkepi.2025.e19a06'],
-    [SOURCES.dora.title + '.', SOURCES.dora.url],
-    [SOURCES.coara.title + '.', SOURCES.coara.url],
-  ],
+  close: { es: 'Úsala para explorar y para apoyar lo que argumentas, y cuenta siempre cómo lo has hecho.', en: 'Use it to explore and to back what you argue, and always tell how you did it.' },
 };
 
 export const PEOPLE_NOTE = {
