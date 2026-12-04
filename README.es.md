@@ -10,7 +10,7 @@
 <p align="center"><b>Análisis bibliométricos con cabeza, de los datos a una figura clara, tomando tú cada decisión.</b></p>
 
 <p align="center">
-  <a href="https://wences91.github.io/bibaviz/">Pruébalo en el navegador</a> |
+  <a href="https://bibaviz.com/">Pruébalo en el navegador</a> |
   <a href="#instalar-y-ejecutar">Instalar</a> |
   <a href="app/manual/es/README.md">Manual</a> |
   <a href="docs/METHODS.es.md">Métodos</a> |
@@ -44,7 +44,7 @@ decide por ti.
 - **El manual** explica cómo se hace cada cosa, capítulo a capítulo. Va dentro de la
   aplicación, en *Ayuda*, y se lee también aquí en [español](app/manual/es/README.md), en
   [inglés](app/manual/en/README.md) y en [catalán](app/manual/ca/README.md). En la versión web
-  tiene su propia dirección, <https://wences91.github.io/bibaviz/#manual>.
+  tiene su propia dirección, <https://bibaviz.com/#manual>.
 - **El proyecto de ejemplo** se abre con un clic desde la pantalla de inicio. Trae 982 artículos
   y revisiones de revista sobre altmetrics de OpenAlex, cuyos datos son CC0, y un recorrido de
   once pasos pasa por sus datos, sus figuras y sus redes. Ningún paso compara personas.
@@ -130,7 +130,7 @@ figura o en los datos llega solo al dashboard, que se imprime o se guarda como P
 ## Instalar y ejecutar
 
 **En el navegador.** Bib-a-Viz se puede usar sin instalar nada en
-<https://wences91.github.io/bibaviz/>. Los datos se procesan en tu navegador y no se envían a
+<https://bibaviz.com/>. Los datos se procesan en tu navegador y no se envían a
 ningún servidor. Los proyectos se guardan dentro del propio navegador, en tu ordenador, y no en
 una carpeta, así que para trabajar con carpetas de proyecto hace falta la aplicación de
 escritorio, que es además la opción más segura para datos sensibles.

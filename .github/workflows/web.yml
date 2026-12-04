@@ -1,4 +1,4 @@
-# Publishes the interface as a web page, at https://wences91.github.io/bibaviz/.
+# Publishes the interface as a web page, at https://bibaviz.com/ (GitHub Pages, with its own domain).
 #
 # The interface in app/ runs in a browser as it is, with no build step, so the page is that folder
 # and nothing else. scripts/site.mjs puts it in a folder named after the commit and leaves at the

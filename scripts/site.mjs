@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Puts together the page that is published at https://wences91.github.io/bibaviz/.
+// Puts together the page that is published at https://bibaviz.com/ (GitHub Pages, with its own domain).
 //
 // The interface runs in a browser as it is, so the page is app/ and nothing else. But a browser
 // keeps every file of the page for some minutes, and the address of a module is the same in one

@@ -10,7 +10,7 @@
 <p align="center"><b>Thoughtful bibliometric analysis, from the data to a clear figure, with every decision in your hands.</b></p>
 
 <p align="center">
-  <a href="https://wences91.github.io/bibaviz/">Try it in your browser</a> |
+  <a href="https://bibaviz.com/">Try it in your browser</a> |
   <a href="#install-and-run">Install</a> |
   <a href="app/manual/en/README.md">Manual</a> |
   <a href="docs/METHODS.md">Methods</a> |
@@ -43,7 +43,7 @@ but does not decide for you.
 - **The manual** explains how each thing is done, chapter by chapter. It travels inside the
   application, under *Help*, and it is also read here in [English](app/manual/en/README.md),
   [Spanish](app/manual/es/README.md) and [Catalan](app/manual/ca/README.md). In the web version
-  it has its own address, <https://wences91.github.io/bibaviz/#manual>.
+  it has its own address, <https://bibaviz.com/#manual>.
 - **The example project** opens with one click from the start screen. It holds 982 journal
   articles and reviews on altmetrics from OpenAlex, whose data are CC0, and a walk of eleven
   steps goes through its data, its figures and its networks. No step compares people.
@@ -128,7 +128,7 @@ figure or in the data reaches the dashboard on its own, and it is printed or sav
 
 ## Install and run
 
-**In the browser.** Bib-a-Viz runs with nothing to install at <https://wences91.github.io/bibaviz/>.
+**In the browser.** Bib-a-Viz runs with nothing to install at <https://bibaviz.com/>.
 Data are processed in your browser and are not sent to any server. Projects are kept inside the
 browser, on your computer, and not in a folder, so project folders need the desktop app, which
 is also the safer choice for sensitive data.
