@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://wences91.github.io/bibaviz/">Try it in your browser</a> |
   <a href="#install-and-run">Install</a> |
+  <a href="app/manual/en/README.md">Manual</a> |
   <a href="docs/METHODS.md">Methods</a> |
   <a href="docs/RESPONSIBLE-USE.md">Responsible use</a> |
   <a href="README.es.md">Español</a>
@@ -36,6 +37,18 @@ but does not decide for you.
 | **Guided analysis** | Start from what you want to know. It asks one thing at a time, with a bar that shows how far you are, turns your topic into concepts and a first search strategy for Web of Science, Scopus and OpenAlex, says which sources come first and proposes the figures that answer your goal. Your purpose stays at hand throughout and can be taken away as a file. |
 | **Project** | The full mode. A folder per project, with a data area (sources, data sheet, summary, problems, cleaning and enrichment) and as many visualisations and dashboards as you need, in tabs linked to the data. |
 | **Quick viz** | Straight to the point. Import, check the minimum, pick one visualisation and export it. It can become a project at any time. |
+
+## Learn to use it
+
+- **The manual** explains how each thing is done, chapter by chapter. It travels inside the
+  application, under *Help*, and it is also read here in [English](app/manual/en/README.md),
+  [Spanish](app/manual/es/README.md) and [Catalan](app/manual/ca/README.md). In the web version
+  it has its own address, <https://wences91.github.io/bibaviz/#manual>.
+- **The example project** opens with one click from the start screen. It holds 982 journal
+  articles and reviews on altmetrics from OpenAlex, whose data are CC0, and a walk of eleven
+  steps goes through its data, its figures and its networks. No step compares people.
+- **The tutorials** are short clips of the most common tasks, with captions and no voice. They
+  are in the last chapter of the manual.
 
 ## From the data to the figure
 
@@ -140,7 +153,8 @@ The interface has no build step, it is plain ES modules in `app/`. `npm run web`
 browser at <http://127.0.0.1:8791/app/> (on Windows, `python scripts/dev-server.py 8791`) and
 `npm test` runs the tests. In a synced folder (OneDrive, Dropbox…), `scripts/desktop.sh run` and
 `scripts/desktop.sh package mac` keep the dependencies and the installers outside it, in
-`~/.bibaviz-dev`. The images of this page are taken again with `scripts/screenshots.mjs`.
+`~/.bibaviz-dev`. The images of this page are taken again with `scripts/screenshots.mjs`, and
+the pictures and clips of the manual with `scripts/manual-media.mjs`.
 
 ## A project is a folder
 
@@ -191,7 +205,7 @@ limitations.
 
 If you use Bib-a-Viz in a piece of work, cite the app with the version you used.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.5.0) [Computer software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (Version 0.5.1) [Computer software]. EC3metrics.
 
 The methods and resources of others are cited apart, with the references of
 [Methods](docs/METHODS.md) and of *About* inside the app.

@@ -18,7 +18,8 @@ if (SELFTEST) app.setPath('userData', path.join(app.getPath('temp'), 'bibaviz-se
 // The app is shown as Bib-a-Viz, but its profile stays in the folder it has always used.
 else app.setPath('userData', path.join(app.getPath('appData'), 'BibaViz'));
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+// `stream` lets a <video> of the interface play: the clips of the manual are files of the application.
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 /* ---------- folders the interface may touch ---------- */
 const granted = new Set();
@@ -83,11 +84,24 @@ function buildMenu() {
 
 app.whenReady().then(async () => {
   await loadGrants();
-  protocol.handle('app', (request) => {
+  protocol.handle('app', async (request) => {
     const url = new URL(request.url);
     const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
     const file = path.normalize(path.join(APP_DIR, rel));
     if (!file.startsWith(APP_DIR)) return new Response('Forbidden', { status: 403 });
+    // A clip is asked for by ranges, which is what lets the player move through it.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
+    if (range && /\.webm$/i.test(file)) {
+      try {
+        // read whole and cut: a clip is small, and readFile also reads from inside the packed application
+        const whole = await fs.readFile(file); const size = whole.length;
+        const start = range[1] === '' ? Math.max(0, size - Number(range[2])) : Number(range[1]);
+        const end = range[1] === '' || range[2] === '' ? size - 1 : Math.min(Number(range[2]), size - 1);
+        if (!(start <= end) || start >= size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+        const part = whole.subarray(start, end + 1);
+        return new Response(part, { status: 206, headers: { 'Content-Type': 'video/webm', 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': String(part.length) } });
+      } catch { return new Response('Not found', { status: 404 }); }
+    }
     return net.fetch(pathToFileURL(file).toString());
   });
   buildMenu();

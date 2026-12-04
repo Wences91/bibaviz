@@ -4,6 +4,8 @@ import { openModal, closeModal, toast } from '../core/store.js';
 import { L } from '../core/i18n.js';
 import { Icon, Logo, Wordmark } from '../core/icons.js';
 import { openResponsible } from './responsible.js';
+import { openManual } from './manual.js';
+import { openExample } from './example.js';
 import { isDesktop, recentProjects, pickProjectFolder, listBrowserProjects, removeBrowserProject, baseName, forgetProject, storageInfo, openExternal, desktopUrl, REPO_URL } from '../core/platform.js';
 import { state } from '../core/store.js';
 import { fmt } from '../core/util.js';
@@ -112,6 +114,12 @@ export function Home() {
       <${Choice} center help="home-quick" kicker=${L('Una sola figura', 'A single figure')} title=${L('Visualización rápida', 'Quick viz')} art=${html`<${Art} name="quick" w=${150} />`}
         text=${L('A tiro hecho. Importa los datos, haz una limpieza mínima, elige una visualización y expórtala. Sin crear un proyecto.', 'Straight to the point. Import data, do a minimal clean-up, pick one visualisation and export it. No project needed.')}
         onClick=${startQuick} />
+    </div>
+    <div class="learn row wrap" data-help="home-learn">
+      <span class="faint">${L('Para aprender a usarlo', 'To learn how to use it')}</span>
+      <a onClick=${() => openManual()}><${Icon} name="book" size=${15} /> ${L('Manual', 'Manual')}</a>
+      <a onClick=${() => openManual('tutorials')}><${Icon} name="play" size=${15} /> ${L('Tutoriales', 'Tutorials')}</a>
+      <a onClick=${openExample}><${Icon} name="layers" size=${15} /> ${L('Proyecto de ejemplo', 'Example project')}</a>
     </div>
     <div class="foot row wrap" style="gap:8px 30px">
       <span><${Formats} /></span>

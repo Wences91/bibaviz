@@ -13,6 +13,7 @@ and tells the browser to keep every file for some seconds, as GitHub Pages does 
 """
 import http.server
 import os
+import re
 import sys
 
 KEEP = int(sys.argv[3]) if len(sys.argv) > 3 else 0
@@ -22,6 +23,43 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "max-age=%d" % KEEP if KEEP else "no-store")
         super().end_headers()
+
+    def send_head(self):
+        # A clip of the manual is asked for by ranges, as GitHub Pages and the desktop app
+        # serve it. Without them a player cannot move through it.
+        wanted = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
+        path = self.translate_path(self.path)
+        if not wanted or not os.path.isfile(path):
+            return super().send_head()
+        size = os.path.getsize(path)
+        first, last = wanted.group(1), wanted.group(2)
+        start = int(first) if first else max(0, size - int(last or 0))
+        end = min(int(last), size - 1) if first and last else size - 1
+        if start > end or start >= size:
+            self.send_error(416)
+            return None
+        source = open(path, "rb")
+        source.seek(start)
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        self.left = end - start + 1
+        return source
+
+    def copyfile(self, source, outputfile):
+        left = getattr(self, "left", None)
+        if left is None:
+            return super().copyfile(source, outputfile)
+        self.left = None
+        while left > 0:
+            piece = source.read(min(65536, left))
+            if not piece:
+                break
+            outputfile.write(piece)
+            left -= len(piece)
 
     def log_message(self, fmt, *args):  # keep the console quiet
         pass

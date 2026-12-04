@@ -77,7 +77,7 @@ const CREDITS = [
     ['CoARA', { es: 'Compromisos de reforma de la evaluación, entre ellos abandonar los usos inadecuados del factor de impacto y del índice h.', en: 'Commitments to reform assessment, among them abandoning inappropriate uses of the impact factor and the h-index.' }, SOURCES.coara.title + '.', SOURCES.coara.url],
   ] },
   { head: { es: 'Datos y servicios abiertos', en: 'Open data and services' }, items: [
-    ['OpenAlex', { es: 'Búsqueda y enriquecimiento de registros.', en: 'Search and enrichment of records.' }, 'Priem, J., Piwowar, H. y Orr, R. (2022). OpenAlex: A fully-open index of scholarly works, authors, venues, institutions, and concepts. arXiv:2205.01833. Datos CC0.', 'https://openalex.org'],
+    ['OpenAlex', { es: 'Búsqueda y enriquecimiento de registros, y los datos del proyecto de ejemplo.', en: 'Search and enrichment of records, and the data of the example project.' }, 'Priem, J., Piwowar, H. y Orr, R. (2022). OpenAlex: A fully-open index of scholarly works, authors, venues, institutions, and concepts. arXiv:2205.01833. Datos CC0.', 'https://openalex.org'],
     ['ROR', { es: 'Identificación y ubicación de instituciones.', en: 'Identification and location of institutions.' }, 'Research Organization Registry. Datos CC0.', 'https://ror.org'],
     ['OpenStreetMap', { es: 'Geolocalización de respaldo (Nominatim).', en: 'Fallback geocoding (Nominatim).' }, '© Colaboradores de OpenStreetMap. ODbL.', 'https://www.openstreetmap.org/copyright'],
     ['Natural Earth', { es: 'Cartografía de los mapas.', en: 'Cartography of the maps.' }, 'Natural Earth, vía world-atlas (Mike Bostock). Dominio público.', 'https://www.naturalearthdata.com'],

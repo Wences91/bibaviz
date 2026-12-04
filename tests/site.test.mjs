@@ -65,7 +65,7 @@ test('a file of the interface is found next to its code', () => {
 test('the interface asks for its own files through asset(), not next to the page', () => {
   const files = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? (f === 'vendor' ? [] : files(p)) : f.endsWith('.js') ? [p] : []; });
   const flat = (tokens) => tokens.flatMap((t) => (t.t === 'tpl' ? [t, ...t.exprs.flatMap(flat)] : [t]));
-  const PATH = /^(?:\.\/)?(?:vendor|img|css|js)\//;                             // 'vendor/…' as a text of the code
+  const PATH = /^(?:\.\/)?(?:vendor|img|css|js|manual|sample)\//;                             // 'vendor/…' as a text of the code
   const ATTR = /\b(?:src|href)=["']?(?![a-z][a-z0-9+.-]*:|#|\/\/)[\w.]/i;        // src="img/…" written in the markup
   const wrong = [];
   for (const file of files(join(app, 'js'))) {

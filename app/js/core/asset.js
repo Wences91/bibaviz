@@ -1,6 +1,7 @@
 // Where the files that travel with the interface are.
 //
-// Data, fonts and images in vendor/ and img/ are asked for next to this code and not next to
+// Data, fonts and images in vendor/ and img/, the manual in manual/ and the example in sample/
+// are asked for next to this code and not next to
 // the page that loads it. The page that is published sits one folder above the interface (see
 // scripts/site.mjs), so an address written as 'vendor/…' would look for the file where it is
 // not. A test fails if a file of the interface is asked for without this.

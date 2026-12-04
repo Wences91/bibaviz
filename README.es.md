@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://wences91.github.io/bibaviz/">Pruébalo en el navegador</a> |
   <a href="#instalar-y-ejecutar">Instalar</a> |
+  <a href="app/manual/es/README.md">Manual</a> |
   <a href="docs/METHODS.es.md">Métodos</a> |
   <a href="docs/RESPONSIBLE-USE.es.md">Uso responsable</a> |
   <a href="README.md">English</a>
@@ -37,6 +38,18 @@ decide por ti.
 | **Análisis guiado** | Parte de lo que quieres saber. Pregunta una cosa cada vez, con una barra que dice por dónde vas, convierte tu tema en conceptos y en una primera estrategia de búsqueda para Web of Science, Scopus y OpenAlex, indica qué fuentes son prioritarias y propone las figuras que responden a tu objetivo. Tu propósito queda siempre a mano y te lo puedes llevar como archivo. |
 | **Proyecto** | El modo completo. Una carpeta por proyecto, con una zona de datos (fuentes, hoja de datos, resumen, problemas, limpieza y enriquecimiento) y tantas visualizaciones y dashboards como necesites, en pestañas ligadas a los datos. |
 | **Visualización rápida** | A tiro hecho. Importar, revisar lo mínimo, elegir una visualización y exportarla. Se puede convertir en proyecto en cualquier momento. |
+
+## Aprender a usarlo
+
+- **El manual** explica cómo se hace cada cosa, capítulo a capítulo. Va dentro de la
+  aplicación, en *Ayuda*, y se lee también aquí en [español](app/manual/es/README.md), en
+  [inglés](app/manual/en/README.md) y en [catalán](app/manual/ca/README.md). En la versión web
+  tiene su propia dirección, <https://wences91.github.io/bibaviz/#manual>.
+- **El proyecto de ejemplo** se abre con un clic desde la pantalla de inicio. Trae 982 artículos
+  y revisiones de revista sobre altmetrics de OpenAlex, cuyos datos son CC0, y un recorrido de
+  once pasos pasa por sus datos, sus figuras y sus redes. Ningún paso compara personas.
+- **Los tutoriales** son clips cortos de las tareas más comunes, con rótulos y sin voz. Están
+  en el último capítulo del manual.
 
 ## De los datos a la figura
 
@@ -143,7 +156,8 @@ navegador en <http://127.0.0.1:8791/app/> (en Windows, `python scripts/dev-serve
 `npm test` lanza las pruebas. En una carpeta sincronizada (OneDrive, Dropbox…),
 `scripts/desktop.sh run` y `scripts/desktop.sh package mac` dejan las dependencias y los
 instaladores fuera de ella, en `~/.bibaviz-dev`. Las imágenes de esta página se vuelven a tomar
-con `scripts/screenshots.mjs`.
+con `scripts/screenshots.mjs`, y las capturas y los clips del manual con
+`scripts/manual-media.mjs`.
 
 ## Un proyecto es una carpeta
 
@@ -194,7 +208,7 @@ aplicación, los recursos de terceros y las limitaciones conocidas.
 
 Si usas Bib-a-Viz en un trabajo, cita la aplicación con la versión que hayas empleado.
 
-> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.5.0) [Software]. EC3metrics.
+> Arroyo-Machado, W. (2026). *Bib-a-Viz* (versión 0.5.1) [Software]. EC3metrics.
 
 Los métodos y recursos de terceros se citan aparte, con las referencias de
 [Métodos](docs/METHODS.es.md) y de *Acerca de* dentro de la aplicación.

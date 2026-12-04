@@ -7,6 +7,7 @@ import { App } from './ui/app.js';
 import { state, setState } from './core/store.js';
 import { importPicked } from './ui/datapanels.js';
 import { flushSaves } from './ui/session.js';
+import { manualFromAddress } from './ui/manual.js';
 
 document.body.classList.toggle('is-desktop', isDesktop);
 document.body.classList.toggle('is-mac', isMac);
@@ -22,4 +23,7 @@ window.bibavizDesktop?.onBeforeClose?.(flushSaves);
 await initLang();
 initTheme();
 await loadCountries();
+// An address that ends in #manual, or in #manual/<chapter>, opens the manual at once.
+manualFromAddress();
+window.addEventListener('hashchange', manualFromAddress);
 render(html`<${App} />`, document.getElementById('app'));

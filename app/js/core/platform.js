@@ -242,7 +242,7 @@ async function errorDetail(res) {
 export function openExternal(url) {
   if (D?.openExternal) D.openExternal(url); else window.open(url, '_blank', 'noopener');
 }
-export const appVersion = D?.version || '0.5.0';
+export const appVersion = D?.version || '0.5.1';
 /**
  * Memory in use, in bytes. `app` is what the whole desktop application holds and `heap` the
  * data the interface keeps, out of the `limit` it may reach. Any of them may be missing.

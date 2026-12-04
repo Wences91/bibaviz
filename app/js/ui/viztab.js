@@ -182,7 +182,7 @@ let dragging = null;
 /** A field of the list. It can be dragged to a zone, and a click puts it in the zone the list is for. */
 function Chip({ opt, on, hint, onPick }) {
   const off = !!opt.off;
-  return html`<div class=${'chip ' + (opt.kind === 'measure' ? 'mea' : 'dim') + (off ? ' off' : '') + (on ? ' on' : '')} draggable=${!off} title=${opt.tip || opt.label}
+  return html`<div data-id=${opt.id} class=${'chip ' + (opt.kind === 'measure' ? 'mea' : 'dim') + (off ? ' off' : '') + (on ? ' on' : '')} draggable=${!off} title=${opt.tip || opt.label}
     onClick=${() => { if (!off) onPick?.(opt); }}
     onDragStart=${(e) => { if (off) { e.preventDefault(); return; } dragging = opt; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', opt.id); setState({ dragKind: opt.kind + ':' + opt.id }); }}
     onDragEnd=${() => { dragging = null; setState({ dragKind: null }); }}>
@@ -311,7 +311,7 @@ function LevelStack({ options, value, hint, onPick }) {
     // slab the one above leaves in sight (all of it for the first, the front half for the rest)
     const hue = o.id === WHOLE ? null : LEVELS[o.id]?.hue ?? NET_LEVELS[o.id]?.hue; const whole = i === 0;
     const a = whole ? w : w / 2; const b = whole ? h / 2 : h / 4; const k = Math.min(2.3, 0.86 / (12 / a + 6.7 / b)); const iy = whole ? mid : top + h * 0.74;
-    return html`<g key=${o.id} class=${'lv' + (o.off ? ' off' : '') + (o.id === value ? ' on' : '') + (hue == null ? '' : ' hued')} style=${`--tone:${Math.round((n > 1 ? 20 - (15 * i) / (n - 1) : 14))}%${hue == null ? '' : `;--lvh:${hue}`}`} role="button" aria-disabled=${o.off ? 'true' : null} onClick=${() => { if (!o.off) onPick(o.id); }}>
+    return html`<g key=${o.id} data-level=${o.id} class=${'lv' + (o.off ? ' off' : '') + (o.id === value ? ' on' : '') + (hue == null ? '' : ' hued')} style=${`--tone:${Math.round((n > 1 ? 20 - (15 * i) / (n - 1) : 14))}%${hue == null ? '' : `;--lvh:${hue}`}`} role="button" aria-disabled=${o.off ? 'true' : null} onClick=${() => { if (!o.off) onPick(o.id); }}>
       <title>${o.tip || o.label}</title>
       <g class="lv-slab">
         <path class="side" d=${`M${r1(CX - w)},${r1(mid)}L${CX},${r1(top + h)}L${CX},${r1(top + h + T)}L${r1(CX - w)},${r1(mid + T)}Z`} />
@@ -837,7 +837,7 @@ export function VizTab({ ws, view, onBack, tipsOpen = false }) {
     ${part('measure', L('Indicadores', 'Indicators'), placed.length ? placed.map((id) => fieldLabel(id)).join(', ') : !measures.length && given.measure ? tx(given.measure.label) : null, !measures.length
       ? givenLine(given.measure ? tx(given.measure.label) : '—', given.measure?.dim ? L(`lo pone el gráfico, y es de ${tx(DIMENSIONS[given.measure.dim].label).toLowerCase()}`, `set by the chart, and it belongs to ${tx(DIMENSIONS[given.measure.dim].label).toLowerCase()}`) : null)
       : html`<div class="f-what">${columnsSlot ? L('Abre una dimensión y marca sus indicadores, o arrástralos a las columnas. Cada uno es una columna.', 'Open a dimension and tick its indicators, or drag them to the columns. Each one is a column.') : L('Abre una dimensión y arrastra sus indicadores al espacio del gráfico que les toca.', 'Open a dimension and drag its indicators to the space of the chart they belong to.')}</div>
-        <div class="dims">${dims.map(({ id, D, n, any }) => { const on = dim === id; const used = dimsUsed.includes(id); return html`<button key=${id} class=${'dimrow' + (on ? ' on' : '') + (n ? '' : ' off')} aria-disabled=${n ? null : 'true'} aria-expanded=${on ? 'true' : 'false'} onClick=${() => n && setDim(on ? null : id)}
+        <div class="dims">${dims.map(({ id, D, n, any }) => { const on = dim === id; const used = dimsUsed.includes(id); return html`<button key=${id} data-dim=${id} class=${'dimrow' + (on ? ' on' : '') + (n ? '' : ' off')} aria-disabled=${n ? null : 'true'} aria-expanded=${on ? 'true' : 'false'} onClick=${() => n && setDim(on ? null : id)}
             title=${tx(D.desc) + (n ? '' : ' ' + (D.off ? tx(D.off) : any ? L('Faltan los datos que necesitan sus indicadores.', 'The data its indicators need are missing.') : L('Este gráfico no admite indicadores de esta dimensión.', 'This chart takes no indicators of this dimension.')))}>
             <${Icon} name=${D.icon} size=${14} /><span class="grow ellipsis">${tx(D.label)}</span>${used && html`<i class="used" title=${L('Hay un indicador suyo en la figura', 'One of its indicators is in the figure')}></i>`}<span class="num">${n || '—'}</span><${Icon} name=${on ? 'chevU' : 'chevD'} size=${11} /></button>
           ${on && html`<div class="dim-items">${measureChips(measures.filter((o) => o.dim === id))}</div>`}`; })}</div>`, { locked: piling, now: !piling && building && measureSlots.some((s) => !val(s)) })}

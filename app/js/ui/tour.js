@@ -47,12 +47,15 @@ export const HELP = {
   status: H('Barra de estado', 'Status bar', 'Cuántos registros hay cargados y cuánta memoria ocupa la aplicación, además de la licencia y el código fuente.', 'How many records are loaded and how much memory the application takes, plus the licence and the source code.'),
   theme: H('Modo día y noche', 'Light and dark mode', 'Cambia el aspecto de la interfaz. Las figuras se exportan siempre sobre fondo claro, salvo que pidas lo contrario.', 'Changes the look of the interface. Figures are always exported on a light background unless you ask otherwise.'),
   lang: H('Idioma', 'Language', 'Español, inglés o catalán, también para los textos de las figuras.', 'Spanish, English or Catalan, also for the texts of the figures.'),
+  'home-learn': H('Para aprender', 'To learn', 'El manual explica cómo se hace cada cosa, los tutoriales son clips cortos de las tareas más comunes y el proyecto de ejemplo trae datos reales con un recorrido paso a paso.', 'The manual explains how each thing is done, the tutorials are short clips of the most common tasks and the example project brings real data with a step-by-step walk.'),
+  walk: H('Recorrido del ejemplo', 'Walk through the example', 'Cada paso dice qué mirar en el ejemplo. «Llévame» abre esa parte de la aplicación y, en los pasos de las figuras, «Hazla por mí» la construye. La tarjeta se recoge, y si la cierras se recupera en Ayuda.', 'Each step says what to look at in the example. "Take me there" opens that part of the application and, in the steps about figures, "Build it for me" builds it. The card folds, and if you close it you get it back under Help.'),
+  'save-as': H('Guardar como proyecto', 'Save as project', 'Lo que tienes abierto no está guardado en ningún sitio. Este botón lo convierte en un proyecto, con su carpeta en el escritorio o guardado en este navegador en la versión web.', 'What you have open is not stored anywhere. This button turns it into a project, with its folder on the desktop or kept in this browser in the web version.'),
   help: H('Ayuda', 'Help', 'Desde aquí repites este tour cuando quieras, o activas «¿Qué es esto?» para señalar cualquier opción y ver para qué sirve.', 'Repeat this tour from here whenever you like, or switch on "What is this?" to point at any option and see what it is for.'),
 };
 
 const TOURS = {
-  home: ['home-guided', 'home-project', 'home-quick', 'theme', 'lang', 'status', 'help'],
-  project: ['nav-sources', 'nav-sheet', 'nav-summary', 'nav-issues', 'nav-clean', 'nav-enrich', 'tabs-new', 'tabs-board', 'status', 'help'],
+  home: ['home-guided', 'home-project', 'home-quick', 'home-learn', 'theme', 'lang', 'status', 'help'],
+  project: ['nav-sources', 'nav-sheet', 'nav-summary', 'nav-issues', 'nav-clean', 'nav-enrich', 'tabs-new', 'tabs-board', 'save-as', 'walk', 'status', 'help'],
   builder: ['b-fields', 'b-layers', 'b-shelves', 'b-columns', 'b-canvas', 'b-under', 'b-type', 'b-tips', 'b-export', 'b-opts', 'tabs-data', 'status', 'help'],
   flow: ['steps', 'guided-progress', 'purpose', 'status', 'help'],
 };
@@ -69,7 +72,7 @@ export function startTour() {
 export function endTour() { const b = state.tour?.back; setState({ tour: null, ...(b && state.screen === 'project' && state.tab === 'data' ? { section: b.section } : {}) }); }
 export function startPointing() { setState({ pointing: true, tour: null, tourInvite: false, menu: null }); }
 /** Asks once, the first time a project is opened, whether to take the tour. */
-export function inviteTour() { if (!prefs.get('tourAsked')) setState({ tourInvite: true }); }
+export function inviteTour() { if (!prefs.get('tourAsked') && !state.guide) setState({ tourInvite: true }); }
 const dismissInvite = () => { prefs.set('tourAsked', true); setState({ tourInvite: false }); };
 
 /** Where a bubble goes next to its target: { side, x, y, ax, ay }. */

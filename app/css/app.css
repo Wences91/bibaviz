@@ -903,3 +903,65 @@ body.pointing, body.pointing * { cursor: help !important; }
 .lp-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); } .lp-row:last-child { border-bottom: 0; }
 .lp-title { font-size: 12.5px; font-weight: 560; line-height: 1.35; } .lp-sub { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
 .lp-tag { flex: none; width: 46px; font-size: 11px; color: var(--ink-3); } .lp-doi { flex: none; color: var(--ink-3); display: inline-flex; } .lp-doi:hover { color: var(--ink); }
+
+/* ---------- learning: the row of the start screen, the manual and the walk through the example ---------- */
+.learn { justify-content: center; align-items: center; gap: 8px 26px; margin-top: 26px; font-size: 13px; color: var(--ink-2); }
+.learn a { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); cursor: pointer; padding: 2px 0; border-bottom: 1px solid transparent; }
+.learn a:hover { color: var(--ink); border-bottom-color: var(--ink); }
+.home.intro .learn { animation: fade-in 1s ease 3.4s both; }
+
+.manual { flex: 1 1 auto; min-height: 0; display: flex; }
+.man-nav { flex: 0 0 252px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 10px 0 12px; overflow: auto; }
+.man-nav h4 { padding: 14px 16px 8px; }
+.man-nav .man-back { align-self: flex-start; margin: 0 8px; color: var(--ink-2); }
+.man-nav .nav { line-height: 1.3; }
+.man-links { display: flex; flex-direction: column; gap: 7px; padding: 14px 16px 2px; font-size: 12px; }
+.man-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); text-decoration: none; cursor: pointer; }
+.man-links a:hover { color: var(--ink); }
+.man-page { flex: 1 1 auto; min-width: 0; overflow: auto; background: var(--bg); padding: 0 40px; }
+.man-body, .man-foot { max-width: 760px; margin: 0 auto; }
+.man-body { padding: 44px 0 10px; min-height: 60vh; font-size: 15px; line-height: 1.68; color: var(--ink); }
+.man-body h1 { font-size: 34px; margin: 0 0 16px; }
+.man-body h1 + p { font-size: 17px; line-height: 1.6; color: var(--ink-2); margin-bottom: 24px; }
+.man-body h2 { font-size: 22px; margin: 40px 0 10px; }
+.man-body h3 { font-size: 15.5px; margin: 26px 0 6px; }
+.man-body p { margin: 0 0 14px; }
+.man-body ul, .man-body ol { margin: 0 0 16px; padding-left: 24px; }
+.man-body li { margin: 0 0 6px; }
+.man-body b { font-weight: 640; }
+.man-body a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.man-body code { font-family: var(--mono); font-size: .88em; background: var(--panel); border: 1px solid var(--line); padding: 1px 5px; border-radius: 2px; }
+.man-body pre { margin: 0 0 16px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); overflow: auto; font-size: 12.5px; line-height: 1.55; }
+.man-body pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+.man-body blockquote { position: relative; margin: 0 0 18px; padding: 12px 16px 12px 20px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+.man-body blockquote::before { content: ''; position: absolute; top: -1px; left: -1px; width: 0; height: 0; border-top: 12px solid var(--ink-3); border-right: 12px solid transparent; }
+.man-body blockquote p:last-child { margin-bottom: 0; }
+.man-body hr { border: 0; border-top: 1px solid var(--line); margin: 30px 0; }
+.md-table { overflow-x: auto; margin: 0 0 18px; }
+.md-table table { border-collapse: collapse; width: 100%; font-size: 13.5px; line-height: 1.5; }
+.md-table th { text-align: left; font-weight: 620; color: var(--ink-2); border-bottom: 1px solid var(--line-strong); padding: 7px 14px 7px 0; vertical-align: bottom; }
+.md-table td { border-bottom: 1px solid var(--line); padding: 8px 14px 8px 0; vertical-align: top; }
+.man-fig { margin: 22px 0 26px; }
+.man-fig img, .man-fig video { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--panel); }
+.man-fig figcaption { margin-top: 8px; font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
+:root[data-theme="dark"] .man-fig img, :root[data-theme="dark"] .man-fig video { filter: brightness(.86); }
+.man-example { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 0 0 20px; padding: 14px 16px 14px 20px; border: 1px solid var(--line); background: var(--surface); line-height: 1.5; }
+.man-example::before { content: ''; position: absolute; top: -1px; left: -1px; width: 0; height: 0; border-top: 12px solid var(--accent); border-right: 12px solid transparent; }
+.man-example .btn { flex: none; }
+.man-videos { list-style: none; padding-left: 0 !important; }
+.man-videos a { display: inline-flex; align-items: center; gap: 7px; }
+.man-foot { display: flex; justify-content: space-between; gap: 16px; margin-top: 34px; padding: 22px 0 64px; border-top: 1px solid var(--line); }
+.man-step { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border: 0; background: none; color: var(--ink); font-size: 14.5px; text-align: left; cursor: pointer; }
+.man-step.next { text-align: right; align-items: flex-end; }
+.man-step:hover b { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 900px) { .man-nav { flex-basis: 204px; } .man-page { padding: 0 22px; } }
+
+.walk { position: fixed; right: 16px; bottom: 74px; z-index: 45; width: 344px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow); padding: 8px 14px 12px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.walk::before { content: ''; position: absolute; top: -1px; left: -1px; width: 0; height: 0; border-top: 12px solid var(--accent); border-right: 12px solid transparent; }
+.walk-head { display: flex; align-items: center; gap: 4px; }
+.walk-kicker { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 620; color: var(--ink-3); }
+.walk-bar { height: 2px; background: var(--line); margin: 6px 0 10px; } .walk-bar i { display: block; height: 100%; background: var(--accent); transition: width .2s ease; }
+.walk h3 { color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+.walk-min { display: inline-flex; align-items: center; gap: 7px; width: auto; height: 30px; padding: 0 12px; color: var(--ink-2); font-size: 12.5px; cursor: pointer; }
+.walk-min:hover { color: var(--ink); } .walk-min .num { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+.board-md blockquote p:last-child { margin-bottom: 0; }

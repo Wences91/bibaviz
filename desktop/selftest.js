@@ -4,7 +4,8 @@
 //
 // It creates a project in `dir` through the real bridge (app:// protocol, preload, file
 // system), imports the files, adds one visualisation, saves, exports the figure from the
-// interface (its method note must land next to it), captures the window and quits.
+// interface (its method note must land next to it), opens the example and the manual, plays a
+// clip of it, captures the window and quits.
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const { app, ipcMain } = require('electron');
@@ -49,7 +50,18 @@ module.exports = function selftest(getWindow, grant, describePicked) {
     if (!gone.length || aside !== gone.length || W.restoreRemoved(again, fid) !== gone.length || again.records.length !== all) throw new Error('records set aside by a filter did not come back after reopening');
     W.restoreRemoved(ws, ws.flags.cleaning[0].id); await sess.saveNow();
     if (await plat.fs.exists(plat.joinPath(ws.dir, 'data', 'removed.jsonl'))) throw new Error('removed.jsonl left behind with no filter');
-    return { filter: aside + ' set aside and back', memMB: Math.round(mem.app / 1048576), self: self.self + ' of ' + self.total + ' citations', exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
+    // the manual and the example travel with the application: the example opens with no connection, a chapter
+    // is read through app:// and one of its clips plays and can be moved through (it is asked for by ranges)
+    const X = await import('./js/ui/example.js'); const Mn = await import('./js/ui/manual.js'); const L0 = await import('./js/data/learn.js');
+    setState({ screen: 'home', ws: null }); await pause(200); await X.openExample();
+    if (state.ws?.records.length !== L0.EXAMPLE.records || !state.guide) throw new Error('the example did not open with its ' + L0.EXAMPLE.records + ' records and its walk');
+    Mn.openManual('figures'); await pause(1200);
+    const clip = document.querySelector('.man-fig video'); if (!document.querySelector('.man-body h1') || !clip) throw new Error('the chapter of the manual or its clip is missing');
+    await new Promise((res, rej) => { if (clip.readyState >= 1) res(); else { clip.onloadedmetadata = res; clip.onerror = () => rej(new Error('the clip does not load: ' + (clip.error?.message || ''))); setTimeout(() => rej(new Error('the clip does not load')), 8000); } });
+    const half = clip.duration / 2; clip.currentTime = half; await new Promise((res, rej) => { clip.onseeked = res; setTimeout(() => rej(new Error('the clip cannot be moved through')), 8000); });
+    if (!(clip.duration > 5) || Math.abs(clip.currentTime - half) > 1) throw new Error('the clip lasts ' + clip.duration + ' s and is at ' + clip.currentTime);
+    const manual = L0.CHAPTERS.length + ' chapters, clip of ' + Math.round(clip.duration) + ' s';
+    return { manual, filter: aside + ' set aside and back', memMB: Math.round(mem.app / 1048576), self: self.self + ' of ' + self.total + ' citations', exported, records: ws.records.length, stats: { added: stats.added, mergedDoi: stats.mergedDoi, mergedTitle: stats.mergedTitle }, gender: g.stats.authors, saveMs, loadMs, reloaded: back.records.length, skipped: back.skippedLines, roundTrip: same, views: back.views.length, dir: ws.dir, desktop: !!window.bibavizDesktop };
   })()`;
   app.whenReady().then(async () => {
     await fs.mkdir(cfg.dir, { recursive: true }); await grant(cfg.dir);

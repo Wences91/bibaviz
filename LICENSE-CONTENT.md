@@ -3,8 +3,8 @@
 El **código** de Bib-a-Viz se distribuye bajo la licencia MIT (véase `LICENSE`).
 
 Los **contenidos no ejecutables** —las guías y textos de ayuda de la aplicación (consejos de
-cada visualización, avisos del panel de problemas, textos del análisis guiado), la
-documentación, las ilustraciones y las paletas de color propias de Bib-a-Viz— se distribuyen
+cada visualización, avisos del panel de problemas, textos del análisis guiado), el manual con
+sus capturas y sus clips, la documentación, las ilustraciones y las paletas de color propias de Bib-a-Viz— se distribuyen
 bajo **Creative Commons Atribución 4.0 Internacional (CC BY 4.0)**:
 <https://creativecommons.org/licenses/by/4.0/deed.es>
 
@@ -18,7 +18,8 @@ reconozcas la autoría:
 The **code** of Bib-a-Viz is released under the MIT licence (see `LICENSE`).
 
 The **non-executable content** —in-app guides and help texts (tips for each visualisation,
-notices in the problems panel, texts of the guided analysis), documentation, illustrations
+notices in the problems panel, texts of the guided analysis), the manual with its pictures
+and clips, documentation, illustrations
 and Bib-a-Viz's own colour palettes— is released under **Creative Commons Attribution 4.0
 International (CC BY 4.0)**: <https://creativecommons.org/licenses/by/4.0/>
 
@@ -37,7 +38,7 @@ You may copy, adapt and redistribute it, including commercially, as long as you 
 | [world-countries](https://github.com/mledoze/countries) | ODbL-1.0 |
 | Degradado Viridis (Stéfan van der Walt, Nathaniel Smith y Eric Firing, matplotlib) | CC0 |
 | Degradado Zissou (paleta Zissou1 del paquete `wesanderson`, Karthik Ram y Hadley Wickham) | MIT |
-| Datos de [OpenAlex](https://openalex.org) (Priem, Piwowar y Orr, 2022) y [ROR](https://ror.org) | CC0 |
+| Datos de [OpenAlex](https://openalex.org) (Priem, Piwowar y Orr, 2022) y [ROR](https://ror.org), incluido el conjunto del proyecto de ejemplo (`app/sample/altmetrics.dat`, 982 registros de OpenAlex recuperados el 04-12-2026) | CC0 |
 | Geolocalización con Nominatim, © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL-1.0 |
 | [Electron](https://www.electronjs.org) | MIT |
 | Tipografía [Source Serif 4](https://github.com/adobe-fonts/source-serif) 4.005 (© 2014-2023 Adobe, diseñada por Frank Grießhammer), sin modificar, en `app/vendor/fonts/` | SIL Open Font License 1.1, cuyo texto va junto a la fuente en `app/vendor/fonts/OFL.txt` |
