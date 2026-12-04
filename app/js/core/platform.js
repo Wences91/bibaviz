@@ -177,7 +177,8 @@ export async function removeBrowserProject(name) {
 }
 /** Where the application and its installers are, for whoever is using the web version. */
 export const REPO_URL = 'https://github.com/Wences91/bibaviz';
-export const desktopUrl = (lang) => (lang === 'en' ? `${REPO_URL}#install-and-run` : `${REPO_URL}/blob/main/README.es.md#instalar-y-ejecutar`);
+/** Where the installers of the desktop app are downloaded, the latest version published. */
+export const desktopUrl = () => `${REPO_URL}/releases/latest`;
 /**
  * In the browser, how much of its storage this site uses and may use, in bytes, and whether
  * the browser has agreed not to clear it on its own. Null in the desktop app, where projects

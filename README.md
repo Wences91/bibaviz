@@ -120,7 +120,11 @@ Data are processed in your browser and are not sent to any server. Projects are 
 browser, on your computer, and not in a folder, so project folders need the desktop app, which
 is also the safer choice for sensitive data.
 
-**On the desktop**, from the code, with Node.js 20 or later.
+**On the desktop.** The installers for macOS (Apple Silicon) and for Windows are on the
+[releases page](https://github.com/Wences91/bibaviz/releases/latest). They are not code-signed,
+so the system warns before opening them, and the notes of each release say how to allow them.
+
+**From the code**, with Node.js 20 or later.
 
 ```bash
 git clone https://github.com/Wences91/bibaviz.git
@@ -130,8 +134,7 @@ npm start
 ```
 
 `npm run dist` builds the installer of your system (`.dmg` on macOS, `.exe` on Windows,
-`.AppImage` on Linux). No installers are published for download yet. The macOS app is not signed
-with a developer certificate, so the first time it has to be opened with right click and *Open*.
+`.AppImage` on Linux).
 
 The interface has no build step, it is plain ES modules in `app/`. `npm run web` serves it to a
 browser at <http://127.0.0.1:8791/app/> (on Windows, `python scripts/dev-server.py 8791`) and

@@ -122,7 +122,11 @@ ningún servidor. Los proyectos se guardan dentro del propio navegador, en tu or
 una carpeta, así que para trabajar con carpetas de proyecto hace falta la aplicación de
 escritorio, que es además la opción más segura para datos sensibles.
 
-**En el escritorio**, desde el código, con Node.js 20 o posterior.
+**En el escritorio.** Los instaladores de macOS (Apple Silicon) y de Windows están en la
+[página de versiones](https://github.com/Wences91/bibaviz/releases/latest). No están firmados,
+así que el sistema avisa antes de abrirlos, y las notas de cada versión dicen cómo permitirlos.
+
+**Desde el código**, con Node.js 20 o posterior.
 
 ```bash
 git clone https://github.com/Wences91/bibaviz.git
@@ -132,9 +136,7 @@ npm start
 ```
 
 `npm run dist` genera el instalador de tu sistema (`.dmg` en macOS, `.exe` en Windows,
-`.AppImage` en Linux). Todavía no hay instaladores publicados para descargar. La aplicación de
-macOS no está firmada con un certificado de desarrollador, así que la primera vez hay que abrirla
-con clic derecho y *Abrir*.
+`.AppImage` en Linux).
 
 La interfaz no tiene paso de compilación, son módulos ES en `app/`. `npm run web` la sirve a un
 navegador en <http://127.0.0.1:8791/app/> (en Windows, `python scripts/dev-server.py 8791`) y
