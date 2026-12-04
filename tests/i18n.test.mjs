@@ -118,13 +118,15 @@ test('levels, groups and indicators have a Catalan name', () => {
 test('a file that uses the language helpers imports them', async () => {
   const { tokenize } = await import('../scripts/i18n.mjs');
   const { readdirSync, readFileSync, statSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const root = new URL('../app/js/', import.meta.url).pathname;
+  const { join, relative } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  // fileURLToPath, and not the pathname of the URL, which on Windows starts with a bar before the drive
+  const root = fileURLToPath(new URL('../app/js/', import.meta.url));
   const files = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? (f === 'vendor' ? [] : files(p)) : f.endsWith('.js') ? [p] : []; });
   const NAMES = ['L', 'tx', 'plural', 'tr', 'inLang', 'toCatalan', 'localeOf'];
   const flat = (tokens) => tokens.flatMap((t) => (t.t === 'tpl' ? [t, ...t.exprs.flatMap(flat)] : [t]));
   const missing = [];
-  for (const file of files(decodeURIComponent(root))) {
+  for (const file of files(root)) {
     const tokens = flat(tokenize(readFileSync(file, 'utf8')));
     const declared = new Set(); let importing = false;
     tokens.forEach((t, i) => {
@@ -140,7 +142,7 @@ test('a file that uses the language helpers imports them', async () => {
     });
     tokens.forEach((t, i) => {
       const prev = tokens[i - 1]; const next = tokens[i + 1];
-      if (t.t === 'id' && NAMES.includes(t.v) && next?.t === 'p' && next.v === '(' && !(prev?.t === 'p' && (prev.v === '.' || prev.v === '?.')) && !declared.has(t.v)) missing.push(`${file.slice(file.indexOf('app/js'))} uses ${t.v}`);
+      if (t.t === 'id' && NAMES.includes(t.v) && next?.t === 'p' && next.v === '(' && !(prev?.t === 'p' && (prev.v === '.' || prev.v === '?.')) && !declared.has(t.v)) missing.push(`app/js/${relative(root, file).replace(/\\/g, '/')} uses ${t.v}`);
     });
   }
   assert.deepEqual([...new Set(missing)], []);
